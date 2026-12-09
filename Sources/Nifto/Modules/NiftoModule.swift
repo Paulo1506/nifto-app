@@ -7,8 +7,33 @@ import SwiftUI
 enum ModuleAvailability {
     /// Built: how to create it when it is turned on.
     case built(make: () -> any NiftoModule)
-    /// Planned for a version (e.g. "v0.2"), or `nil` for "later": nothing to create.
-    case planned(version: String?)
+    /// Announced but not built: nothing to create.
+    case planned(PlannedRelease)
+}
+
+/// When a planned module is expected. No version number: it is chosen only when a release is
+/// published, and the plan can change until then.
+enum PlannedRelease {
+    /// Planned for an upcoming version.
+    case soon
+    /// An idea further away, with no date.
+    case later
+
+    /// The badge text.
+    var label: LocalizedStringResource {
+        switch self {
+        case .soon: "Soon"
+        case .later: "Later"
+        }
+    }
+
+    /// The badge tooltip.
+    var help: LocalizedStringResource {
+        switch self {
+        case .soon: "Planned for an upcoming version"
+        case .later: "Planned, no date yet"
+        }
+    }
 }
 
 /// Why a module that is built cannot run on this Mac right now: a tool it needs is missing.
@@ -85,15 +110,15 @@ struct ModuleEntry: Identifiable {
         self.availability = .built(make: make)
     }
 
-    private init(planned descriptor: ModuleDescriptor, version: String?) {
+    private init(planned descriptor: ModuleDescriptor, expected: PlannedRelease) {
         self.descriptor = descriptor
         self.requirement = { nil }
-        self.availability = .planned(version: version)
+        self.availability = .planned(expected)
     }
 
     /// A module announced in the catalog but not built yet: nothing to create.
-    static func planned(_ descriptor: ModuleDescriptor, version: String?) -> Self {
-        Self(planned: descriptor, version: version)
+    static func planned(_ descriptor: ModuleDescriptor, expected: PlannedRelease) -> Self {
+        Self(planned: descriptor, expected: expected)
     }
 }
 
@@ -115,7 +140,7 @@ enum ModuleCatalog {
                 permissions: [.accessibility],
                 enabledByDefault: false
             ),
-            version: "v0.2"
+            expected: .soon
         ),
         .planned(
             ModuleDescriptor(
@@ -126,7 +151,7 @@ enum ModuleCatalog {
                 permissions: [.screenRecording],
                 enabledByDefault: false
             ),
-            version: "v0.3"
+            expected: .soon
         ),
         .planned(
             ModuleDescriptor(
@@ -137,7 +162,7 @@ enum ModuleCatalog {
                 permissions: [],
                 enabledByDefault: false
             ),
-            version: "v0.4"
+            expected: .soon
         ),
         .planned(
             ModuleDescriptor(
@@ -148,7 +173,7 @@ enum ModuleCatalog {
                 permissions: [.audioCapture],
                 enabledByDefault: false
             ),
-            version: "v0.5"
+            expected: .soon
         ),
         .planned(
             ModuleDescriptor(
@@ -159,7 +184,7 @@ enum ModuleCatalog {
                 permissions: [.accessibility, .screenRecording],
                 enabledByDefault: false
             ),
-            version: nil
+            expected: .later
         ),
     ]
 }

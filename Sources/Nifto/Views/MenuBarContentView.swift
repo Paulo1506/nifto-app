@@ -104,24 +104,18 @@ private struct ModuleMenuRow: View {
     }
 }
 
-/// "v0.2" / "Later" capsule for modules that are not built yet.
+/// "Soon" / "Later" capsule for modules that are not built yet.
 struct PlannedBadge: View {
-    let version: String?
+    let expected: PlannedRelease
 
     var body: some View {
-        Group {
-            if let version {
-                Text(verbatim: version)
-            } else {
-                Text("Later")
-            }
-        }
-        .font(.caption2.weight(.medium))
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
-        .background(.quaternary, in: Capsule())
-        .foregroundStyle(.secondary)
-        .help(Text("Coming soon"))
+        Text(expected.label)
+            .font(.caption2.weight(.medium))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(.quaternary, in: Capsule())
+            .foregroundStyle(.secondary)
+            .help(Text(expected.help))
     }
 }
 

@@ -12,7 +12,7 @@ Work in progress towards v0.1 (Homebrew module).
 
 - App icon and menu bar mark: an N inside a ring of modules, one of them lit.
 - Menu bar app with a main window and a settings window. No Dock icon unless a window is open.
-- Modules that can be turned on and off. A module that is off loads nothing and asks for no permission.
+- Modules that can be turned on and off. A module that is off loads nothing and asks for no permission. Upcoming modules are listed as Soon or Later.
 - A module that needs a missing tool shows as unavailable, with a link to get it (Homebrew), and starts once the tool is installed.
 - Homebrew module, on one scrolling screen:
   - Homebrew's version, when it was last updated, and one **Update Homebrew** button (`brew update`, then the list of updates).
