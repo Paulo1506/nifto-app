@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Foundation
+import NiftoCore
+import NiftoTestSupport
+import SwiftUI
+import Testing
+
+@testable import Nifto
+
+/// A module that only records what happens to it.
+private final class FakeModule: NiftoModule {
+    static var created = 0
+    let descriptor: ModuleDescriptor
+    private(set) var isRunning = false
+
+    static func descriptor(id: String, enabledByDefault: Bool = true) -> ModuleDescriptor {
+        ModuleDescriptor(
+            id: id, name: "Fake", summary: "Fake", symbol: "circle",
+            permissions: [.accessibility], enabledByDefault: enabledByDefault
+        )
+    }
+
+    init(id: String) {
+        descriptor = Self.descriptor(id: id)
+        Self.created += 1
+    }
+
+    func start() { isRunning = true }
+    func stop() { isRunning = false }
+    func makeMainView() -> AnyView { AnyView(EmptyView()) }
+    func makeSettingsView() -> AnyView? { nil }
+}
+
+@MainActor
+@Suite("ModuleRegistry", .serialized)
+struct ModuleRegistryTests {
+
+    /// A fresh, empty defaults domain per test, deleted after it: tests never share or keep state.
+    private let store: TemporaryDefaults
+
+    init() throws {
+        store = try TemporaryDefaults()
+    }
+
+    private var entries: [ModuleEntry] {
+        [
+            ModuleEntry(descriptor: FakeModule.descriptor(id: "a"), make: { FakeModule(id: "a") }),
+            .planned(
+                ModuleDescriptor(
+                    id: "planned", name: "Planned", summary: "Later", symbol: "circle",
+                    permissions: [.screenRecording], enabledByDefault: false
+                ),
+                version: "v9"
+            ),
+        ]
+    }
+
+    /// What a test module needs to run, switched on and off by the test.
+    private final class Requirement {
+        var isMet: Bool
+        init(isMet: Bool) { self.isMet = isMet }
+
+        func check() -> UnmetRequirement? {
+            isMet ? nil : UnmetRequirement(message: "Tool missing", actionTitle: "Get it", url: nil)
+        }
+    }
+
+    private func entry(_ id: String, requirement: Requirement) -> ModuleEntry {
+        ModuleEntry(
+            descriptor: FakeModule.descriptor(id: id), requirement: requirement.check, make: { FakeModule(id: id) })
+    }
+
+    @Test func firstLaunchFollowsEachModulesDefault() throws {
+        let entries = [
+            ModuleEntry(descriptor: FakeModule.descriptor(id: "on"), make: { FakeModule(id: "on") }),
+            ModuleEntry(
+                descriptor: FakeModule.descriptor(id: "off", enabledByDefault: false), make: { FakeModule(id: "off") }),
+        ]
+        let registry = ModuleRegistry(entries: entries, defaults: store.defaults)
+        #expect(registry.isEnabled("on"))
+        #expect(!registry.isEnabled("off"))
+        #expect(registry.module("off") == nil)
+    }
+
+    @Test func anUnavailableModuleIsNotCreatedButKeepsTheUsersChoice() throws {
+        FakeModule.created = 0
+        let registry = ModuleRegistry(
+            entries: [entry("a", requirement: Requirement(isMet: false))], defaults: store.defaults)
+        #expect(registry.isEnabled("a"))
+        #expect(registry.unmetRequirement("a") != nil)
+        #expect(registry.module("a") == nil)
+        #expect(FakeModule.created == 0)
+    }
+
+    @Test func anUnavailableModuleCannotBeTurnedOn() throws {
+        let defaults = store.defaults
+        defaults.set([String](), forKey: "enabledModules")
+        let registry = ModuleRegistry(entries: [entry("a", requirement: Requirement(isMet: false))], defaults: defaults)
+        registry.setEnabled("a", true)
+        #expect(!registry.isEnabled("a"))
+    }
+
+    @Test func aModuleStartsOnceItsRequirementIsMet() throws {
+        let requirement = Requirement(isMet: false)
+        let registry = ModuleRegistry(entries: [entry("a", requirement: requirement)], defaults: store.defaults)
+
+        requirement.isMet = true
+        registry.refreshAvailability()
+        #expect(registry.unmetRequirement("a") == nil)
+        #expect((registry.module("a") as? FakeModule)?.isRunning == true)
+    }
+
+    @Test func aModuleStopsWhenItsRequirementGoesAway() throws {
+        let requirement = Requirement(isMet: true)
+        let registry = ModuleRegistry(entries: [entry("a", requirement: requirement)], defaults: store.defaults)
+        let module = registry.module("a") as? FakeModule
+
+        requirement.isMet = false
+        registry.refreshAvailability()
+        #expect(module?.isRunning == false)
+        #expect(registry.module("a") == nil)
+        #expect(registry.isEnabled("a"))  // back as soon as the tool is back
+    }
+
+    @Test func firstLaunchTurnsOnAvailableModulesOnly() throws {
+        let registry = ModuleRegistry(entries: entries, defaults: store.defaults)
+        #expect(registry.isEnabled("a"))
+        #expect(!registry.isEnabled("planned"))
+        #expect((registry.module("a") as? FakeModule)?.isRunning == true)
+    }
+
+    @Test func turningOffStopsAndReleasesTheModule() throws {
+        let registry = ModuleRegistry(entries: entries, defaults: store.defaults)
+        let module = registry.module("a") as? FakeModule
+        registry.setEnabled("a", false)
+        #expect(module?.isRunning == false)
+        #expect(registry.module("a") == nil)
+    }
+
+    @Test func choiceIsSavedBetweenLaunches() throws {
+        let defaults = store.defaults
+        ModuleRegistry(entries: entries, defaults: defaults).setEnabled("a", false)
+
+        FakeModule.created = 0
+        let relaunched = ModuleRegistry(entries: entries, defaults: defaults)
+        #expect(!relaunched.isEnabled("a"))
+        #expect(FakeModule.created == 0)  // a module that is off is never created
+    }
+
+    @Test func turningOffThenOnKeepsTheModuleSettings() throws {
+        let defaults = store.defaults
+        defaults.set(true, forKey: "a.someSetting")
+        let registry = ModuleRegistry(entries: entries, defaults: defaults)
+
+        registry.setEnabled("a", false)
+        #expect(defaults.object(forKey: "a.someSetting") as? Bool == true)
+
+        registry.setEnabled("a", true)
+        #expect(defaults.object(forKey: "a.someSetting") as? Bool == true)
+        #expect((registry.module("a") as? FakeModule)?.isRunning == true)
+    }
+
+    @Test func plannedModulesCannotBeTurnedOn() throws {
+        let registry = ModuleRegistry(entries: entries, defaults: store.defaults)
+        registry.setEnabled("planned", true)
+        #expect(!registry.isEnabled("planned"))
+    }
+
+    /// A saved list may name a module that is only planned (e.g. edited by hand) or that a
+    /// later version removed: such an ID must not count as on.
+    @Test func ignoresSavedIDsOfModulesThatAreNotBuilt() throws {
+        let defaults = store.defaults
+        defaults.set(["a", "planned", "removed"], forKey: "enabledModules")
+        let registry = ModuleRegistry(entries: entries, defaults: defaults)
+        #expect(registry.enabledIDs == ["a"])
+        #expect(!registry.isEnabled("planned"))
+    }
+
+    /// The switch is disabled while what the module needs is missing, and enabled again
+    /// once it is there.
+    @Test func canBeTurnedOnOnlyWhenTheRequirementIsMet() throws {
+        let requirement = Requirement(isMet: false)
+        let registry = ModuleRegistry(entries: [entry("a", requirement: requirement)], defaults: store.defaults)
+        #expect(!registry.canBeTurnedOn("a"))
+
+        requirement.isMet = true
+        registry.refreshAvailability()
+        #expect(registry.canBeTurnedOn("a"))
+        #expect(!registry.canBeTurnedOn("unknown"))
+    }
+
+    /// The menu bar panel lists modules in catalog order, not in a dictionary's random order.
+    @Test func enabledModulesKeepTheCatalogOrder() throws {
+        let ids = (0..<12).map { "m\($0)" }
+        let entries = ids.map { id in
+            ModuleEntry(descriptor: FakeModule.descriptor(id: id), make: { FakeModule(id: id) })
+        }
+        let registry = ModuleRegistry(entries: entries, defaults: store.defaults)
+        #expect(registry.enabledModules.map(\.descriptor.id) == ids)
+    }
+
+    @Test func permissionIsNeededOnlyByModulesThatAreOn() throws {
+        let registry = ModuleRegistry(entries: entries, defaults: store.defaults)
+        #expect(registry.isPermissionNeeded(.accessibility))
+        #expect(!registry.isPermissionNeeded(.screenRecording))
+        registry.setEnabled("a", false)
+        #expect(!registry.isPermissionNeeded(.accessibility))
+    }
+}
+
+@Suite("Permission")
+struct PermissionTests {
+    /// Each permission opens its own pane of Privacy & Security: the anchors are easy to mistype.
+    @Test(arguments: [
+        (Permission.accessibility, "Privacy_Accessibility"),
+        (.screenRecording, "Privacy_ScreenCapture"),
+        (.audioCapture, "Privacy_AudioCapture"),
+    ])
+    func settingsURLOpensItsPane(_ permission: Permission, anchor: String) {
+        #expect(
+            permission.settingsURL.absoluteString
+                == "x-apple.systempreferences:com.apple.preference.security?\(anchor)")
+    }
+}

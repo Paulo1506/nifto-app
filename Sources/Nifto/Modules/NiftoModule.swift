@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import NiftoCore
+import SwiftUI
+
+/// Whether a module is built, or only announced. The one place that decides it.
+enum ModuleAvailability {
+    /// Built: how to create it when it is turned on.
+    case built(make: () -> any NiftoModule)
+    /// Planned for a version (e.g. "v0.2"), or `nil` for "later": nothing to create.
+    case planned(version: String?)
+}
+
+/// Why a module that is built cannot run on this Mac right now: a tool it needs is missing.
+/// It shows instead of the on/off switch, with a way to fix it.
+struct UnmetRequirement: Equatable {
+    /// What is missing, e.g. "Homebrew is not installed".
+    let message: LocalizedStringResource
+    /// Label of the link that fixes it, e.g. "Get Homebrew".
+    let actionTitle: LocalizedStringResource
+    let url: URL?
+}
+
+/// Static description of a module: known before the module is ever loaded.
+struct ModuleDescriptor: Identifiable {
+    let id: String
+    let name: LocalizedStringResource
+    let summary: LocalizedStringResource
+    /// SF Symbol name.
+    let symbol: String
+    let permissions: [Permission]
+    /// On at first launch? Yes only for a module that needs no permission, is useful to most
+    /// people and does no unrequested background or network work. Every module states it.
+    let enabledByDefault: Bool
+}
+
+/// A Nifto feature. Modules know nothing about each other; the registry
+/// creates a module only when it is turned on, and stops it when turned off.
+protocol NiftoModule: AnyObject {
+    var descriptor: ModuleDescriptor { get }
+    /// Called when the module is turned on (or at launch if it was on).
+    func start()
+    /// Called when the module is turned off: release resources, stop work.
+    func stop()
+    /// Content shown in the main window when the module is selected in the sidebar.
+    /// One screen per module: the sidebar lists modules, never their parts.
+    func makeMainView() -> AnyView
+    /// Page shown in the Settings window, if the module has settings.
+    func makeSettingsView() -> AnyView?
+    /// Short live status shown under the module name in the menu bar panel
+    /// (e.g. "Updates available: 3"), or `nil`.
+    var statusBadge: String? { get }
+    /// Count shown next to the module in the sidebar (like unread mail), 0 for none.
+    var sidebarBadge: Int { get }
+}
+
+extension NiftoModule {
+    var statusBadge: String? { nil }
+    var sidebarBadge: Int { 0 }
+}
+
+/// One line of the catalog: a descriptor, what the module needs to run, and how to build it.
+struct ModuleEntry: Identifiable {
+    let descriptor: ModuleDescriptor
+    /// Checked at launch and again by `ModuleRegistry.refreshAvailability()`. `nil`: can run.
+    let requirement: @MainActor () -> UnmetRequirement?
+    let availability: ModuleAvailability
+
+    var id: String { descriptor.id }
+
+    /// How to create the module, or `nil` for a planned one.
+    var make: (() -> any NiftoModule)? {
+        guard case .built(let make) = availability else { return nil }
+        return make
+    }
+
+    /// A built module.
+    init(
+        descriptor: ModuleDescriptor,
+        requirement: @escaping @MainActor () -> UnmetRequirement? = { nil },
+        make: @escaping () -> any NiftoModule
+    ) {
+        self.descriptor = descriptor
+        self.requirement = requirement
+        self.availability = .built(make: make)
+    }
+
+    private init(planned descriptor: ModuleDescriptor, version: String?) {
+        self.descriptor = descriptor
+        self.requirement = { nil }
+        self.availability = .planned(version: version)
+    }
+
+    /// A module announced in the catalog but not built yet: nothing to create.
+    static func planned(_ descriptor: ModuleDescriptor, version: String?) -> Self {
+        Self(planned: descriptor, version: version)
+    }
+}
+
+/// Every module Nifto knows about, in display order.
+/// Adding a module means adding one line here and its own folder; nothing else changes.
+enum ModuleCatalog {
+    static let all: [ModuleEntry] = [
+        ModuleEntry(
+            descriptor: HomebrewModule.descriptor,
+            requirement: HomebrewModule.requirement,
+            make: { HomebrewModule() }
+        ),
+        .planned(
+            ModuleDescriptor(
+                id: "window-layout",
+                name: "Window layout",
+                summary: "Snap windows to halves, thirds and quarters",
+                symbol: "rectangle.split.2x1",
+                permissions: [.accessibility],
+                enabledByDefault: false
+            ),
+            version: "v0.2"
+        ),
+        .planned(
+            ModuleDescriptor(
+                id: "screenshot",
+                name: "Screenshot",
+                summary: "Capture an area, a window or a screen",
+                symbol: "camera.viewfinder",
+                permissions: [.screenRecording],
+                enabledByDefault: false
+            ),
+            version: "v0.3"
+        ),
+        .planned(
+            ModuleDescriptor(
+                id: "notch-island",
+                name: "Notch island",
+                summary: "A compact panel around the notch",
+                symbol: "capsule.portrait",
+                permissions: [],
+                enabledByDefault: false
+            ),
+            version: "v0.4"
+        ),
+        .planned(
+            ModuleDescriptor(
+                id: "app-volume",
+                name: "Per-app volume",
+                summary: "Set the volume of each app",
+                symbol: "speaker.wave.2",
+                permissions: [.audioCapture],
+                enabledByDefault: false
+            ),
+            version: "v0.5"
+        ),
+        .planned(
+            ModuleDescriptor(
+                id: "dock",
+                name: "Dock & windows",
+                summary: "Window previews and actions from the Dock",
+                symbol: "dock.rectangle",
+                permissions: [.accessibility, .screenRecording],
+                enabledByDefault: false
+            ),
+            version: nil
+        ),
+    ]
+}

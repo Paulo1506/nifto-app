@@ -1,0 +1,63 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Pre-commit guardrails for Nifto. Enabled for this repository only with:
+#   git config core.hooksPath .githooks
+# Skip once, in an emergency: git commit --no-verify
+#
+# 1. swift-format: staged Swift files must already be formatted.
+# 2. SwiftLint: no error-level violation in staged Swift files (warnings pass).
+# 3. The package builds with zero warnings and the tests pass.
+
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+red() { printf '\033[31m%s\033[0m\n' "$*" >&2; }
+step() { printf '\033[36m==> %s\033[0m\n' "$*"; }
+
+# Swift files added, copied or modified in this commit.
+files=()
+while IFS= read -r -d '' file; do
+    files+=("$file")
+done < <(git diff --cached --name-only --diff-filter=ACM -z -- '*.swift')
+
+if ((${#files[@]} > 0)); then
+    step "swift-format (${#files[@]} files)"
+    if ! swift format lint --strict "${files[@]}"; then
+        red "Formatting issues. Fix them with:"
+        red "  swift format format --in-place --recursive Sources Tests Package.swift"
+        red "then stage the changes again (git add)."
+        exit 1
+    fi
+
+    step "SwiftLint"
+    if ! command -v swiftlint >/dev/null; then
+        red "SwiftLint is not installed: brew install swiftlint"
+        exit 1
+    fi
+    if ! swiftlint lint --quiet --force-exclude "${files[@]}"; then
+        red "SwiftLint found errors (see above)."
+        exit 1
+    fi
+fi
+
+# Build and tests run even when no Swift file changed: Package.swift or resources
+# can break the build too.
+log=$(mktemp -t nifto-pre-commit)
+trap 'rm -f "$log"' EXIT
+
+step "Build (warnings are errors)"
+if ! swift build --build-tests >"$log" 2>&1; then
+    grep -E 'error:' "$log" | sort -u >&2 || tail -n 30 "$log" >&2
+    red "Build failed."
+    exit 1
+fi
+
+step "Tests"
+if ! swift test --skip-build >"$log" 2>&1; then
+    tail -n 30 "$log" >&2
+    red "Tests failed."
+    exit 1
+fi
+
+step "All checks passed"

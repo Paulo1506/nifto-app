@@ -1,0 +1,20 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Commit message guardrail for Nifto. Enabled for this repository only with:
+#   git config core.hooksPath .githooks
+# Skip once, in an emergency: git commit --no-verify
+#
+# The rules, types and scopes live in scripts/check-commit-message.sh (also run by CI).
+# Format: type(scope): subject, see CONTRIBUTING.md.
+
+set -euo pipefail
+
+red() { printf '\033[31m%s\033[0m\n' "$*" >&2; }
+
+root=$(git rev-parse --show-toplevel)
+if ! "$root/scripts/check-commit-message.sh" "$1"; then
+    red "Your message is kept in $1. Edit it and commit again with:"
+    red "  git commit -e -F $1"
+    exit 1
+fi

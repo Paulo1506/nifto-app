@@ -1,0 +1,175 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   French translation. Keys are the English text used in the code. */
+
+/* App */
+"Settings…" = "Réglages…";
+"Open Nifto" = "Ouvrir Nifto";
+"Quit Nifto" = "Quitter Nifto";
+"Modules" = "Modules";
+"Permissions" = "Autorisations";
+"Later" = "Plus tard";
+"Coming soon" = "Bientôt disponible";
+"No module turned on" = "Aucun module activé";
+"Turn on a module in Settings." = "Activez un module dans les Réglages.";
+"Open Settings" = "Ouvrir les Réglages";
+"Dismiss" = "Fermer";
+
+/* Settings */
+"General" = "Général";
+"Launch at login" = "Ouvrir à la connexion";
+"Language" = "Langue";
+"About" = "À propos";
+"Version" = "Version";
+"License" = "Licence";
+"A module that is off loads nothing and asks for no permission." = "Un module désactivé ne charge rien et ne demande aucune autorisation.";
+"Nifto asks for a permission only when you turn on a module that needs it." = "Nifto ne demande une autorisation que lorsque vous activez un module qui en a besoin.";
+
+/* Modules */
+"Homebrew" = "Homebrew";
+"Update, clean and install packages" = "Mettre à jour, nettoyer et installer des paquets";
+"Window layout" = "Disposition des fenêtres";
+"Snap windows to halves, thirds and quarters" = "Placer les fenêtres en moitiés, tiers et quarts";
+"Screenshot" = "Capture d’écran";
+"Capture an area, a window or a screen" = "Capturer une zone, une fenêtre ou un écran";
+"Notch island" = "Île de l’encoche";
+"A compact panel around the notch" = "Un panneau compact autour de l’encoche";
+"Per-app volume" = "Volume par app";
+"Set the volume of each app" = "Régler le volume de chaque app";
+"Dock & windows" = "Dock et fenêtres";
+"Window previews and actions from the Dock" = "Aperçus des fenêtres et actions depuis le Dock";
+"Updates available: %lld" = "Mises à jour disponibles : %lld";
+
+/* Permissions */
+"Accessibility" = "Accessibilité";
+"Screen Recording" = "Enregistrement de l’écran";
+"Audio Capture" = "Capture audio";
+"Lets Nifto read and move the windows of other apps." = "Permet à Nifto de lire et déplacer les fenêtres des autres apps.";
+"Lets Nifto capture what is on screen, only when you ask for it." = "Permet à Nifto de capturer l’écran, uniquement quand vous le demandez.";
+"Lets Nifto adjust the sound of each app." = "Permet à Nifto de régler le son de chaque app.";
+"Used by: %@" = "Utilisée par : %@";
+"Granted" = "Accordée";
+"Asked on first use" = "Demandée à la première utilisation";
+"Not needed yet" = "Pas encore nécessaire";
+
+/* Homebrew: screen */
+"Installed" = "Installé";
+"Maintenance" = "Maintenance";
+"Output" = "Sortie";
+"Show or hide the command output" = "Afficher ou masquer la sortie des commandes";
+"Clear" = "Effacer";
+
+/* Homebrew: package list */
+"Type" = "Type";
+"All" = "Tous";
+"Formula" = "Formule";
+"Cask" = "Cask";
+"Name" = "Nom";
+"Update available" = "Mise à jour dispo.";
+"Dependency" = "Dépendance";
+"Upgrade" = "Mettre à jour";
+"Open Website" = "Ouvrir le site web";
+"Uninstall…" = "Désinstaller…";
+"Uninstall" = "Désinstaller";
+"Uninstall %@?" = "Désinstaller %@ ?";
+
+"Upgrade All" = "Tout mettre à jour";
+"Everything is up to date" = "Tout est à jour";
+
+"Install" = "Installer";
+
+/* Homebrew: maintenance */
+"Nothing to clean up." = "Rien à nettoyer.";
+"Also delete all downloaded files in the cache" = "Supprimer aussi tous les fichiers téléchargés du cache";
+"Analyze" = "Analyser";
+"Clean Up" = "Nettoyer";
+"Old versions and cache" = "Anciennes versions et cache";
+"Unused dependencies" = "Dépendances inutilisées";
+"Run Diagnosis" = "Lancer le diagnostic";
+
+/* Homebrew: missing */
+"Homebrew is not installed" = "Homebrew n’est pas installé";
+"Get Homebrew" = "Obtenir Homebrew";
+"Unavailable" = "Indisponible";
+
+/* Homebrew: settings */
+"Location" = "Emplacement";
+
+/* Homebrew: errors */
+"This package needs your administrator password. Run the command shown below in Terminal." = "Ce paquet demande votre mot de passe administrateur. Lancez la commande affichée ci-dessous dans le Terminal.";
+"Other installed packages depend on this one, so it was not removed." = "D’autres paquets installés en dépendent : il n’a pas été supprimé.";
+"No package with this name was found." = "Aucun paquet ne porte ce nom.";
+"The command failed (code %d). Details are in the output below." = "La commande a échoué (code %d). Les détails sont dans la sortie ci-dessous.";
+"This name contains characters Homebrew does not accept." = "Ce nom contient des caractères refusés par Homebrew.";
+"Homebrew returned an unexpected answer. Try again, or run brew doctor." = "Homebrew a renvoyé une réponse inattendue. Réessayez, ou lancez brew doctor.";
+
+/* Settings: general */
+"Startup" = "Démarrage";
+"macOS needs your approval to open Nifto at login." = "macOS attend votre accord pour ouvrir Nifto à la connexion.";
+"Open System Settings…" = "Ouvrir les Réglages Système…";
+"Source code" = "Code source";
+
+/* Dialogs */
+"Cancel" = "Annuler";
+
+/* Settings: language */
+"Change in System Settings…" = "Modifier dans les Réglages Système…";
+"Nifto follows the language of macOS. You can choose another language for Nifto only in System Settings › General › Language & Region › Applications." = "Nifto suit la langue de macOS. Vous pouvez choisir une autre langue pour Nifto seulement dans Réglages Système › Général › Langue et région › Applications.";
+
+/* Homebrew: output */
+"Copy" = "Copier";
+"Another Homebrew command is running. Wait for it to finish." = "Une autre commande Homebrew est en cours. Attendez qu’elle se termine.";
+
+/* Homebrew: messages and confirmations */
+"Upgrade all packages?" = "Mettre à jour tous les paquets ?";
+"Packages to upgrade: %lld. This can take several minutes." = "Paquets à mettre à jour : %lld. Cela peut prendre plusieurs minutes.";
+"Clean Up…" = "Nettoyer…";
+"Clean up Homebrew?" = "Nettoyer Homebrew ?";
+"No problem found." = "Aucun problème trouvé.";
+"Possible problems found. Details are in the output below." = "Problèmes possibles trouvés. Les détails sont dans la sortie ci-dessous.";
+
+/* Homebrew: single screen (status, packages, maintenance, health) */
+"Search for a package" = "Rechercher un paquet";
+"Find" = "Rechercher";
+"Updating Homebrew…" = "Mise à jour de Homebrew…";
+"Up to date as of %@ ago" = "À jour il y a %@";
+"Never updated" = "Jamais mis à jour";
+"Update Homebrew" = "Mettre à jour Homebrew";
+"Updates Homebrew and its list of available versions, then looks for package updates" = "Met à jour Homebrew et sa liste des versions disponibles, puis cherche les mises à jour des paquets";
+"^[%lld package](inflect: true)" = "^[%lld paquet](inflect: true)";
+"Packages" = "Paquets";
+"Show" = "Afficher";
+"Updates (%lld)" = "Mises à jour (%lld)";
+"Upgrade All…" = "Tout mettre à jour…";
+"Show %lld More Packages" = "Afficher les %lld autres paquets";
+"^[%lld result](inflect: true) · %lld installed" = "^[%lld résultat](inflect: true) · ^[%lld installé](inflect: true)";
+"^[%lld selected](inflect: true)" = "^[%lld sélectionné](inflect: true)";
+"Description" = "Description";
+"State" = "État";
+"Not installed" = "Non installé";
+"No package found" = "Aucun paquet trouvé";
+"Health" = "Santé";
+"Looks for problems in the Homebrew setup (brew doctor)." = "Cherche des problèmes dans l’installation de Homebrew (brew doctor).";
+"Run Again" = "Relancer le diagnostic";
+"Old versions, cache and unused dependencies." = "Anciennes versions, cache et dépendances inutilisées.";
+"About %@ can be freed" = "Environ %@ peuvent être libérés";
+"^[%lld unused dependency](inflect: true)" = "^[%lld dépendance inutilisée](inflect: true)";
+
+/* Homebrew: confirmations */
+"Uninstall ^[%lld package](inflect: true)?" = "Désinstaller ^[%lld paquet](inflect: true) ?";
+"They will be removed from this Mac." = "Ils seront supprimés de ce Mac.";
+"This frees about %@." = "Cela libère environ %@.";
+"No other package needs them. You can reinstall them from the search." = "Aucun autre paquet n’en dépend. Vous pourrez les réinstaller depuis la recherche.";
+"%@ is used by other packages" = "%@ est utilisé par d’autres paquets";
+"^[%lld package](inflect: true) are used by other packages" = "^[%lld paquet](inflect: true) sont utilisés par d’autres paquets";
+"Uninstalling %@ may stop %@ from working." = "Désinstaller %@ peut empêcher %@ de fonctionner.";
+"%@ can be uninstalled safely." = "%@ peut être désinstallé sans risque.";
+"Uninstall All" = "Tout désinstaller";
+"Keep %@" = "Garder %@";
+"about %@" = "environ %@";
+"Old version · %@" = "Ancienne version · %@";
+"Cached downloads" = "Téléchargements en cache";
+"^[%lld file](inflect: true)" = "^[%lld fichier](inflect: true)";
+"Old versions and all downloaded files will be deleted." = "Les anciennes versions et tous les fichiers téléchargés seront supprimés.";
+"Old versions and the cache will be deleted." = "Les anciennes versions et le cache seront supprimés.";
+" Unused dependencies will be uninstalled." = " Les dépendances inutilisées seront désinstallées.";
+"%@%@ No package you use is affected." = "%@%@ Aucun paquet que vous utilisez n’est touché.";

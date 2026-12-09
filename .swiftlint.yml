@@ -1,0 +1,135 @@
+# SwiftLint configuration for Nifto.
+# Formatting (indentation, spacing, line wrapping) is swift-format's job: see .swift-format.
+# SwiftLint only checks code quality and project conventions here.
+# Docs for every rule: https://realm.github.io/SwiftLint/rule-directory.html
+
+included:
+  - Sources
+  - Tests
+  - Package.swift
+
+excluded:
+  - .build
+  - build
+
+# Rules that overlap with swift-format: turned off so the two tools never disagree.
+disabled_rules:
+  - trailing_comma
+  - opening_brace
+  - vertical_whitespace
+  - trailing_whitespace
+  # Off on purpose: String(decoding:as:) replaces invalid UTF-8 instead of failing,
+  # which is what we want for command output.
+  - optional_data_string_conversion
+
+opt_in_rules:
+  # Safety
+  - force_unwrapping              # `x!` crashes; prefer `guard let`
+  - implicitly_unwrapped_optional # `var x: T!`
+  - fatal_error_message           # a fatalError must say why
+  # Idiomatic Swift
+  - empty_count                   # `isEmpty` instead of `count == 0`
+  - empty_string                  # `isEmpty` instead of `== ""`
+  - first_where                   # `first(where:)` instead of `filter {}.first`
+  - last_where
+  - contains_over_filter_count
+  - contains_over_first_not_nil
+  - sorted_first_last             # `min()` / `max()` instead of `sorted().first`
+  - reduce_into                   # avoids copying on each step
+  - redundant_nil_coalescing
+  - toggle_bool                   # `x.toggle()` instead of `x = !x`
+  - unneeded_parentheses_in_closure_argument
+  - closure_spacing
+  - prefer_self_in_static_references
+  - prefer_zero_over_explicit_init
+  - explicit_init
+  - legacy_objc_type              # `String` instead of `NSString`
+  - shorthand_optional_binding    # `if let x` instead of `if let x = x`
+  - yoda_condition
+  # Code organisation
+  - modifier_order
+  - private_swiftui_state         # @State must be private
+  - unused_closure_parameter      # don't let `_` hide a parameter you meant to use
+  - private_over_fileprivate
+  - unowned_variable_capture      # `[unowned self]` crashes if self is gone
+  - weak_delegate
+  - identical_operands
+  - overridden_super_call
+  - lower_acl_than_parent
+  # Tests
+  - empty_xctest_method
+  - single_test_class
+
+# Rules that only `swiftlint analyze` runs (they need the compiler log).
+analyzer_rules:
+  - unused_import
+  - unused_declaration
+
+line_length:
+  warning: 120
+  error: 200 # long user-facing strings stay on one line (easier to localize)
+  ignores_comments: true
+  ignores_urls: true
+
+type_body_length:
+  warning: 300
+  error: 500
+
+file_length:
+  warning: 500
+  error: 800
+
+function_body_length:
+  warning: 60
+  error: 100
+
+cyclomatic_complexity:
+  warning: 12
+  error: 20
+
+identifier_name:
+  min_length: 2
+  excluded: [id, x, y, i]
+
+nesting:
+  type_level: 2
+
+# Nifto's own conventions. They exist mostly as guardrails: each one blocks a
+# shortcut that makes an error message go away without fixing the problem.
+custom_rules:
+  core_without_ui:
+    name: "NiftoCore has no UI"
+    included: "Sources/NiftoCore/.*\\.swift"
+    regex: "^\\s*import\\s+(SwiftUI|AppKit|UIKit|Combine)\\b"
+    message: "NiftoCore is pure logic: UI belongs in the Nifto target."
+    severity: error
+
+  unchecked_sendable:
+    name: "@unchecked Sendable needs a reason"
+    regex: "@unchecked\\s+Sendable"
+    message: >-
+      You are promising the compiler this type is thread-safe without proof. If it really is
+      (state behind a lock), explain how in its doc comment, then end the line with
+      `// swiftlint:disable:this unchecked_sendable`.
+    severity: error
+
+  nonisolated_unsafe:
+    name: "nonisolated(unsafe) needs a reason"
+    regex: "nonisolated\\(unsafe\\)"
+    message: "Turns off data-race checking. Justify it with `// swiftlint:disable:this nonisolated_unsafe - <why>`."
+    severity: error
+
+  assume_isolated:
+    name: "MainActor.assumeIsolated crashes if wrong"
+    regex: "\\.assumeIsolated\\b"
+    message: "Crashes at runtime if not on that actor. Prefer `await` or `Task { @MainActor in }`, or justify it."
+    severity: warning
+
+  no_print:
+    name: "No print"
+    included: "Sources/.*\\.swift"
+    regex: "^\\s*(debugP|p)rint\\("
+    message: "Use os.Logger (visible in Console.app) instead of print."
+    severity: warning
+
+reporter: "xcode"

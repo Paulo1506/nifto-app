@@ -1,0 +1,21 @@
+
+# type(scope): subject       <- at most 72 characters, then a blank line
+#
+# Body (optional): what changed and why, wrapped at 72 characters.
+#
+# Footers (optional):
+#   Refs: #12
+#   BREAKING CHANGE: what breaks and how to adapt
+#
+# Types:  feat fix refactor perf test docs build ci chore style revert
+# Scopes: homebrew core app ui settings permissions l10n build ci deps docs
+#         (optional; the authoritative list is in scripts/check-commit-message.sh)
+# Breaking change: add "!" before ":", e.g. feat(homebrew)!: ...
+# Subject: English, imperative ("add", not "added"), lowercase, no final period.
+#
+# Examples:
+#   feat(homebrew): show the size of each installed package
+#   fix(ui): keep the table selection after a refresh
+#   docs: explain how to enable the git hooks
+#
+# Enable this template once per clone: git config commit.template .gitmessage
