@@ -15,7 +15,7 @@ struct HomebrewModuleTests {
     /// Answers the read commands like a real brew with one outdated formula (wget).
     /// `extra` handles the other subcommands (`case` branches); `before` runs first, to
     /// answer some calls differently (it must `exit` when it answers).
-    private static func brewScript(_ extra: String = "", before: String = "") -> String {
+    static func brewScript(_ extra: String = "", before: String = "") -> String {
         before + "\n" + #"""
             case "$1" in
             --version) echo 'Homebrew 4.6.0' ;;
@@ -51,7 +51,7 @@ struct HomebrewModuleTests {
         #expect(module.statusBadge != nil)
         #expect(module.sidebarBadge == 1)
         #expect(!module.isBusy)
-        #expect(module.errorMessage == nil)
+        #expect(module.session.errorMessage == nil)
         withExtendedLifetime(brew) {}
     }
 
@@ -65,8 +65,8 @@ struct HomebrewModuleTests {
 
         // A result, shown on the page: not an error in the banner.
         #expect(module.doctorResult == .foundPossibleProblems)
-        #expect(module.errorMessage == nil)
-        #expect(module.output.text.contains("deprecated"))
+        #expect(module.session.errorMessage == nil)
+        #expect(module.session.output.text.contains("deprecated"))
         withExtendedLifetime(brew) {}
     }
 
@@ -78,7 +78,7 @@ struct HomebrewModuleTests {
         await module.waitUntilIdle()
 
         #expect(module.doctorResult == .healthy)
-        #expect(module.errorMessage == nil)
+        #expect(module.session.errorMessage == nil)
         withExtendedLifetime(brew) {}
     }
 
@@ -91,8 +91,8 @@ struct HomebrewModuleTests {
 
         await uninstallWget(module)
 
-        #expect(module.errorMessage?.contains("depend on this one") == true)
-        #expect(module.runningCommand == nil)
+        #expect(module.session.errorMessage?.contains("depend on this one") == true)
+        #expect(module.session.runningCommand == nil)
         withExtendedLifetime(brew) {}
     }
 
@@ -104,7 +104,7 @@ struct HomebrewModuleTests {
         module.install(BrewPackageRef(name: "-rf", kind: .formula))
         await module.waitUntilIdle()
 
-        #expect(module.errorMessage?.contains("does not accept") == true)
+        #expect(module.session.errorMessage?.contains("does not accept") == true)
         #expect(!FileManager.default.fileExists(atPath: marker.path))
         withExtendedLifetime(brew) {}
     }
@@ -117,7 +117,7 @@ struct HomebrewModuleTests {
         module.doctor()
         await module.waitUntilIdle()
 
-        #expect(module.errorMessage?.contains("Another Homebrew command") == true)
+        #expect(module.session.errorMessage?.contains("Another Homebrew command") == true)
         withExtendedLifetime(brew) {}
     }
 
@@ -138,14 +138,16 @@ struct HomebrewModuleTests {
         let module = makeModule(brew)
 
         module.upgrade([wget])
-        // Let the upgrade task start brew (bounded, so a bug cannot hang the test run).
-        for _ in 0..<10_000 where module.runningCommand == nil { await Task.yield() }
-        try #require(module.runningCommand != nil)
+        // Wait until brew itself runs (it logs its call), so `stop()` interrupts a live process.
+        for _ in 0..<500 where !brew.calls.contains("upgrade --formula wget") {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(module.session.runningCommand != nil)
         module.stop()
         await module.waitUntilIdle()
 
-        #expect(module.runningCommand == nil)
-        #expect(module.errorMessage == nil)
+        #expect(module.session.runningCommand == nil)
+        #expect(module.session.errorMessage == nil)
         withExtendedLifetime(brew) {}
     }
 
@@ -165,7 +167,7 @@ struct HomebrewModuleTests {
         #expect(ContinuousClock.now - start < .seconds(5))
         #expect(!module.isBusy)
         #expect(!module.isReloading)
-        #expect(module.errorMessage == nil)
+        #expect(module.session.errorMessage == nil)
         withExtendedLifetime(brew) {}
     }
 
@@ -180,7 +182,7 @@ struct HomebrewModuleTests {
 
         await action.run(on: module)
 
-        #expect(module.errorMessage == nil)
+        #expect(module.session.errorMessage == nil)
         #expect(module.installed.map(\.name) == ["wget"])
         #expect(module.outdated.map(\.name) == ["wget"])
         // The command ran, then the lists were read again.
@@ -197,7 +199,7 @@ struct HomebrewModuleTests {
         module.upgrade([wget])
         await module.waitUntilIdle()
 
-        #expect(module.output.text.contains("$ brew upgrade --formula wget\nUpgrading wget"))
+        #expect(module.session.output.text.contains("$ brew upgrade --formula wget\nUpgrading wget"))
         withExtendedLifetime(brew) {}
     }
 
@@ -209,12 +211,12 @@ struct HomebrewModuleTests {
         )
         let module = makeModule(brew)
         await uninstallWget(module)
-        try #require(module.errorMessage != nil)
+        try #require(module.session.errorMessage != nil)
 
         module.upgrade([wget])
         await module.waitUntilIdle()
 
-        #expect(module.errorMessage == nil)
+        #expect(module.session.errorMessage == nil)
         withExtendedLifetime(brew) {}
     }
 
@@ -224,13 +226,18 @@ struct HomebrewModuleTests {
         let brew = try FakeBrew(Self.brewScript())
         let module = makeModule(brew)
         module.pruneAllCache = pruneAll
+        module.previewCleanup()  // the user sees the analysis before cleaning up
+        await module.waitUntilIdle()
+        let start = brew.calls.count
 
         module.cleanup()
         await module.waitUntilIdle()
 
-        #expect(brew.calls.first == (pruneAll ? "cleanup --prune=all" : "cleanup"))
-        #expect(!brew.calls.contains("autoremove"))  // the analysis listed no unused dependency
-        #expect(brew.calls.contains("cleanup --dry-run"))  // the preview is refreshed after it
+        let calls = brew.calls[start...]
+        #expect(calls.first == (pruneAll ? "cleanup --prune=all" : "cleanup"))
+        #expect(!calls.contains("autoremove"))  // the analysis listed no unused dependency
+        #expect(calls.contains("cleanup --dry-run"))  // the analysis on screen is refreshed after it
+        #expect(!calls.contains("info --json=v2 --installed"))  // no package changed
         withExtendedLifetime(brew) {}
     }
 
@@ -248,22 +255,23 @@ struct HomebrewModuleTests {
         #expect(brew.calls.first == "update")
         #expect(brew.calls.dropFirst().contains("outdated --json=v2"))
         #expect(module.outdated.map(\.name) == ["wget"])
-        #expect(module.errorMessage == nil)
+        #expect(module.session.errorMessage == nil)
         #expect(!module.isUpdatingHomebrew)
         withExtendedLifetime(brew) {}
     }
 
-    /// A failed `brew update` stops there: the lists would be measured against a stale catalogue.
-    @Test func aFailedUpdateStopsThere() async throws {
+    /// A failed `brew update` may still have updated part of Homebrew: the lists are read
+    /// again (they show what is really there), and the error stays on screen.
+    @Test func aFailedUpdateKeepsItsErrorAndReloads() async throws {
         let brew = try FakeBrew(Self.brewScript("update) echo 'fatal: unable to access github.com' >&2; exit 1 ;;"))
         let module = makeModule(brew)
 
         module.updateHomebrew()
         await module.waitUntilIdle()
 
-        #expect(brew.calls == ["update"])
-        #expect(module.errorMessage != nil)
-        #expect(module.outdated.isEmpty)
+        #expect(brew.calls.first == "update")
+        #expect(brew.calls.dropFirst().contains("outdated --json=v2"))
+        #expect(module.session.errorMessage?.contains("code 1") == true)
         #expect(!module.isUpdatingHomebrew)
         withExtendedLifetime(brew) {}
     }
@@ -326,7 +334,7 @@ struct HomebrewModuleTests {
         await module.waitUntilIdle()
 
         #expect(module.searchResults?.packages.map(\.name) == ["mytap/tools/thing"])
-        #expect(module.errorMessage == nil)
+        #expect(module.session.errorMessage == nil)
         withExtendedLifetime(brew) {}
     }
 

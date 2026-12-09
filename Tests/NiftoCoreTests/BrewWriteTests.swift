@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Testing
+
+@testable import NiftoCore
+
+@Suite("BrewWrite")
+struct BrewWriteTests {
+
+    @Test func buildsTheArguments() throws {
+        #expect(try BrewWrite.upgrade([], kind: nil).arguments == ["upgrade"])
+        #expect(try BrewWrite.upgrade(["wget"], kind: .formula).arguments == ["upgrade", "--formula", "wget"])
+        #expect(try BrewWrite.upgrade(["wget", "firefox"], kind: nil).arguments == ["upgrade", "wget", "firefox"])
+        #expect(try BrewWrite.install("firefox", kind: .cask).arguments == ["install", "--cask", "firefox"])
+        #expect(try BrewWrite.uninstall(["wget"], kind: .formula).arguments == ["uninstall", "--formula", "wget"])
+        #expect(
+            try BrewWrite.uninstall(["abseil", "jq"], kind: .formula, ignoringDependencies: true).arguments
+                == ["uninstall", "--formula", "abseil", "jq", "--ignore-dependencies"])
+        #expect(BrewWrite.cleanup(pruneAllCache: true).arguments == ["cleanup", "--prune=all"])
+        #expect(BrewWrite.cleanup(pruneAllCache: false).arguments == ["cleanup"])
+        #expect(BrewWrite.autoremove.arguments == ["autoremove"])
+        #expect(BrewWrite.update.arguments == ["update"])
+        #expect(BrewWrite.doctor.arguments == ["doctor"])
+    }
+
+    /// One bad name refuses the whole command, and an empty uninstall is never "everything".
+    @Test func refusesInvalidNames() {
+        #expect(throws: BrewError.self) { try BrewWrite.install("--force", kind: .formula) }
+        #expect(throws: BrewError.self) { try BrewWrite.upgrade(["wget", "-rf"], kind: nil) }
+        #expect(throws: BrewError.self) { try BrewWrite.uninstall([], kind: .formula) }
+    }
+
+    /// The lists reloaded after each command come from here: a missing area leaves a stale
+    /// list on screen, an extra one costs a useless brew call.
+    @Test func declaresWhatEachCommandChanges() throws {
+        let packagesAndUpdates: BrewArea = [.packages, .outdated]
+        // An upgrade leaves the old version behind, for cleanup to free.
+        #expect(try BrewWrite.upgrade(["wget"], kind: .formula).changes == packagesAndUpdates.union(.maintenance))
+        // A new package can need a dependency that cleanup listed as unused.
+        #expect(try BrewWrite.install("wget", kind: .formula).changes == packagesAndUpdates.union(.maintenance))
+        // Removing a package can leave dependencies nothing uses any more.
+        #expect(try BrewWrite.uninstall(["wget"], kind: .formula).changes == packagesAndUpdates.union(.maintenance))
+        #expect(BrewWrite.cleanup(pruneAllCache: false).changes == .maintenance)
+        #expect(BrewWrite.autoremove.changes == packagesAndUpdates.union(.maintenance))
+        // A new catalogue changes which packages are outdated, and brew's own version.
+        #expect(BrewWrite.update.changes == [.homebrew, .outdated])
+        #expect(BrewWrite.doctor.changes.isEmpty)
+    }
+
+    /// `brew doctor` exits with 1 when it only has warnings: a result, not a failure.
+    @Test func onlyDoctorAcceptsExitCodeOne() throws {
+        #expect(BrewWrite.doctor.acceptedExitCodes == [0, 1])
+        #expect(try BrewWrite.upgrade([], kind: nil).acceptedExitCodes == [0])
+    }
+
+    @Test func showsTheCommandAsTyped() throws {
+        #expect(try BrewWrite.upgrade(["wget"], kind: .formula).commandLine == "brew upgrade --formula wget")
+    }
+}

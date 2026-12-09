@@ -268,22 +268,6 @@ struct BrewClientTests {
         #expect(env["NONINTERACTIVE"] == "1")
     }
 
-    @Test func buildsActionArguments() throws {
-        #expect(try BrewClient.upgradeArguments([], kind: nil) == ["upgrade"])
-        #expect(try BrewClient.upgradeArguments(["wget"], kind: .formula) == ["upgrade", "--formula", "wget"])
-        #expect(try BrewClient.upgradeArguments(["wget", "firefox"], kind: nil) == ["upgrade", "wget", "firefox"])
-        #expect(try BrewClient.installArguments("firefox", kind: .cask) == ["install", "--cask", "firefox"])
-        #expect(try BrewClient.uninstallArguments(["wget"], kind: .formula) == ["uninstall", "--formula", "wget"])
-        #expect(
-            try BrewClient.uninstallArguments(["abseil", "jq"], kind: .formula, ignoringDependencies: true)
-                == ["uninstall", "--formula", "abseil", "jq", "--ignore-dependencies"])
-        #expect(BrewClient.cleanupArguments(pruneAllCache: true) == ["cleanup", "--prune=all"])
-        #expect(throws: BrewError.self) { try BrewClient.installArguments("--force", kind: .formula) }
-        // One bad name refuses the whole command, and an empty uninstall is never "everything".
-        #expect(throws: BrewError.self) { try BrewClient.upgradeArguments(["wget", "-rf"], kind: nil) }
-        #expect(throws: BrewError.self) { try BrewClient.uninstallArguments([], kind: .formula) }
-    }
-
     /// `brew update` fetches Homebrew's git repository: its FETCH_HEAD dates the last update.
     /// The repository is the prefix on Apple Silicon, `<prefix>/Homebrew` on Intel.
     @Test(arguments: [".git", "Homebrew/.git"])
