@@ -1,0 +1,53 @@
+name: Bug report
+description: Something does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug.
+        **Security issue?** Do not open a public issue: see [SECURITY.md](https://github.com/Paulo1506/nifto-app/blob/main/SECURITY.md).
+  - type: input
+    id: module
+    attributes:
+      label: Module
+      description: Which part of Nifto? (Homebrew, menu bar panel, settings…)
+      placeholder: Homebrew
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+      placeholder: |
+        1. Open Nifto › Homebrew › Updates
+        2. Click "Upgrade All"
+        3. Expected… / Instead…
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Command output or error message
+      description: For Homebrew actions, copy the "Output" panel (Copy button). Remove anything private.
+      render: text
+  - type: input
+    id: nifto-version
+    attributes:
+      label: Nifto version
+      description: Shown at the top of the menu bar panel.
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      placeholder: macOS 26.1
+    validations:
+      required: true
+  - type: input
+    id: brew-version
+    attributes:
+      label: Homebrew version (if relevant)
+      description: Output of `brew --version`.

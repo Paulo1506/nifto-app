@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Keeps the GitHub Actions used by CI up to date (checkout, …).
+# Nifto has no Swift package dependency, so there is nothing else to watch.
+# Dependabot's pull requests use the commit convention: "ci: bump …".
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns: ["*"]

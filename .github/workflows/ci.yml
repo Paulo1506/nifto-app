@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Same checks as .githooks/pre-commit and .githooks/commit-msg, on GitHub's
+# machines, for every push and pull request: nobody can skip them (no --no-verify here).
+# Standard GitHub-hosted runners, macOS included, are free on public repositories.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A new push to the same branch cancels the run still in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Third-party actions are pinned to a full commit SHA (a tag can be moved);
+# Dependabot keeps the pins and their version comments up to date.
+
+jobs:
+  commits:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # full history, to list the commits of the push or pull request
+          persist-credentials: false # no job pushes: the token is not kept on disk
+
+      - name: Checker tests
+        run: scripts/test-commit-message.sh
+
+      # Pull request: the commits it adds. Push: the commits pushed (all of them on the
+      # first push, or when the previous head is gone after a force push).
+      - name: Check commit messages
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            range="$PR_BASE..$PR_HEAD"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] &&
+            git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..$AFTER"
+          else
+            range="$AFTER"
+          fi
+          scripts/check-commit-message.sh --range "$range"
+
+  check:
+    name: Lint, build and test
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Tool versions
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install SwiftLint
+        run: |
+          brew install swiftlint
+          swiftlint version
+
+      - name: Formatting (swift-format)
+        run: swift format lint --strict --recursive Sources Tests Package.swift
+
+      - name: Lint (SwiftLint, warnings fail the build)
+        run: swiftlint lint --strict --reporter github-actions-logging
+
+      - name: Build (warnings are errors)
+        run: swift build --build-tests
+
+      - name: Tests
+        run: swift test --skip-build
