@@ -2,7 +2,6 @@
 
 import Foundation
 import NiftoCore
-import OSLog
 import Observation
 import SwiftUI
 
@@ -10,6 +9,8 @@ import SwiftUI
 ///
 /// Actions are plain (non-async) methods: each one starts a task that the module keeps,
 /// so `stop()` can cancel everything still running when the module is turned off.
+/// Commands the user follows live go through `session`; after each one, the module reloads
+/// what it declared it changes (`BrewWrite.changes`).
 @Observable
 final class HomebrewModule: NiftoModule {
 
@@ -37,6 +38,8 @@ final class HomebrewModule: NiftoModule {
     // MARK: State read by the views
 
     let client: BrewClient
+    /// Runs the commands shown in the output panel, one at a time, and holds the error banner.
+    let session: BrewSession
     private(set) var brewVersion: String?
     private(set) var installed: [BrewPackage] = []
     private(set) var outdated: [BrewOutdatedPackage] = []
@@ -65,12 +68,7 @@ final class HomebrewModule: NiftoModule {
     /// Number of read operations in progress (several can overlap).
     private var loadingCount = 0
     var isLoading: Bool { loadingCount > 0 }
-    /// The brew command running right now, shown to the user. One at a time.
-    private(set) var runningCommand: String?
-    private(set) var errorMessage: String?
-    private(set) var output = OutputLog()
-
-    var isBusy: Bool { isLoading || runningCommand != nil }
+    var isBusy: Bool { isLoading || session.isRunning }
     /// Each control shows its own progress, in place of its icon.
     private(set) var isReloading = false
     private(set) var isUpdatingHomebrew = false
@@ -98,11 +96,6 @@ final class HomebrewModule: NiftoModule {
     @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var reloadTask: Task<Void, Never>?
     @ObservationIgnored private var searchTask: Task<Void, Never>?
-    @ObservationIgnored private lazy var outputCoalescer = OutputCoalescer { [weak self] text in
-        self?.output.append(text)
-    }
-
-    private static let logger = Logger(subsystem: "io.github.paulo1506.nifto", category: "homebrew")
 
     /// The registry creates the module only once `requirement()` found brew, so the client is
     /// always there. Were brew removed in between, its commands would fail with a clear error.
@@ -113,6 +106,7 @@ final class HomebrewModule: NiftoModule {
 
     init(client: BrewClient, defaults: UserDefaults = .standard) {
         self.client = client
+        self.session = BrewSession(client: client)
         self.defaults = defaults
         // Value used until the user changes it (never written to disk).
         defaults.register(defaults: [Key.pruneAllCache: false])
@@ -180,12 +174,12 @@ final class HomebrewModule: NiftoModule {
     func upgrade(_ packages: [BrewPackageRef] = []) {
         let kinds = Set(packages.map(\.kind))
         runPackageCommand {
-            [try BrewClient.upgradeArguments(packages.map(\.name), kind: kinds.count == 1 ? kinds.first : nil)]
+            [try BrewWrite.upgrade(packages.map(\.name), kind: kinds.count == 1 ? kinds.first : nil)]
         }
     }
 
     func install(_ package: BrewPackageRef) {
-        runPackageCommand { [try BrewClient.installArguments(package.name, kind: package.kind)] }
+        runPackageCommand { [try BrewWrite.install(package.name, kind: package.kind)] }
     }
 
     /// Measures the selected packages and looks for installed packages that need them, then
@@ -211,8 +205,7 @@ final class HomebrewModule: NiftoModule {
             try BrewPackageKind.allCases.compactMap { kind in
                 let names = items.filter { $0.package.kind == kind }.map(\.package.name)
                 guard !names.isEmpty else { return nil }
-                return try BrewClient.uninstallArguments(
-                    names, kind: kind, ignoringDependencies: force && kind == .formula)
+                return try BrewWrite.uninstall(names, kind: kind, ignoringDependencies: force && kind == .formula)
             }
         }
     }
@@ -221,32 +214,17 @@ final class HomebrewModule: NiftoModule {
     /// listed (the user saw them, by name, before confirming).
     func cleanup() {
         let unused = autoremovePreview ?? []
-        launch { module in
-            guard await module.stream(BrewClient.cleanupArguments(pruneAllCache: module.pruneAllCache)) != nil
-            else { return }
-            if !unused.isEmpty {
-                guard await module.stream(["autoremove"]) != nil else { return }
-                await module.performReload()
-            }
-            await module.performPreviewCleanup()
-        }
+        let writes = [BrewWrite.cleanup(pruneAllCache: pruneAllCache)] + (unused.isEmpty ? [] : [.autoremove])
+        launch { await $0.perform(writes) }
     }
 
     /// `brew doctor` exits with 1 when it has warnings: that is a result, not a failure.
     func doctor() {
         launch { module in
             module.doctorResult = nil
-            guard let result = await module.stream(["doctor"], acceptedExitCodes: [0, 1]) else { return }
+            guard case .succeeded(let result) = await module.perform([.doctor]) else { return }
             module.doctorResult = result.succeeded ? .healthy : .foundPossibleProblems
         }
-    }
-
-    func clearOutput() {
-        output.clear()
-    }
-
-    func dismissError() {
-        errorMessage = nil
     }
 
     func isInstalled(_ name: String, kind: BrewPackageKind) -> Bool {
@@ -255,32 +233,33 @@ final class HomebrewModule: NiftoModule {
 
     // MARK: Helpers
 
-    /// Runs `brew <arguments>`, streaming its output.
-    /// Returns the result, or `nil` if the command failed (the error is shown).
+    /// Runs the commands one after the other through the session, stopping at the first one
+    /// that does not succeed, then reloads once what the commands that ran declared they
+    /// change. Also after a failure or a stop: a half-done "Upgrade All" still changed
+    /// packages. Not when the module is turned off (`stop()`): nothing is left to show.
+    /// Returns how the last command that was tried ended (`nil` when there was none).
     @discardableResult
-    private func stream(_ arguments: [String], acceptedExitCodes: Set<Int32> = [0]) async -> CommandResult? {
-        guard runningCommand == nil else {
-            errorMessage = String(localized: "Another Homebrew command is running. Wait for it to finish.")
-            return nil
+    private func perform(_ writes: [BrewWrite]) async -> BrewSession.Outcome? {
+        var changed: BrewArea = []
+        var last: BrewSession.Outcome?
+        for write in writes {
+            let outcome = await session.run(write)
+            last = outcome
+            if outcome.didRun { changed.formUnion(write.changes) }
+            guard case .succeeded = outcome else { break }
         }
-        let command = (["brew"] + arguments).joined(separator: " ")
-        runningCommand = command
-        errorMessage = nil
-        output.append("\n$ \(command)\n")
-        defer {
-            outputCoalescer.flush()
-            runningCommand = nil
-        }
+        // A reload here would only be cancelled, after clearing the version shown.
+        if !Task.isCancelled { await refresh(changed) }
+        return last
+    }
 
-        let coalescer = outputCoalescer
-        do {
-            return try await client.run(arguments, acceptedExitCodes: acceptedExitCodes) { chunk in
-                coalescer.add(chunk)
-            }
-        } catch {
-            show(error)
-            return nil
-        }
+    /// Reloads what changed. Packages and updates come from one load. The cleanup analysis is
+    /// refreshed only once it has been loaded (the Maintenance section loads it when the window
+    /// first shows): it runs brew twice.
+    private func refresh(_ areas: BrewArea) async {
+        if areas.contains(.homebrew) { brewVersion = nil }
+        if !areas.isDisjoint(with: [.packages, .outdated, .homebrew]) { await performReload() }
+        if areas.contains(.maintenance), cleanupPreview != nil { await performPreviewCleanup() }
     }
 
     /// Counts the operation as loading while it runs, and reports its error.
@@ -290,27 +269,21 @@ final class HomebrewModule: NiftoModule {
         do {
             try await work()
         } catch {
-            show(error)
+            session.report(error)
         }
     }
 
-    /// Builds the commands (refusing an invalid name without running brew), runs them one
-    /// after the other, stopping at the first failure, then reloads the lists they changed.
-    private func runPackageCommand(_ commands: @escaping () throws -> [[String]]) {
+    /// Builds the commands (refusing an invalid name without running brew), then runs them.
+    private func runPackageCommand(_ commands: @escaping () throws -> [BrewWrite]) {
         launch { module in
-            let built: [[String]]
+            let writes: [BrewWrite]
             do {
-                built = try commands()
+                writes = try commands()
             } catch {
-                module.show(error)
+                module.session.report(error)
                 return
             }
-            var changed = false
-            for arguments in built {
-                guard await module.stream(arguments) != nil else { break }
-                changed = true
-            }
-            if changed { await module.performReload() }
+            await module.perform(writes)
         }
     }
 
@@ -325,33 +298,6 @@ final class HomebrewModule: NiftoModule {
         }
         tasks[id] = task
         return task
-    }
-
-    private func show(_ error: any Error) {
-        guard !(error is CancellationError) else { return }
-        // The error text can hold paths and the user name: private in the system log.
-        Self.logger.error("\(type(of: error), privacy: .public): \(String(describing: error), privacy: .private)")
-        errorMessage = Self.message(for: error)
-    }
-
-    private static func message(for error: any Error) -> String {
-        switch error {
-        case BrewError.commandFailed(_, _, .needsAdministratorPassword?):
-            String(
-                localized: "This package needs your administrator password. Run the command shown below in Terminal.")
-        case BrewError.commandFailed(_, _, .requiredByOtherPackages?):
-            String(localized: "Other installed packages depend on this one, so it was not removed.")
-        case BrewError.commandFailed(_, _, .notFound?):
-            String(localized: "No package with this name was found.")
-        case BrewError.commandFailed(let code, _, nil):
-            String(localized: "The command failed (code \(code)). Details are in the output below.")
-        case BrewError.invalidInput:
-            String(localized: "This name contains characters Homebrew does not accept.")
-        case is BrewParser.ParseError:
-            String(localized: "Homebrew returned an unexpected answer. Try again, or run brew doctor.")
-        default:
-            error.localizedDescription
-        }
     }
 }
 
@@ -396,9 +342,7 @@ extension HomebrewModule {
         guard !isUpdatingHomebrew else { return }
         isUpdatingHomebrew = true
         defer { isUpdatingHomebrew = false }
-        guard await stream(["update"]) != nil else { return }
-        brewVersion = nil
-        await performReload()
+        await perform([.update])
     }
 
     /// Lists the names brew finds, then fetches the details of those not installed (the

@@ -128,41 +128,6 @@ public struct BrewClient: Sendable {
         let output = try await run(["autoremove", "--dry-run"])
         return BrewParser.autoremovePreview(from: output.standardOutput + "\n" + output.standardError)
     }
-
-    // MARK: Argument builders for actions (streamed by the caller)
-
-    /// Upgrades the named packages, or every outdated one when `names` is empty.
-    public static func upgradeArguments(_ names: [String], kind: BrewPackageKind?) throws -> [String] {
-        guard !names.isEmpty else { return ["upgrade"] }
-        return try packageArguments("upgrade", names, kind)
-    }
-
-    public static func installArguments(_ name: String, kind: BrewPackageKind) throws -> [String] {
-        try packageArguments("install", [name], kind)
-    }
-
-    /// `ignoringDependencies`: remove a formula even though other installed ones need it.
-    /// Only after the user confirmed it, knowing which ones.
-    public static func uninstallArguments(
-        _ names: [String], kind: BrewPackageKind, ignoringDependencies: Bool = false
-    ) throws -> [String] {
-        guard !names.isEmpty else { throw BrewError.invalidInput("") }
-        let arguments = try packageArguments("uninstall", names, kind)
-        return ignoringDependencies ? arguments + ["--ignore-dependencies"] : arguments
-    }
-
-    public static func cleanupArguments(pruneAllCache: Bool) -> [String] {
-        pruneAllCache ? ["cleanup", "--prune=all"] : ["cleanup"]
-    }
-
-    private static func packageArguments(_ command: String, _ names: [String], _ kind: BrewPackageKind?) throws
-        -> [String]
-    {
-        if let invalid = names.first(where: { !BrewValidation.isValidPackageName($0) }) {
-            throw BrewError.invalidInput(invalid)
-        }
-        return [command] + (kind.map { [$0.flag] } ?? []) + names
-    }
 }
 
 extension BrewClient {

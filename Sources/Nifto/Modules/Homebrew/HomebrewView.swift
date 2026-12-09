@@ -16,8 +16,8 @@ struct HomebrewView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let message = model.errorMessage {
-                ErrorBanner(message: message, onDismiss: model.dismissError)
+            if let message = model.session.errorMessage {
+                ErrorBanner(message: message, onDismiss: model.session.dismissError)
             }
 
             ScrollView {
@@ -34,7 +34,7 @@ struct HomebrewView: View {
 
             if showsOutput {
                 Divider()
-                CommandOutputView(model: model)
+                BrewOutputPanel(session: model.session)
                     .frame(height: 150)
             }
         }
@@ -143,59 +143,6 @@ extension HomebrewSection {
         self.title = title
         self.accessory = accessory()
         self.content = content()
-    }
-}
-
-private struct CommandOutputView: View {
-    let model: HomebrewModule
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                if let command = model.runningCommand {
-                    ProgressView().controlSize(.mini)
-                    Text(verbatim: command)
-                        .font(.caption.monospaced())
-                        .lineLimit(1)
-                } else {
-                    Text("Output")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button("Copy") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(model.output.text, forType: .string)
-                }
-                .controlSize(.small)
-                .disabled(model.output.isEmpty)
-                Button("Clear", action: model.clearOutput)
-                    .controlSize(.small)
-                    .disabled(model.output.isEmpty)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-
-            ScrollViewReader { proxy in
-                ScrollView {
-                    // Lazy: only the visible lines are laid out, however long the log gets.
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(model.output.displayLines) { line in
-                            Text(verbatim: line.text.isEmpty ? " " : line.text)
-                                .font(.caption.monospaced())
-                                .textSelection(.enabled)
-                                .id(line.id)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10)
-                }
-                .onChange(of: model.output.lastID) { _, lastID in
-                    if let lastID { proxy.scrollTo(lastID, anchor: .bottom) }
-                }
-            }
-        }
-        .background(.background.secondary)
     }
 }
 
