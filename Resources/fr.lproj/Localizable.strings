@@ -8,7 +8,9 @@
 "Modules" = "Modules";
 "Permissions" = "Autorisations";
 "Later" = "Plus tard";
-"Coming soon" = "Bientôt disponible";
+"Soon" = "Bientôt";
+"Planned for an upcoming version" = "Prévu dans une prochaine version";
+"Planned, no date yet" = "Prévu, sans date pour l’instant";
 "No module turned on" = "Aucun module activé";
 "Turn on a module in Settings." = "Activez un module dans les Réglages.";
 "Open Settings" = "Ouvrir les Réglages";

@@ -51,7 +51,7 @@ struct ModuleRegistryTests {
                     id: "planned", name: "Planned", summary: "Later", symbol: "circle",
                     permissions: [.screenRecording], enabledByDefault: false
                 ),
-                version: "v9"
+                expected: .later
             ),
         ]
     }

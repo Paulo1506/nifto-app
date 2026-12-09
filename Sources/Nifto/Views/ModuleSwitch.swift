@@ -2,7 +2,7 @@
 
 import SwiftUI
 
-/// The end of a module row: the on/off switch, a "v0.2" badge for a planned module, or,
+/// The end of a module row: the on/off switch, a "Soon" / "Later" badge for a planned module, or,
 /// when the module cannot run on this Mac, a link that fixes it ("Get Homebrew").
 struct ModuleSwitch: View {
     let entry: ModuleEntry
@@ -13,8 +13,8 @@ struct ModuleSwitch: View {
 
     var body: some View {
         switch entry.availability {
-        case .planned(let version):
-            PlannedBadge(version: version)
+        case .planned(let expected):
+            PlannedBadge(expected: expected)
         case .built:
             if let unmet = registry.unmetRequirement(descriptor.id) {
                 if let url = unmet.url {
