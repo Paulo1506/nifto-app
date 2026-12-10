@@ -188,6 +188,23 @@ final class HomebrewModule: NiftoModule {
         }
     }
 
+    /// Keeps the packages at their installed version, formulae and casks in one command each.
+    func pin(_ packages: [BrewPackageRef]) {
+        runPackageCommand { try Self.byKind(packages).map { try BrewWrite.pin($0.names, kind: $0.kind) } }
+    }
+
+    func unpin(_ packages: [BrewPackageRef]) {
+        runPackageCommand { try Self.byKind(packages).map { try BrewWrite.unpin($0.names, kind: $0.kind) } }
+    }
+
+    /// brew takes one kind per command (`--formula` or `--cask`).
+    private static func byKind(_ packages: [BrewPackageRef]) -> [(kind: BrewPackageKind, names: [String])] {
+        BrewPackageKind.allCases.compactMap { kind in
+            let names = packages.filter { $0.kind == kind }.map(\.name)
+            return names.isEmpty ? nil : (kind, names)
+        }
+    }
+
     func install(_ package: BrewPackageRef) {
         runPackageCommand { [try BrewWrite.install(package.name, kind: package.kind)] }
     }
@@ -212,11 +229,14 @@ final class HomebrewModule: NiftoModule {
         let items = includingNeeded ? plan.items : plan.safe
         let force = includingNeeded && !plan.needed.isEmpty
         runPackageCommand {
-            try BrewPackageKind.allCases.compactMap { kind in
-                let names = items.filter { $0.package.kind == kind }.map(\.package.name)
-                guard !names.isEmpty else { return nil }
-                return try BrewWrite.uninstall(names, kind: kind, ignoringDependencies: force && kind == .formula)
+            // brew refuses a pinned package ("You must unpin it to uninstall") and still exits
+            // with 0, so it would look done: unpin first, as the confirmation said.
+            let pinned = items.filter(\.package.isPinned).map(\.package.ref)
+            let unpin = try Self.byKind(pinned).map { try BrewWrite.unpin($0.names, kind: $0.kind) }
+            let uninstall = try Self.byKind(items.map(\.package.ref)).map {
+                try BrewWrite.uninstall($0.names, kind: $0.kind, ignoringDependencies: force && $0.kind == .formula)
             }
+            return unpin + uninstall
         }
     }
 

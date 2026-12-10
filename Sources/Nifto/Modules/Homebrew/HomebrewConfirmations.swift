@@ -55,6 +55,7 @@ struct UninstallConfirmation: View {
         }
         safeMessage
             .fixedSize(horizontal: false, vertical: true)
+        pinnedNote
         PackageBox {
             ForEach(plan.items) { item in
                 PackageLine(
@@ -65,11 +66,29 @@ struct UninstallConfirmation: View {
     }
 
     private var safeMessage: Text {
-        let removed = Text("They will be removed from this Mac.")
+        // One package is "it", as in the title ("Uninstall colima?"), not "they".
+        let one = plan.items.count == 1
+        let removed = one ? Text("It will be removed from this Mac.") : Text("They will be removed from this Mac.")
         let freed = plan.totalSize.map { Text("This frees about \($0.formatted(.byteCount(style: .file))).") }
-        let rest = Text("No other package needs them. You can reinstall them from the search.")
+        let rest =
+            one
+            ? Text("No other package needs it. You can reinstall it from the search.")
+            : Text("No other package needs them. You can reinstall them from the search.")
         guard let freed else { return Text("\(removed) \(rest)") }
         return Text("\(removed) \(freed) \(rest)")
+    }
+
+    /// brew refuses to uninstall a pinned package: Nifto unpins it first, and says so here, so
+    /// one confirmation covers both.
+    @ViewBuilder
+    private var pinnedNote: some View {
+        if plan.pinned.count == 1, let item = plan.pinned.first {
+            Text("\(item.package.displayName) is pinned: it will be unpinned, then uninstalled.")
+                .fixedSize(horizontal: false, vertical: true)
+        } else if !plan.pinned.isEmpty {
+            Text("\(names(plan.pinned)) are pinned: they will be unpinned, then uninstalled.")
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     // MARK: Some are needed by others
@@ -83,6 +102,7 @@ struct UninstallConfirmation: View {
         }
         riskyMessage
             .fixedSize(horizontal: false, vertical: true)
+        pinnedNote
         PackageBox {
             ForEach(dependents, id: \.self) { name in
                 PackageLine(name: name, detail: Text("Installed"))

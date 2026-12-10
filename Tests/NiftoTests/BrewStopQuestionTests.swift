@@ -8,9 +8,12 @@ import Testing
 @Suite("BrewStopQuestion")
 struct BrewStopQuestionTests {
 
-    /// A health check changes nothing: it stops at once, without a question.
-    @Test func aHealthCheckStopsWithoutAQuestion() {
+    /// A health check changes nothing, and pinning takes a fraction of a second; stopped
+    /// halfway, the list shows which packages got pinned. They stop at once, without a question.
+    @Test func aHealthCheckOrAPinStopsWithoutAQuestion() {
         #expect(BrewStopQuestion(.doctor) == nil)
+        #expect(BrewStopQuestion(.pin) == nil)
+        #expect(BrewStopQuestion(.unpin) == nil)
     }
 
     /// Every command that changes something asks first.

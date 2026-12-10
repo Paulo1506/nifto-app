@@ -21,6 +21,8 @@ struct BrewWriteTests {
         #expect(BrewWrite.autoremove.arguments == ["autoremove"])
         #expect(BrewWrite.update.arguments == ["update"])
         #expect(BrewWrite.doctor.arguments == ["doctor"])
+        #expect(try BrewWrite.pin(["wget", "jq"], kind: .formula).arguments == ["pin", "--formula", "wget", "jq"])
+        #expect(try BrewWrite.unpin(["firefox"], kind: .cask).arguments == ["unpin", "--cask", "firefox"])
     }
 
     /// One bad name refuses the whole command, and an empty uninstall is never "everything".
@@ -28,6 +30,8 @@ struct BrewWriteTests {
         #expect(throws: BrewError.self) { try BrewWrite.install("--force", kind: .formula) }
         #expect(throws: BrewError.self) { try BrewWrite.upgrade(["wget", "-rf"], kind: nil) }
         #expect(throws: BrewError.self) { try BrewWrite.uninstall([], kind: .formula) }
+        #expect(throws: BrewError.self) { try BrewWrite.pin([], kind: .formula) }
+        #expect(throws: BrewError.self) { try BrewWrite.unpin(["--all"], kind: .cask) }
     }
 
     /// The lists reloaded after each command come from here: a missing area leaves a stale
@@ -45,6 +49,9 @@ struct BrewWriteTests {
         // A new catalogue changes which packages are outdated, and brew's own version.
         #expect(BrewWrite.update.changes == [.homebrew, .outdated])
         #expect(BrewWrite.doctor.changes.isEmpty)
+        // A pinned package leaves the updates brew would install, and comes back when unpinned.
+        #expect(try BrewWrite.pin(["wget"], kind: .formula).changes == packagesAndUpdates)
+        #expect(try BrewWrite.unpin(["wget"], kind: .formula).changes == packagesAndUpdates)
     }
 
     /// `brew doctor` exits with 1 when it only has warnings: a result, not a failure.
@@ -69,5 +76,7 @@ struct BrewWriteTests {
         #expect(BrewWrite.autoremove.action == .autoremove)
         #expect(BrewWrite.update.action == .update)
         #expect(BrewWrite.doctor.action == .doctor)
+        #expect(try BrewWrite.pin(["wget"], kind: .formula).action == .pin)
+        #expect(try BrewWrite.unpin(["wget"], kind: .formula).action == .unpin)
     }
 }

@@ -176,8 +176,10 @@
 /* Homebrew: confirmations */
 "Uninstall ^[%lld package](inflect: true)?" = "Désinstaller ^[%lld paquet](inflect: true) ?";
 "They will be removed from this Mac." = "Ils seront supprimés de ce Mac.";
+"It will be removed from this Mac." = "Il sera supprimé de ce Mac.";
 "This frees about %@." = "Cela libère environ %@.";
 "No other package needs them. You can reinstall them from the search." = "Aucun autre paquet n’en dépend. Vous pourrez les réinstaller depuis la recherche.";
+"No other package needs it. You can reinstall it from the search." = "Aucun autre paquet n’en dépend. Vous pourrez le réinstaller depuis la recherche.";
 "%@ is used by other packages" = "%@ est utilisé par d’autres paquets";
 "^[%lld package](inflect: true) are used by other packages" = "^[%lld paquet](inflect: true) sont utilisés par d’autres paquets";
 "Uninstalling %@ may stop %@ from working." = "Désinstaller %@ peut empêcher %@ de fonctionner.";
@@ -196,7 +198,6 @@
 /* Package details */
 "^[%lld package](inflect: true) selected" = "^[%lld paquet sélectionné](inflect: true)";
 "Pinned" = "Épinglé";
-"Yes" = "Oui";
 "Installed On" = "Installé le";
 "Unknown" = "Inconnue";
 "Size" = "Taille";
@@ -210,3 +211,17 @@
 "^[%lld installed package](inflect: true) hidden by Homebrew" = "^[%lld paquet installé masqué](inflect: true) par Homebrew";
 "Updates" = "Mises à jour";
 "Available to Install" = "Disponibles à l’installation";
+
+/* Pin (keep a package at its installed version) */
+"Keep this version (pinned)" = "Garder cette version (épinglée)";
+"Version %@ is available. Homebrew will not upgrade %@ while this is checked." = "La version %1$@ est disponible. Homebrew ne mettra pas %2$@ à jour tant que la case est cochée.";
+"This app updates itself: pinning it only stops Homebrew from upgrading it." = "Cette app se met à jour toute seule : l’épingler empêche seulement Homebrew de la mettre à jour.";
+"Pin Version %@" = "Épingler la version %@";
+"Unpin Version %@" = "Détacher la version %@";
+"Pin ^[%lld Package](inflect: true)" = "Épingler ^[%lld paquet](inflect: true)";
+"Unpin ^[%lld Package](inflect: true)" = "Détacher ^[%lld paquet](inflect: true)";
+"Pin" = "Épingler";
+"Unpin" = "Détacher";
+"Packages that use it may fail to install or upgrade if they need a newer version." = "Les paquets qui l’utilisent peuvent ne pas s’installer ou ne pas se mettre à jour s’ils ont besoin d’une version plus récente.";
+"%@ is pinned: it will be unpinned, then uninstalled." = "%@ est épinglé : il sera détaché, puis désinstallé.";
+"%@ are pinned: they will be unpinned, then uninstalled." = "%@ sont épinglés : ils seront détachés, puis désinstallés.";
