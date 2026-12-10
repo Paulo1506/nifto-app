@@ -56,4 +56,18 @@ struct BrewWriteTests {
     @Test func showsTheCommandAsTyped() throws {
         #expect(try BrewWrite.upgrade(["wget"], kind: .formula).commandLine == "brew upgrade --formula wget")
     }
+
+    /// The app names the command from its action ("Stop upgrading wget?"), never from its
+    /// arguments: the flags must not leak into the names.
+    @Test func namesWhatItDoes() throws {
+        #expect(try BrewWrite.upgrade(["wget"], kind: .formula).action == .upgrade(["wget"], .formula))
+        #expect(try BrewWrite.upgrade([], kind: nil).action == .upgrade([], nil))
+        #expect(try BrewWrite.install("firefox", kind: .cask).action == .install("firefox", .cask))
+        let uninstall = try BrewWrite.uninstall(["a", "b"], kind: .formula, ignoringDependencies: true)
+        #expect(uninstall.action == .uninstall(["a", "b"]))
+        #expect(BrewWrite.cleanup(pruneAllCache: true).action == .cleanup)
+        #expect(BrewWrite.autoremove.action == .autoremove)
+        #expect(BrewWrite.update.action == .update)
+        #expect(BrewWrite.doctor.action == .doctor)
+    }
 }

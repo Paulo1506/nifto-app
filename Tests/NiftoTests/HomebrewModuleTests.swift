@@ -139,10 +139,7 @@ struct HomebrewModuleTests {
 
         module.upgrade([wget])
         // Wait until brew itself runs (it logs its call), so `stop()` interrupts a live process.
-        for _ in 0..<500 where !brew.calls.contains("upgrade --formula wget") {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        try #require(module.session.runningCommand != nil)
+        try #require(try await waitUntil { brew.calls.contains("upgrade --formula wget") })
         module.stop()
         await module.waitUntilIdle()
 
@@ -166,7 +163,6 @@ struct HomebrewModuleTests {
 
         #expect(ContinuousClock.now - start < .seconds(5))
         #expect(!module.isBusy)
-        #expect(!module.isReloading)
         #expect(module.session.errorMessage == nil)
         withExtendedLifetime(brew) {}
     }

@@ -51,10 +51,7 @@ struct HomebrewReloadTests {
 
         module.upgrade([wget])
         // Wait until brew itself runs (it logs its call), so the stop interrupts a real process.
-        for _ in 0..<500 where !brew.calls.contains("upgrade --formula wget") {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        try #require(module.session.runningCommand != nil)
+        try #require(try await waitUntil { brew.calls.contains("upgrade --formula wget") })
         module.session.cancel()
         await module.waitUntilIdle()
 
@@ -117,7 +114,8 @@ struct HomebrewReloadTests {
         await module.waitUntilIdle()
 
         #expect(module.brewVersion == "4.6.0")
-        #expect(!module.isReloading)
+        // Nothing was read again after the update: brew's last call is still the update.
+        #expect(brew.calls.last == "update")
         withExtendedLifetime(brew) {}
     }
 }

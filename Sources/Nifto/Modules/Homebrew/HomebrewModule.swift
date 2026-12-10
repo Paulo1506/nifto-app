@@ -69,9 +69,9 @@ final class HomebrewModule: NiftoModule {
     private var loadingCount = 0
     var isLoading: Bool { loadingCount > 0 }
     var isBusy: Bool { isLoading || session.isRunning }
-    /// Each control shows its own progress, in place of its icon.
-    private(set) var isReloading = false
+    /// From `brew update` until the list of updates is read again: the status line shows it.
     private(set) var isUpdatingHomebrew = false
+    // Each control below shows its own progress, in place of its icon.
     private(set) var isSearching = false
     private(set) var isPreparingUninstall = false
 
@@ -125,7 +125,6 @@ final class HomebrewModule: NiftoModule {
         for task in tasks.values { task.cancel() }
         reloadTask?.cancel()
         reloadTask = nil
-        isReloading = false
         searchTask = nil
     }
 
@@ -312,7 +311,6 @@ extension HomebrewModule {
         reloadTask?.cancel()
         let task = Task { await self.loadPackages() }
         reloadTask = task
-        isReloading = true
         await withTaskCancellationHandler {
             await task.value
         } onCancel: {
@@ -320,7 +318,6 @@ extension HomebrewModule {
         }
         if reloadTask == task {
             reloadTask = nil
-            isReloading = false
         }
     }
 

@@ -18,18 +18,24 @@ public struct CommandResult: Sendable {
 /// - Completion waits for the process to exit **and** both pipes to reach end-of-file,
 ///   so no output is lost. If a child process keeps a pipe open after the command exits,
 ///   completion happens anyway after `pipeGracePeriod`.
-/// - Cancelling the calling task terminates the process and throws `CancellationError`.
+/// - Cancelling the calling task stops the command like Ctrl+C in Terminal, then throws
+///   `CancellationError`: see `stop(_:after:)`.
 public enum CommandRunner {
 
     /// How long to wait for the pipes to close once the process has exited.
     public static let pipeGracePeriod: DispatchTimeInterval = .seconds(2)
 
-    /// - Parameter onOutput: called with each decoded chunk of stdout and stderr as it
-    ///   arrives, on a background thread. Pass `nil` to only collect the output.
+    /// - Parameters:
+    ///   - interruptGracePeriod: how long a cancelled command has to stop cleanly before it
+    ///     is terminated. Long, so that brew can finish its own cleanup (relinking the old
+    ///     version, removing a half-installed one): a terminate would cut it short.
+    ///   - onOutput: called with each decoded chunk of stdout and stderr as it arrives, on a
+    ///     background thread. Pass `nil` to only collect the output.
     public static func run(
         executable: URL,
         arguments: [String],
         environment: [String: String]? = nil,
+        interruptGracePeriod: DispatchTimeInterval = .seconds(30),
         onOutput: (@Sendable (String) -> Void)? = nil
     ) async throws -> CommandResult {
         try Task.checkCancellation()
@@ -79,7 +85,7 @@ public enum CommandRunner {
                 do {
                     try process.run()
                     // Cancelled between the check above and the launch: `onCancel` saw no process.
-                    if Task.isCancelled { process.terminate() }
+                    if Task.isCancelled { stop(process, after: interruptGracePeriod) }
                 } catch {
                     stopReading(stdoutPipe, stderrPipe)
                     process.terminationHandler = nil
@@ -87,12 +93,28 @@ public enum CommandRunner {
                 }
             }
         } onCancel: {
-            if process.isRunning { process.terminate() }
+            stop(process, after: interruptGracePeriod)
         }
 
         // A process stopped because the task was cancelled is not a failure.
         try Task.checkCancellation()
         return result
+    }
+
+    /// Interrupts the command (SIGINT, as Ctrl+C does), then terminates it (SIGTERM) if it
+    /// is still running after `gracePeriod`. brew catches the interrupt to clean up: it
+    /// relinks the old version of a formula, removes a half-installed one.
+    ///
+    /// `Process` starts the command in its own process group, and `interrupt()` and
+    /// `terminate()` signal that whole group (tested, as Apple does not document it:
+    /// `cancellationStopsTheChildrenToo`). brew runs curl, git and tar in groups of their own
+    /// and passes the interrupt on to them itself; the terminate does not reach them.
+    private static func stop(_ process: Process, after gracePeriod: DispatchTimeInterval) {
+        guard process.isRunning else { return }
+        process.interrupt()
+        DispatchQueue.global().asyncAfter(deadline: .now() + gracePeriod) {
+            if process.isRunning { process.terminate() }
+        }
     }
 
     private static func makeProcess(

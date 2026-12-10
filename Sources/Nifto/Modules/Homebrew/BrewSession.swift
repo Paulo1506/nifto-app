@@ -33,12 +33,33 @@ final class BrewSession {
 
     private let client: BrewClient
 
-    /// The command running right now, as typed in Terminal. `nil` when none.
-    private(set) var runningCommand: String?
+    enum State {
+        case idle
+        case running(BrewWrite)
+        /// A stop was asked and brew has not ended yet: it may take a few seconds to clean up.
+        case stopping(BrewWrite)
+    }
+
+    private(set) var state = State.idle
     private(set) var errorMessage: String?
     private(set) var output = OutputLog()
 
-    var isRunning: Bool { runningCommand != nil }
+    /// The command running right now, stopping or not. `nil` when none.
+    var runningWrite: BrewWrite? {
+        switch state {
+        case .idle: nil
+        case .running(let write), .stopping(let write): write
+        }
+    }
+
+    var isRunning: Bool { runningWrite != nil }
+
+    var isStopping: Bool {
+        if case .stopping = state { true } else { false }
+    }
+
+    /// The running command, as typed in Terminal.
+    var runningCommand: String? { runningWrite?.commandLine }
 
     /// The running brew process, so `cancel()` can stop it without cancelling the caller,
     /// which still reloads what the command may have changed.
@@ -72,11 +93,11 @@ final class BrewSession {
             }
         }
         current = task
-        runningCommand = command
+        state = .running(write)
         defer {
             outputCoalescer.flush()
             current = nil
-            runningCommand = nil
+            state = .idle
         }
 
         do {
@@ -95,9 +116,12 @@ final class BrewSession {
         }
     }
 
-    /// Stops the running command, if any. The caller's task goes on.
+    /// Stops the running command, if any, as Ctrl+C would: brew gets a chance to stop
+    /// cleanly. The caller's task goes on, and gets `.cancelled` once brew has ended.
     func cancel() {
-        current?.cancel()
+        guard let current, case .running(let write) = state else { return }
+        state = .stopping(write)
+        current.cancel()
     }
 
     func clearOutput() {

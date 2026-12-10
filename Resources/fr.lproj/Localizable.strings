@@ -120,6 +120,28 @@
 /* Homebrew: output */
 "Copy" = "Copier";
 "Another Homebrew command is running. Wait for it to finish." = "Une autre commande Homebrew est en cours. Attendez qu’elle se termine.";
+"Stop" = "Arrêter";
+"Stopping…" = "Arrêt en cours…";
+"Stops the running command, as Control-C would in Terminal" = "Arrête la commande en cours, comme Contrôle-C dans le Terminal";
+"Stop upgrading %@?" = "Arrêter la mise à jour de %@ ?";
+"%@ may stay at its current version. Upgrade it again later." = "%@ peut rester dans sa version actuelle. Relancez la mise à jour plus tard.";
+"If Homebrew was replacing the app, it may be missing until you upgrade %@ again." = "Si Homebrew était en train de remplacer l’app, elle peut manquer jusqu’à ce que vous relanciez la mise à jour de %@.";
+"Stop upgrading packages?" = "Arrêter la mise à jour des paquets ?";
+"Upgraded packages stay upgraded. The others keep their current version." = "Les paquets déjà mis à jour le restent. Les autres gardent leur version actuelle.";
+"Upgraded packages stay upgraded. An app being replaced may be missing until you upgrade again." = "Les paquets déjà mis à jour le restent. Une app en cours de remplacement peut manquer jusqu’à la prochaine mise à jour.";
+"Stop installing %@?" = "Arrêter l’installation de %@ ?";
+"%@ will not be installed. You can install it again later." = "%@ ne sera pas installé. Vous pourrez relancer l’installation plus tard.";
+"Part of %@ may already be installed. If installing it again fails, uninstall it first." = "Une partie de %@ est peut-être déjà installée. Si une nouvelle installation échoue, désinstallez-le d’abord.";
+"Stop uninstalling %@?" = "Arrêter la désinstallation de %@ ?";
+"Some files of %@ may already be removed. Uninstall it again to finish." = "Certains fichiers de %@ ont peut-être déjà été supprimés. Relancez la désinstallation pour la terminer.";
+"Stop uninstalling packages?" = "Arrêter la désinstallation des paquets ?";
+"Packages already uninstalled stay uninstalled. Uninstall the others again to finish." = "Les paquets déjà désinstallés le restent. Relancez la désinstallation des autres pour la terminer.";
+"Stop the cleanup?" = "Arrêter le nettoyage ?";
+"Files already deleted stay deleted. You can clean up again later." = "Les fichiers déjà supprimés le restent. Vous pourrez relancer le nettoyage plus tard.";
+"Stop removing unused dependencies?" = "Arrêter la suppression des dépendances inutilisées ?";
+"Dependencies already removed stay removed. You can run it again later." = "Les dépendances déjà supprimées le restent. Vous pourrez relancer la suppression plus tard.";
+"Stop updating Homebrew?" = "Arrêter la mise à jour de Homebrew ?";
+"Homebrew keeps its current catalogue. You can update it again later." = "Homebrew garde son catalogue actuel. Vous pourrez relancer la mise à jour plus tard.";
 
 /* Homebrew: messages and confirmations */
 "Upgrade all packages?" = "Mettre à jour tous les paquets ?";

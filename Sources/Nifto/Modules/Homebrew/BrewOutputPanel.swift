@@ -4,24 +4,18 @@ import AppKit
 import NiftoCore
 import SwiftUI
 
-/// The output of the brew commands the user started, with the one running now. Shared by
-/// every Homebrew section: they all run their commands through the same session.
+/// The output of the brew commands the user started. Shared by every Homebrew section: they
+/// all run their commands through the same session. The command running now, with Stop, is
+/// shown in the status header, the one place for it whether this panel is shown or hidden.
 struct BrewOutputPanel: View {
     let session: BrewSession
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                if let command = session.runningCommand {
-                    ProgressView().controlSize(.mini)
-                    Text(verbatim: command)
-                        .font(.caption.monospaced())
-                        .lineLimit(1)
-                } else {
-                    Text("Output")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
+                Text("Output")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
                 Spacer()
                 Button("Copy") {
                     NSPasteboard.general.clearContents()

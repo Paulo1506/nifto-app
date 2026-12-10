@@ -22,6 +22,7 @@ Work in progress towards v0.1 (Homebrew module).
   - **Maintenance:** one Clean Up removes old versions, the cache and unused dependencies, after a confirmation that lists them.
   - **Health:** `brew doctor`, with its result in a sentence.
   - Live command output, with clear messages for known failures (password needed, package required by others).
+  - **Stop** the running command, like Ctrl+C in Terminal, after a question that says what may be left half done (an app being replaced may be missing until the next upgrade).
 - Permissions panel, showing which module needs which macOS permission.
 - English and French.
 
