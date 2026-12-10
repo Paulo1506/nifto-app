@@ -194,6 +194,107 @@ struct HomebrewPackageListTests {
         withExtendedLifetime(brew) {}
     }
 
+    // MARK: Pinning
+
+    /// wget is pinned and has an update, jq is pinned without one, libuv is not pinned.
+    private static let pinnedScript = #"""
+        case "$1" in
+        --version) echo 'Homebrew 4.6.0' ;;
+        info) echo '{"formulae": [
+          {"name": "wget", "full_name": "wget", "desc": "Downloader", "homepage": null, "versions": {"stable": "1.25"},
+           "installed": [{"version": "1.24", "installed_on_request": true}], "outdated": true, "pinned": true},
+          {"name": "jq", "full_name": "jq", "desc": "JSON processor", "homepage": null, "versions": {"stable": "1.8"},
+           "installed": [{"version": "1.8", "installed_on_request": true}], "outdated": false, "pinned": true},
+          {"name": "libuv", "full_name": "libuv", "desc": "Async I/O", "homepage": null, "versions": {"stable": "1.5"},
+           "installed": [{"version": "1.5", "installed_on_request": false}], "outdated": false, "pinned": false}],
+          "casks": []}' ;;
+        outdated) echo '{"formulae": [{"name": "wget", "installed_versions": ["1.24"],
+          "current_version": "1.25", "pinned": true}], "casks": []}' ;;
+        esac
+        """#
+
+    /// brew skips a pinned package: it is not an update, but the version it skips stays known,
+    /// for the details to say what the pin holds back.
+    @Test func aPinnedPackageKeepsTheVersionItSkips() async throws {
+        let brew = try FakeBrew(Self.pinnedScript)
+        let module = await loadedModule(brew)
+
+        let wget = try #require(module.row(id: "formula:wget"))
+        #expect(wget.state == .installed)
+        #expect(wget.newVersion == nil)
+        #expect(wget.skippedVersion == "1.25")
+        #expect(module.row(id: "formula:jq")?.skippedVersion == nil)
+        #expect(module.rows(query: "", filter: .updates).isEmpty)
+        withExtendedLifetime(brew) {}
+    }
+
+    /// A mixed selection offers both: Pin for the packages that are not pinned, Unpin for those
+    /// that are. A package that is not installed cannot be pinned.
+    @Test func pinAndUnpinEachCountTheirOwnPackages() async throws {
+        let brew = try FakeBrew(Self.pinnedScript)
+        let module = await loadedModule(brew)
+        let installed = module.rows(query: "", filter: .all)
+        let notInstalled = HomebrewRow(
+            package: Self.package("libev"), state: .notInstalled, version: "4.33", newVersion: nil,
+            skippedVersion: nil)
+
+        let rows = installed + [notInstalled]
+
+        #expect(rows.toPin.map(\.package.name) == ["libuv"])
+        #expect(Set(rows.toUnpin.map(\.package.name)) == ["wget", "jq"])
+        withExtendedLifetime(brew) {}
+    }
+
+    /// brew refuses to uninstall a pinned package, and still exits with 0 ("wget is pinned. You
+    /// must unpin it to uninstall."): uninstalling unpins it first, as the confirmation says.
+    @Test func uninstallingAPinnedPackageUnpinsItFirst() async throws {
+        let brew = try FakeBrew(Self.pinnedScript)
+        let module = await loadedModule(brew)
+
+        module.prepareUninstall(["formula:wget", "formula:libuv"])
+        await module.waitUntilIdle()
+        #expect(module.uninstallPlan?.pinned.map(\.package.name) == ["wget"])
+        module.confirmUninstall(includingNeeded: true)
+        await module.waitUntilIdle()
+
+        let unpin = try #require(brew.calls.firstIndex(of: "unpin --formula wget"))
+        let uninstall = try #require(brew.calls.firstIndex { $0.hasPrefix("uninstall --formula") })
+        #expect(unpin < uninstall)
+        #expect(!brew.calls.contains("unpin --formula libuv"))
+        withExtendedLifetime(brew) {}
+    }
+
+    /// In the Updates filter, a selected package that stops being an update (pinned, upgraded)
+    /// stays in view while it is selected, so its details do not vanish under the user.
+    @Test func theUpdatesFilterKeepsTheRowsItIsAskedToKeep() async throws {
+        let brew = try FakeBrew(Self.pinnedScript)
+        let module = await loadedModule(brew)
+
+        #expect(module.rows(query: "", filter: .updates).isEmpty)
+        let kept = module.rows(query: "", filter: .updates, keeping: ["formula:wget"])
+        #expect(kept.map(\.package.name) == ["wget"])
+        // Only an installed package can be kept: an uninstalled one leaves the list.
+        #expect(module.keptInView(["formula:wget", "formula:gone"], shown: []) == ["formula:wget"])
+        #expect(module.keptInView(["formula:wget"], shown: ["formula:wget"]).isEmpty)
+        withExtendedLifetime(brew) {}
+    }
+
+    /// brew takes one kind per command: formulae and casks pinned together make two calls.
+    @Test func pinningFormulaeAndCasksRunsOneCommandPerKind() async throws {
+        let brew = try FakeBrew(Self.pinnedScript)
+        let module = await loadedModule(brew)
+
+        module.pin([
+            BrewPackageRef(name: "libuv", kind: .formula), BrewPackageRef(name: "firefox", kind: .cask),
+        ])
+        await module.waitUntilIdle()
+
+        #expect(brew.calls.contains("pin --formula libuv"))
+        #expect(brew.calls.contains("pin --cask firefox"))
+        #expect(module.session.errorMessage == nil)
+        withExtendedLifetime(brew) {}
+    }
+
     private static func package(_ name: String) -> BrewPackage {
         BrewPackage(
             kind: .formula, name: name, displayName: name, summary: nil, installedVersion: "1",

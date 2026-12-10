@@ -32,8 +32,6 @@ private struct SeveralPackages: View {
     let rows: [HomebrewRow]
 
     var body: some View {
-        let toUpgrade = rows.filter { $0.state == .updateAvailable }
-        let toUninstall = rows.filter(\.isInstalled)
         ContentUnavailableView {
             Text("^[\(rows.count) package](inflect: true) selected")
         } description: {
@@ -41,12 +39,53 @@ private struct SeveralPackages: View {
             Text(verbatim: rows.map(\.package.displayName).formatted(.list(type: .and)))
                 .lineLimit(3)
         } actions: {
-            HStack {
-                Button("Upgrade") { model.upgrade(toUpgrade.map(\.package.ref)) }
-                    .disabled(toUpgrade.isEmpty || model.isBusy)
-                UninstallButton(model: model, ids: Set(toUninstall.map(\.id)))
+            // The actions view gives each button the same width, which cut "Upgrade" and
+            // "Uninstall…" at the default window size. Natural widths on one
+            // line when they fit, else on two: the package actions, then the pin.
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    upgrade
+                    pin
+                    unpin
+                    uninstall
+                }
+                .fixedSize()
+                VStack {
+                    HStack {
+                        upgrade
+                        uninstall
+                    }
+                    HStack {
+                        pin
+                        unpin
+                    }
+                }
+                .fixedSize()
             }
         }
+    }
+
+    private var upgrade: some View {
+        let toUpgrade = rows.filter { $0.state == .updateAvailable }
+        return Button("Upgrade") { model.upgrade(toUpgrade.map(\.package.ref)) }
+            .disabled(toUpgrade.isEmpty || model.isBusy)
+    }
+
+    // Also in the context menu; here too, so no command lives only there (HIG Context menus:
+    // "Always make context menu items available in the main interface, too"). Like Upgrade,
+    // each acts on the packages it applies to and is dimmed when there are none.
+    private var pin: some View {
+        Button("Pin") { model.pin(rows.toPin.map(\.package.ref)) }
+            .disabled(rows.toPin.isEmpty || model.isBusy)
+    }
+
+    private var unpin: some View {
+        Button("Unpin") { model.unpin(rows.toUnpin.map(\.package.ref)) }
+            .disabled(rows.toUnpin.isEmpty || model.isBusy)
+    }
+
+    private var uninstall: some View {
+        UninstallButton(model: model, ids: Set(rows.filter(\.isInstalled).map(\.id)))
     }
 }
 
@@ -78,6 +117,12 @@ private struct PackageDetails: View {
     var body: some View {
         Form {
             Section { header }
+            Section {
+                LabeledContent("State") { StateLabel(row: row, showsPin: false) }
+                if row.isInstalled { PinToggle(model: model, row: row) }
+            } footer: {
+                PinNote(row: row, isUsedByOthers: !(model.dependents[package.name] ?? []).isEmpty)
+            }
             Section { facts }
             dependencies
             if let caveats = package.details.caveats {
@@ -142,10 +187,6 @@ private struct PackageDetails: View {
 
     @ViewBuilder
     private var facts: some View {
-        LabeledContent("State") { StateLabel(row: row) }
-        if package.isPinned {
-            LabeledContent("Pinned") { Text("Yes") }
-        }
         LabeledContent("Version") { Text(verbatim: row.versionText).monospacedDigit() }
         LabeledContent("Type") { Text(row.kindName) }
         if let license = package.details.license {
@@ -205,8 +246,55 @@ private struct PackageDetails: View {
     }
 }
 
-/// Disk space of an installed package, measured when shown and again whenever the package
-/// changes (installed, upgraded): the measure walks every file, so it is never stored.
+/// Pinning is a state of the package, so it is a checkbox with its details, like Finder's
+/// "Locked" (HIG Toggles, macOS: "To present a single setting that can be on or off, prefer a
+/// checkbox"). It shows brew's state: checking it runs `brew pin`, and the box follows once
+/// the list is read again.
+private struct PinToggle: View {
+    let model: HomebrewModule
+    let row: HomebrewRow
+
+    var body: some View {
+        Toggle(
+            "Keep this version (pinned)",
+            isOn: Binding(
+                get: { row.package.isPinned },
+                set: { pinned in
+                    let refs = [row.package.ref]
+                    if pinned { model.pin(refs) } else { model.unpin(refs) }
+                })
+        )
+        .toggleStyle(.checkbox)
+        .disabled(model.isBusy)
+    }
+}
+
+/// What the pin holds back, under the checkbox: the update brew skips; for an app that updates
+/// itself, that the pin only stops Homebrew; for a package others use, that they may need a
+/// newer version. Both warnings come from `brew pin --help`; brew refuses to install a package
+/// whose pinned dependency is outdated ("You must `brew unpin`…", formula_installer.rb).
+private struct PinNote: View {
+    let row: HomebrewRow
+    let isUsedByOthers: Bool
+
+    var body: some View {
+        let name = row.package.displayName
+        VStack(alignment: .leading, spacing: 4) {
+            if let skipped = row.skippedVersion {
+                Text("Version \(skipped) is available. Homebrew will not upgrade \(name) while this is checked.")
+            }
+            if row.isInstalled, row.package.details.updatesItself {
+                Text("This app updates itself: pinning it only stops Homebrew from upgrading it.")
+            }
+            if row.isInstalled, isUsedByOthers {
+                Text("Packages that use it may fail to install or upgrade if they need a newer version.")
+            }
+        }
+    }
+}
+
+/// Disk space of an installed package, measured when shown and again when its installed
+/// version changes (upgraded): the measure walks every file, so it is never stored.
 private struct PackageSize: View {
     let model: HomebrewModule
     let package: BrewPackage
@@ -227,7 +315,8 @@ private struct PackageSize: View {
             case .unknown: Text("Unknown")
             }
         }
-        .task(id: package) {
+        // Not on a pin: the files do not change, and a large app takes a while to walk.
+        .task(id: "\(package.id) \(package.installedVersion)") {
             measure = .measuring
             let bytes = await model.diskUsage(of: package)
             guard !Task.isCancelled else { return }

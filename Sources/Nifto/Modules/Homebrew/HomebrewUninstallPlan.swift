@@ -33,6 +33,10 @@ struct UninstallPlan: Identifiable {
     /// Selected packages nothing else needs.
     var safe: [Item] { items.filter { dependents[$0.id] == nil } }
 
+    /// Selected packages that are pinned: brew refuses to uninstall them, so they are unpinned
+    /// first, and the confirmation says so.
+    var pinned: [Item] { items.filter(\.package.isPinned) }
+
     /// Total size, when every package could be measured.
     var totalSize: Int64? {
         items.reduce(Int64(0)) { total, item in

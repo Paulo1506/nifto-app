@@ -169,7 +169,7 @@ struct HomebrewModuleTests {
 
     // MARK: Package actions
 
-    /// After a successful upgrade, install or uninstall, the lists must show the new state
+    /// After a successful upgrade, install, uninstall, pin or unpin, the lists must show the new state
     /// without the user pressing Reload.
     @Test(arguments: PackageAction.allCases)
     func aSuccessfulPackageCommandReloadsTheLists(_ action: PackageAction) async throws {
@@ -394,7 +394,7 @@ func uninstallWget(_ module: HomebrewModule) async {
 
 /// The package commands, to run the same checks on each.
 enum PackageAction: CaseIterable, CustomTestStringConvertible {
-    case upgrade, install, uninstall
+    case upgrade, install, uninstall, pin, unpin
 
     var testDescription: String { "\(self)" }
 
@@ -407,6 +407,8 @@ enum PackageAction: CaseIterable, CustomTestStringConvertible {
         case .upgrade: module.upgrade([wget])
         case .install: module.install(wget)
         case .uninstall: await uninstallWget(module)
+        case .pin: module.pin([wget])
+        case .unpin: module.unpin([wget])
         }
         await module.waitUntilIdle()
     }

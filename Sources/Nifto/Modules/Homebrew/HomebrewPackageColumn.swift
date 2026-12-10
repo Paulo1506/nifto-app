@@ -16,12 +16,16 @@ struct HomebrewPackageColumn: View {
     /// A package picked in the details whose row is not in the list yet: brought into view once
     /// the list shows it.
     @State private var pendingScroll: HomebrewRow.ID?
+    /// Selected packages the Updates filter keeps showing although they are no longer updates
+    /// (pinned or upgraded from their details), until the selection, the filter or the search
+    /// changes: their details stay in place instead of jumping to the Homebrew line.
+    @State private var keptInView: Set<HomebrewRow.ID> = []
     @FocusState private var listFocused: Bool
 
     private var isSearching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
-        let rows = model.rows(query: query, filter: filter)
+        let rows = model.rows(query: query, filter: filter, keeping: keptInView)
         let available = rows.filter { !$0.isInstalled }
 
         VStack(spacing: 0) {
@@ -62,6 +66,14 @@ struct HomebrewPackageColumn: View {
                     contextMenu(rows.filter { items.packageIDs.contains($0.id) })
                 }
                 .onChange(of: rows.map(\.id)) { _, ids in
+                    if filter == .updates {
+                        let kept = model.keptInView(selection.packageIDs, shown: Set(ids))
+                        if !kept.isEmpty {
+                            // The rows are built again with them on the next update.
+                            keptInView.formUnion(kept)
+                            return
+                        }
+                    }
                     selection = HomebrewItem.kept(selection, shown: ids)
                     if let id = pendingScroll, ids.contains(id) {
                         pendingScroll = nil
@@ -69,8 +81,11 @@ struct HomebrewPackageColumn: View {
                     }
                 }
                 .onChange(of: selection) { _, items in
+                    keptInView.formIntersection(items.packageIDs)
                     follow(items, shown: rows.map(\.id), proxy: proxy)
                 }
+                .onChange(of: filter) { keptInView = [] }
+                .onChange(of: query) { keptInView = [] }
             }
         }
     }
@@ -84,7 +99,7 @@ struct HomebrewPackageColumn: View {
             selection = [.overview]
             return
         }
-        if let changed = model.listShowing(items.packageIDs, query: query, filter: filter) {
+        if let changed = model.listShowing(items.packageIDs, query: query, filter: filter, keeping: keptInView) {
             query = changed.query
             filter = changed.filter
         }
@@ -145,19 +160,56 @@ struct HomebrewPackageColumn: View {
             Button("Upgrade") { model.upgrade(toUpgrade.map(\.package.ref)) }
                 .disabled(model.isBusy)
         }
-        if rows.count == 1, let row = rows.first {
-            if !row.isInstalled {
-                Button("Install") { model.install(row.package.ref) }
-                    .disabled(model.isBusy)
-            }
-            if let homepage = row.package.homepage {
-                Link(destination: homepage) { Text("Open Website") }
-            }
+        if rows.count == 1, let row = rows.first, !row.isInstalled {
+            Button("Install") { model.install(row.package.ref) }
+                .disabled(model.isBusy)
+        }
+        PinMenuItems(model: model, rows: rows)
+        if rows.count == 1, let homepage = rows.first?.package.homepage {
+            Link(destination: homepage) { Text("Open Website") }
         }
         if !installed.isEmpty {
             Divider()
             Button("Uninstall…") { model.prepareUninstall(Set(installed.map(\.id))) }
                 .disabled(model.isBusy)
+        }
+    }
+}
+
+/// Pin and Unpin for the selected rows, each counting only the packages it applies to: a mixed
+/// selection shows both. One row names the version brew pins: its installed one, not the
+/// app's own version shown for a cask that updates itself. Shown only when they apply (HIG
+/// Context menus: "Hide unavailable menu items, don't dim them").
+private struct PinMenuItems: View {
+    let model: HomebrewModule
+    let rows: [HomebrewRow]
+
+    var body: some View {
+        let toPin = rows.toPin
+        let toUnpin = rows.toUnpin
+        if !toPin.isEmpty {
+            Button {
+                model.pin(toPin.map(\.package.ref))
+            } label: {
+                if rows.count == 1 {
+                    Text("Pin Version \(toPin[0].package.installedVersion)")
+                } else {
+                    Text("Pin ^[\(toPin.count) Package](inflect: true)")
+                }
+            }
+            .disabled(model.isBusy)
+        }
+        if !toUnpin.isEmpty {
+            Button {
+                model.unpin(toUnpin.map(\.package.ref))
+            } label: {
+                if rows.count == 1 {
+                    Text("Unpin Version \(toUnpin[0].package.installedVersion)")
+                } else {
+                    Text("Unpin ^[\(toUnpin.count) Package](inflect: true)")
+                }
+            }
+            .disabled(model.isBusy)
         }
     }
 }
@@ -177,7 +229,8 @@ private struct HomebrewPackageRow: View {
                         Image(systemName: "pin.fill")
                             .imageScale(.small)
                             .foregroundStyle(.secondary)
-                            .accessibilityLabel(Text("Pinned"))
+                            // The state on the trailing side already says "Pinned".
+                            .accessibilityHidden(true)
                     }
                 }
                 Text("\(Text(row.kindName)) · \(row.versionText)")
@@ -200,9 +253,13 @@ private struct HomebrewPackageRow: View {
 /// color to convey meaning, not as decoration).
 struct StateLabel: View {
     let row: HomebrewRow
+    /// The details say it with their checkbox: they keep the state under the pin.
+    var showsPin = true
 
     var body: some View {
         switch row.state {
+        case .installed where showsPin && row.package.isPinned, .dependency where showsPin && row.package.isPinned:
+            Text("Pinned").foregroundStyle(.secondary)
         case .updateAvailable:
             Label("Update available", systemImage: "arrow.up.circle.fill")
                 .foregroundStyle(.orange)

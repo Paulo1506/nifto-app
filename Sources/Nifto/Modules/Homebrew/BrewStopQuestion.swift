@@ -7,8 +7,9 @@ import NiftoCore
 /// the message what it may leave behind.
 ///
 /// HIG (Alerts): ask only before an uncommon action that cannot be undone, with a title that
-/// "clearly and succinctly describes the situation". A health check changes nothing: stopping
-/// it needs no question.
+/// "clearly and succinctly describes the situation". A health check changes nothing, and a pin
+/// takes a fraction of a second (measured): stopped halfway, it leaves some packages pinned,
+/// which the list shows. Neither needs a question.
 ///
 /// The messages follow what brew does when interrupted: a formula gets its old version back,
 /// but a cask is not rolled back, so its app may be missing or half installed.
@@ -60,7 +61,7 @@ struct BrewStopQuestion {
         case .update:
             title = String(localized: "Stop updating Homebrew?")
             message = String(localized: "Homebrew keeps its current catalogue. You can update it again later.")
-        case .doctor:
+        case .doctor, .pin, .unpin:
             return nil
         }
     }

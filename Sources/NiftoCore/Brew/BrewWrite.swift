@@ -31,6 +31,8 @@ public struct BrewWrite: Sendable, Equatable {
         case upgrade([String], BrewPackageKind?)
         case install(String, BrewPackageKind)
         case uninstall([String])
+        case pin
+        case unpin
         case cleanup
         case autoremove
         case update
@@ -75,12 +77,22 @@ public struct BrewWrite: Sendable, Equatable {
     public static func uninstall(
         _ names: [String], kind: BrewPackageKind, ignoringDependencies: Bool = false
     ) throws -> Self {
-        guard !names.isEmpty else { throw BrewError.invalidInput("") }
-        let arguments = try packageArguments("uninstall", names, kind)
+        let arguments = try packageArguments("uninstall", nonEmpty(names), kind)
         return Self(
             .uninstall(names),
             ignoringDependencies ? arguments + ["--ignore-dependencies"] : arguments,
             changes: [.packages, .outdated, .maintenance])
+    }
+
+    /// Keeps the packages at their installed version: `brew upgrade` skips them, so they leave
+    /// the list of updates. A cask whose app updates itself can still change version.
+    public static func pin(_ names: [String], kind: BrewPackageKind) throws -> Self {
+        Self(.pin, try packageArguments("pin", nonEmpty(names), kind), changes: [.packages, .outdated])
+    }
+
+    /// Lets `brew upgrade` upgrade the packages again: their update comes back in the list.
+    public static func unpin(_ names: [String], kind: BrewPackageKind) throws -> Self {
+        Self(.unpin, try packageArguments("unpin", nonEmpty(names), kind), changes: [.packages, .outdated])
     }
 
     /// Removes old versions and the cache; `pruneAllCache`: every downloaded file too.
@@ -97,6 +109,12 @@ public struct BrewWrite: Sendable, Equatable {
     /// Checks the installation. Changes nothing, but its report is read in the output panel,
     /// so it runs there like the other commands, one at a time.
     public static let doctor = Self(.doctor, ["doctor"], changes: [], acceptedExitCodes: [0, 1])
+
+    /// These commands need at least one name: an empty list is refused before brew runs.
+    private static func nonEmpty(_ names: [String]) throws -> [String] {
+        guard !names.isEmpty else { throw BrewError.invalidInput("") }
+        return names
+    }
 
     private static func packageArguments(_ command: String, _ names: [String], _ kind: BrewPackageKind?) throws
         -> [String]
