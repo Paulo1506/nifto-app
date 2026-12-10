@@ -65,8 +65,8 @@ struct HomebrewView: View {
     }
 }
 
-/// Homebrew's version, the number of packages, when the catalogue was last updated, and the
-/// one button that updates it all.
+/// Homebrew's version, the number of packages, when the catalogue was last updated (or the
+/// command running now, with Stop), and the one button that updates it all.
 private struct HomebrewStatusHeader: View {
     let model: HomebrewModule
 
@@ -79,9 +79,22 @@ private struct HomebrewStatusHeader: View {
             VStack(alignment: .leading, spacing: 2) {
                 title
                     .font(.title2.weight(.semibold))
+                    // A narrow window truncates the running command, not the title.
+                    .layoutPriority(1)
                 Group {
-                    if model.isUpdatingHomebrew {
-                        Text("Updating Homebrew…")
+                    if let command = model.session.runningCommand {
+                        // The running command, from any section: the one place that shows it,
+                        // with Stop, whether the output below is shown or hidden.
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.mini)
+                            Text(verbatim: command).monospaced().lineLimit(1)
+                        }
+                    } else if model.isUpdatingHomebrew {
+                        // brew update is done; the list of updates is being read.
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.mini)
+                            Text("Updating Homebrew…")
+                        }
                     } else if let date = model.lastUpdate {
                         Text("Up to date as of \(date, style: .relative) ago")
                     } else {
@@ -92,16 +105,14 @@ private struct HomebrewStatusHeader: View {
                 .foregroundStyle(.secondary)
             }
             Spacer()
-            Button(action: model.updateHomebrew) {
-                HStack(spacing: 6) {
-                    if model.isUpdatingHomebrew {
-                        ProgressView().controlSize(.small)
-                    }
-                    Text("Update Homebrew")
-                }
+            if model.session.isRunning {
+                BrewStopButton(session: model.session)
+                    .fixedSize()
             }
-            .disabled(model.isBusy)
-            .help(Text("Updates Homebrew and its list of available versions, then looks for package updates"))
+            Button("Update Homebrew", action: model.updateHomebrew)
+                .fixedSize()
+                .disabled(model.isBusy)
+                .help(Text("Updates Homebrew and its list of available versions, then looks for package updates"))
         }
     }
 

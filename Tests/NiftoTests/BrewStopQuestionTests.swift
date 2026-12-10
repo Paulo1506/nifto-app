@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import NiftoCore
+import Testing
+
+@testable import Nifto
+
+@Suite("BrewStopQuestion")
+struct BrewStopQuestionTests {
+
+    /// A health check changes nothing: it stops at once, without a question.
+    @Test func aHealthCheckStopsWithoutAQuestion() {
+        #expect(BrewStopQuestion(.doctor) == nil)
+    }
+
+    /// Every command that changes something asks first.
+    @Test func everyChangeAsksFirst() {
+        let actions: [BrewWrite.Action] = [
+            .upgrade(["node"], .formula), .upgrade(["firefox"], .cask), .upgrade([], nil),
+            .upgrade(["a", "b"], .formula), .install("node", .formula), .install("firefox", .cask),
+            .uninstall(["node"]), .uninstall(["a", "b"]), .cleanup, .autoremove, .update,
+        ]
+        for action in actions {
+            let question = BrewStopQuestion(action)
+            #expect(question != nil, "\(action)")
+            #expect(question?.title.isEmpty == false)
+            #expect(question?.message.isEmpty == false)
+        }
+    }
+
+    /// One package is named; several are not listed in a title.
+    @Test func namesTheOnePackage() {
+        #expect(BrewStopQuestion(.upgrade(["node"], .formula))?.title == "Stop upgrading node?")
+        #expect(BrewStopQuestion(.upgrade(["a", "b"], .formula))?.title == "Stop upgrading packages?")
+        #expect(BrewStopQuestion(.uninstall(["node"]))?.title == "Stop uninstalling node?")
+    }
+
+    /// brew rolls a formula back to its old version, but not a cask: its app may be gone.
+    @Test func warnsThatAnAppMayBeMissingOnlyForCasks() {
+        let formula = BrewStopQuestion(.upgrade(["node"], .formula))?.message ?? ""
+        let cask = BrewStopQuestion(.upgrade(["firefox"], .cask))?.message ?? ""
+        let all = BrewStopQuestion(.upgrade([], nil))?.message ?? ""
+        #expect(formula.contains("current version"))
+        #expect(!formula.contains("missing"))
+        #expect(cask.contains("missing"))
+        #expect(all.contains("missing"))
+    }
+}

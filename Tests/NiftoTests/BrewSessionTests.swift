@@ -28,8 +28,7 @@ struct BrewSessionTests {
     }
 
     private func waitUntilBrewRuns(_ brew: FakeBrew) async throws {
-        for _ in 0..<500 where brew.calls.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
-        try #require(!brew.calls.isEmpty)
+        try #require(try await waitUntil { !brew.calls.isEmpty })
     }
 
     @Test func aCommandStreamsItsOutputUnderItsCommandLine() async throws {
@@ -107,6 +106,28 @@ struct BrewSessionTests {
         #expect(session.errorMessage == nil)
         #expect(!session.isRunning)
         #expect(ContinuousClock.now - clock < .seconds(5))
+        withExtendedLifetime(brew) {}
+    }
+
+    /// brew takes a moment to clean up after the interrupt: the screen shows it is stopping
+    /// for that whole time, then nothing runs.
+    @Test func showsItIsStoppingUntilBrewHasStopped() async throws {
+        let brew = try FakeBrew("trap 'echo cleaning; sleep 0.5; exit 130' INT; echo ready; sleep 30")
+        let session = makeSession(brew)
+
+        let caller = Task { await session.run(.update) }
+        try #require(try await waitUntil { session.output.text.contains("ready") })
+        #expect(session.runningWrite == .update)
+        #expect(!session.isStopping)
+        session.cancel()
+        // brew is cleaning up: it has caught the interrupt and not exited yet.
+        try #require(try await waitUntil { session.output.text.contains("cleaning") })
+        #expect(session.isStopping)
+        #expect(session.isRunning)
+
+        #expect(await caller.value.cancelled)
+        #expect(!session.isStopping)
+        #expect(session.runningWrite == nil)
         withExtendedLifetime(brew) {}
     }
 
