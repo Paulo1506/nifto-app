@@ -80,6 +80,41 @@ public struct BrewClient: Sendable {
         return try BrewParser.installedPackages(from: Data(output.utf8))
     }
 
+    /// Names of the installed packages, by kind, as `brew list` gives them. It reads the
+    /// Cellar and the Caskroom, so it also has the packages `installedPackages()` leaves out.
+    public func listedPackages() async throws -> [BrewPackageKind: [String]] {
+        async let formulae = run(["list", "--formula", "--full-name", "-1"]).standardOutput
+        async let casks = run(["list", "--cask", "--full-name", "-1"]).standardOutput
+        return try await [
+            .formula: BrewParser.names(from: formulae), .cask: BrewParser.names(from: casks),
+        ]
+    }
+
+    /// Installed packages that `installedPackages()` left out, with brew's reason. brew skips,
+    /// without a word, the packages it refuses to load (from an untrusted tap, or renamed into
+    /// one). A name brew can describe after all (installed in between) is not hidden.
+    public func hiddenPackages(
+        listed: [BrewPackageKind: [String]], loaded: [BrewPackage]
+    ) async throws -> [BrewHiddenPackage] {
+        var hidden: [BrewHiddenPackage] = []
+        for kind in BrewPackageKind.allCases {
+            let missing = BrewHiddenPackage.missingNames(
+                listed: listed[kind] ?? [], loaded: loaded.filter { $0.kind == kind }
+            )
+            .filter(BrewValidation.isValidPackageName)
+            for name in missing {
+                let result = try await CommandRunner.run(
+                    executable: executable, arguments: ["info", "--json=v2", kind.flag, name], environment: environment)
+                guard result.exitCode != 0 else { continue }
+                hidden.append(
+                    BrewHiddenPackage(
+                        ref: BrewPackageRef(name: name, kind: kind),
+                        reason: BrewParser.errorReason(from: result.standardError)))
+            }
+        }
+        return hidden
+    }
+
     public func outdatedPackages() async throws -> [BrewOutdatedPackage] {
         let output = try await run(["outdated", "--json=v2"]).standardOutput
         return try BrewParser.outdatedPackages(from: Data(output.utf8))
@@ -96,7 +131,7 @@ public struct BrewClient: Sendable {
     private func searchNames(_ query: String, kind: BrewPackageKind) async throws -> [String] {
         do {
             let output = try await run(["search", kind.flag, query]).standardOutput
-            return BrewParser.searchResults(from: output)
+            return BrewParser.names(from: output)
         } catch BrewError.commandFailed(_, _, .notFound) {
             return []
         }
@@ -116,7 +151,7 @@ public struct BrewClient: Sendable {
     public func dependents(of name: String) async throws -> [String] {
         guard BrewValidation.isValidPackageName(name) else { throw BrewError.invalidInput(name) }
         let output = try await run(["uses", "--installed", "--formula", name]).standardOutput
-        return BrewParser.searchResults(from: output)
+        return BrewParser.names(from: output)
     }
 
     public func cleanupPreview() async throws -> BrewCleanupPreview {
@@ -144,13 +179,14 @@ extension BrewClient {
             .first
     }
 
-    /// Disk space a package takes: its folder in the Cellar or the Caskroom, plus a cask's apps.
+    /// Disk space a package takes: its folder in the Cellar or the Caskroom (under its name or
+    /// a former one, which a renamed formula's folder may keep), plus a cask's apps.
     /// Walks the files, so it can take a moment for a large app: call it off the main thread.
     public func diskUsage(of package: BrewPackage) -> Int64 {
-        let shortName = package.name.split(separator: "/").last.map(String.init) ?? package.name
-        let folder = prefix.appending(path: package.kind == .formula ? "Cellar" : "Caskroom").appending(
-            path: shortName)
-        return ([folder] + package.appPaths.map { URL(filePath: $0) }).reduce(0) { $0 + DiskUsage.size(of: $1) }
+        let root = prefix.appending(path: package.kind == .formula ? "Cellar" : "Caskroom")
+        let folders = Set(([package.name] + package.details.formerNames).map(BrewPackageRef.shortName))
+            .map { root.appending(path: $0) }
+        return (folders + package.appPaths.map { URL(filePath: $0) }).reduce(0) { $0 + DiskUsage.size(of: $1) }
     }
 }
 
@@ -167,6 +203,8 @@ public enum DiskUsage {
         }
         var total: Int64 = 0
         for case let file as URL in files {
+            // A large app takes a while: stop when nobody waits for the answer any more.
+            if Task.isCancelled { return total }
             let values = try? file.resourceValues(forKeys: keys)
             if values?.isRegularFile == true { total += Int64(values?.totalFileAllocatedSize ?? 0) }
         }

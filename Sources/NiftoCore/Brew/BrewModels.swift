@@ -26,6 +26,12 @@ public struct BrewPackageRef: Sendable, Hashable {
         self.name = name
         self.kind = kind
     }
+
+    /// The name without its tap: "getsentry/tools/sentry-cli" → "sentry-cli". The Cellar and
+    /// the Caskroom hold one folder per short name, whatever the tap.
+    public static func shortName(_ name: String) -> String {
+        name.split(separator: "/").last.map(String.init) ?? name
+    }
 }
 
 /// A package as reported by `brew info --json=v2` (installed, or found by a search).
@@ -49,6 +55,15 @@ public struct BrewPackage: Sendable, Hashable, Identifiable {
     /// Where a cask put its apps (e.g. "/Applications/Android Studio.app"), to measure them.
     /// Empty for formulae.
     public let appPaths: [String]
+    /// What the details show beyond the list.
+    public let details: BrewPackageDetails
+
+    /// The version to show for an installed package. For a cask that updates itself, brew's
+    /// record may lag behind the app's own updates: the app's own version is the real one.
+    public var shownVersion: String {
+        if details.updatesItself, let appVersion = details.appVersion { return appVersion }
+        return installedVersion
+    }
 
     public init(
         kind: BrewPackageKind,
@@ -61,7 +76,8 @@ public struct BrewPackage: Sendable, Hashable, Identifiable {
         isPinned: Bool,
         installedOnRequest: Bool,
         homepage: URL?,
-        appPaths: [String] = []
+        appPaths: [String] = [],
+        details: BrewPackageDetails = BrewPackageDetails()
     ) {
         self.kind = kind
         self.name = name
@@ -74,6 +90,96 @@ public struct BrewPackage: Sendable, Hashable, Identifiable {
         self.installedOnRequest = installedOnRequest
         self.homepage = homepage
         self.appPaths = appPaths
+        self.details = details
+    }
+}
+
+/// Details of a package, all from the `brew info --json=v2` load the list already does.
+public struct BrewPackageDetails: Sendable, Hashable {
+    /// SPDX expression, e.g. "Apache-2.0 OR MIT". Formulae only.
+    public var license: String?
+    /// Notes brew prints after installing ("caveats").
+    public var caveats: String?
+    /// The formulae this package needs directly, as brew writes them: a cask's
+    /// `depends_on` often leaves out the tap.
+    public var dependencies: [String]
+    /// From the install receipt; `nil` when brew does not say.
+    public var installedAt: Date?
+    /// A cask whose app updates itself (`auto_updates`): brew does not upgrade it by default.
+    public var updatesItself: Bool
+    /// The installed app's own version (`CFBundleShortVersionString`), for casks.
+    public var appVersion: String?
+    /// Names the package had before a rename: its folder in the Cellar may still use one.
+    public var formerNames: [String]
+
+    public init(
+        license: String? = nil,
+        caveats: String? = nil,
+        dependencies: [String] = [],
+        installedAt: Date? = nil,
+        updatesItself: Bool = false,
+        appVersion: String? = nil,
+        formerNames: [String] = []
+    ) {
+        self.license = license
+        self.caveats = caveats
+        self.dependencies = dependencies
+        self.installedAt = installedAt
+        self.updatesItself = updatesItself
+        self.appVersion = appVersion
+        self.formerNames = formerNames
+    }
+}
+
+/// An installed package `brew info` leaves out without a word, because brew refuses to load
+/// it (e.g. its tap, or the name it was renamed to, is not trusted). `brew list` still has it.
+public struct BrewHiddenPackage: Sendable, Hashable, Identifiable {
+    public var id: String { "\(ref.kind.rawValue):\(ref.name)" }
+    public let ref: BrewPackageRef
+    /// brew's own explanation, without its "Error: " prefix. `nil` when brew gave none.
+    public let reason: String?
+
+    public init(ref: BrewPackageRef, reason: String?) {
+        self.ref = ref
+        self.reason = reason
+    }
+
+    /// Names listed by `brew list` that the loaded packages do not account for, compared by
+    /// short name. A renamed formula's folder may keep its former name.
+    public static func missingNames(listed: [String], loaded: [BrewPackage]) -> [String] {
+        let known = Set(loaded.flatMap { [$0.name] + $0.details.formerNames }.map(BrewPackageRef.shortName))
+        return listed.filter { !known.contains(BrewPackageRef.shortName($0)) }
+    }
+}
+
+/// Finds the installed formula a dependency names. brew writes a dependency with its tap
+/// ("user/tap/x") or without it ("x"): the exact name wins, then the short name.
+public struct BrewDependencyLookup: Sendable {
+    private let byName: [String: BrewPackage]
+    private let byShortName: [String: BrewPackage]
+
+    public init(_ packages: [BrewPackage]) {
+        let formulae = packages.filter { $0.kind == .formula }
+        byName = Dictionary(formulae.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        byShortName = Dictionary(
+            formulae.map { (BrewPackageRef.shortName($0.name), $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    public func package(named name: String) -> BrewPackage? {
+        byName[name] ?? byShortName[BrewPackageRef.shortName(name)]
+    }
+
+    /// For each installed formula, the names of the installed packages that depend on it
+    /// directly, sorted. Informative only: brew still decides when uninstalling, and it also
+    /// counts the packages that need one through another, and those it hides.
+    public func dependents(in packages: [BrewPackage]) -> [String: [String]] {
+        var result: [String: Set<String>] = [:]
+        for package in packages {
+            for dependency in package.details.dependencies {
+                result[self.package(named: dependency)?.name ?? dependency, default: []].insert(package.name)
+            }
+        }
+        return result.mapValues { $0.sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
     }
 }
 

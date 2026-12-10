@@ -4,8 +4,8 @@ import NiftoCore
 import SwiftUI
 
 /// Stops the running brew command, after asking when stopping may leave something half done.
-/// Lives in the status header, next to the running command, whether the output is shown or
-/// not. HIG (Progress indicators): "When it's feasible, let people halt processing", with the
+/// Lives on the Homebrew line above the package list, next to the running command, whether the
+/// output is shown or not. HIG (Progress indicators): "When it's feasible, let people halt processing", with the
 /// progress shown "in a consistent location".
 struct BrewStopButton: View {
     let session: BrewSession

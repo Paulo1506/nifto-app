@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import NiftoCore
+import SwiftUI
+
+/// The list: the Homebrew line, fixed on top, then the installed packages and what a search
+/// found, each with its state. Select one or several lines (⌘-click, ⇧-click, as in Finder) to
+/// see them in the details, where the actions are.
+struct HomebrewPackageColumn: View {
+    let model: HomebrewModule
+    /// The toolbar's search. Cleared when it hides a package picked in the details.
+    @Binding var query: String
+    @Binding var filter: HomebrewFilter
+    @Binding var selection: Set<HomebrewItem>
+
+    /// A package picked in the details whose row is not in the list yet: brought into view once
+    /// the list shows it.
+    @State private var pendingScroll: HomebrewRow.ID?
+    @FocusState private var listFocused: Bool
+
+    private var isSearching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    var body: some View {
+        let rows = model.rows(query: query, filter: filter)
+        let available = rows.filter { !$0.isInstalled }
+
+        VStack(spacing: 0) {
+            // Outside the list, so it never scrolls away: it carries the running command and
+            // Stop (HIG › Progress indicators: progress "in a consistent location").
+            HomebrewOverviewRow(model: model, isSelected: selection.packageIDs.isEmpty) {
+                selection = [.overview]
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+
+            ScrollViewReader { proxy in
+                List(selection: $selection) {
+                    Section {
+                        if rows.isEmpty {
+                            emptyState
+                                .frame(maxWidth: .infinity, minHeight: 60)
+                        }
+                        // A search shows the installed packages first, then those it can install.
+                        ForEach(rows.filter(\.isInstalled)) { packageRow($0) }
+                    } header: {
+                        header(rows)
+                    }
+
+                    if !available.isEmpty {
+                        Section("Available to Install") {
+                            ForEach(available) { packageRow($0) }
+                        }
+                    }
+                }
+                .listStyle(.inset)
+                // A click selected a row without giving the list the keyboard focus, so the
+                // arrow keys and Edit › Select All (⌘A) did nothing (seen with a bare SwiftUI List
+                // too). A click in the list now focuses it.
+                .focused($listFocused)
+                .simultaneousGesture(TapGesture().onEnded { listFocused = true })
+                .contextMenu(forSelectionType: HomebrewItem.self) { items in
+                    contextMenu(rows.filter { items.packageIDs.contains($0.id) })
+                }
+                .onChange(of: rows.map(\.id)) { _, ids in
+                    selection = HomebrewItem.kept(selection, shown: ids)
+                    if let id = pendingScroll, ids.contains(id) {
+                        pendingScroll = nil
+                        proxy.scrollTo(id)
+                    }
+                }
+                .onChange(of: selection) { _, items in
+                    follow(items, shown: rows.map(\.id), proxy: proxy)
+                }
+            }
+        }
+    }
+
+    /// Keeps the list in step with the selection. A package picked in the details may be hidden
+    /// by the search or the filter: the list then shows it, and scrolls to it once its row
+    /// exists (the rows change on the next update, which keeps the selection).
+    private func follow(_ items: Set<HomebrewItem>, shown: [HomebrewRow.ID], proxy: ScrollViewProxy) {
+        // Clicking an empty spot clears the selection: the Homebrew line takes it back.
+        guard !items.isEmpty else {
+            selection = [.overview]
+            return
+        }
+        if let changed = model.listShowing(items.packageIDs, query: query, filter: filter) {
+            query = changed.query
+            filter = changed.filter
+        }
+        guard items.count == 1, let id = items.packageIDs.first else { return }
+        if shown.contains(id) {
+            proxy.scrollTo(id)
+        } else {
+            pendingScroll = id
+        }
+    }
+
+    private func packageRow(_ row: HomebrewRow) -> some View {
+        HomebrewPackageRow(row: row)
+            .tag(HomebrewItem.package(row.id))
+    }
+
+    /// The filter stays in view during a search too: it applies to the results.
+    private func header(_ rows: [HomebrewRow]) -> some View {
+        VStack(spacing: 6) {
+            Picker("Show", selection: $filter) {
+                Text("All").tag(HomebrewFilter.all)
+                Text("Updates (\(model.upgradable.count))").tag(HomebrewFilter.updates)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: .infinity)
+            if isSearching {
+                HStack(spacing: 6) {
+                    Text("^[\(rows.count) result](inflect: true) · \(rows.count { $0.isInstalled }) installed")
+                    if model.isSearching {
+                        ProgressView().controlSize(.small)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private var emptyState: some View {
+        if model.installed.isEmpty, model.isLoading {
+            ProgressView()
+        } else if filter == .updates, !isSearching {
+            Text("Everything is up to date").foregroundStyle(.secondary)
+        } else if isSearching, model.isSearching {
+            ProgressView()
+        } else {
+            Text("No package found").foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private func contextMenu(_ rows: [HomebrewRow]) -> some View {
+        let toUpgrade = rows.filter { $0.state == .updateAvailable }
+        let installed = rows.filter(\.isInstalled)
+        if !toUpgrade.isEmpty {
+            Button("Upgrade") { model.upgrade(toUpgrade.map(\.package.ref)) }
+                .disabled(model.isBusy)
+        }
+        if rows.count == 1, let row = rows.first {
+            if !row.isInstalled {
+                Button("Install") { model.install(row.package.ref) }
+                    .disabled(model.isBusy)
+            }
+            if let homepage = row.package.homepage {
+                Link(destination: homepage) { Text("Open Website") }
+            }
+        }
+        if !installed.isEmpty {
+            Divider()
+            Button("Uninstall…") { model.prepareUninstall(Set(installed.map(\.id))) }
+                .disabled(model.isBusy)
+        }
+    }
+}
+
+/// A package on two lines: its name, then its type and version; its state on the trailing side.
+private struct HomebrewPackageRow: View {
+    let row: HomebrewRow
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 4) {
+                    Text(verbatim: row.package.displayName)
+                        .fontWeight(.medium)
+                        .lineLimit(1)
+                    if row.package.isPinned {
+                        Image(systemName: "pin.fill")
+                            .imageScale(.small)
+                            .foregroundStyle(.secondary)
+                            .accessibilityLabel(Text("Pinned"))
+                    }
+                }
+                Text("\(Text(row.kindName)) · \(row.versionText)")
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            StateLabel(row: row)
+                .font(.caption)
+                .lineLimit(1)
+                .fixedSize()
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+/// A package's state. Orange only for an update: it is the one that asks for action (HIG: use
+/// color to convey meaning, not as decoration).
+struct StateLabel: View {
+    let row: HomebrewRow
+
+    var body: some View {
+        switch row.state {
+        case .updateAvailable:
+            Label("Update available", systemImage: "arrow.up.circle.fill")
+                .foregroundStyle(.orange)
+        case .installed where row.package.details.updatesItself:
+            // brew leaves these apps alone: they update themselves.
+            Text("Updates itself").foregroundStyle(.secondary)
+        case .installed:
+            Text("Installed").foregroundStyle(.secondary)
+        case .dependency:
+            Text("Dependency").foregroundStyle(.secondary)
+        case .notInstalled:
+            Text("Not installed").foregroundStyle(.tertiary)
+        }
+    }
+}

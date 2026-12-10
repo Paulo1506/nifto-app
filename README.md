@@ -13,7 +13,7 @@ A native, local app (no account, no telemetry) that groups small utilities behin
 **Why this project:** Nifto is a personal project. I build it to learn Swift and SwiftUI, and to have a macOS app that covers what I need every day. The code is public so anyone can read it, build it and use it; it is not open to contributions for now.
 
 <p align="center">
-  <img src=".github/images/homebrew.png" alt="The Homebrew module: Homebrew's status, the packages with their state (updates first), maintenance and health, on one screen" width="760">
+  <img src=".github/images/homebrew.png" alt="The Homebrew module: the package list with each state (updates first) on the left, and on the right the details of the selected line, here Homebrew itself with its updates, maintenance and health" width="760">
 </p>
 
 ## Features

@@ -23,8 +23,7 @@ struct HomebrewMaintenanceSection: View {
                     .disabled(!hasWork)
             }
             .disabled(model.isBusy)
-            .padding(12)
-            .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))
+            .homebrewBox()
         }
         .sheet(isPresented: $confirmsCleanup) {
             if let preview = model.cleanupPreview {
@@ -89,8 +88,7 @@ struct HomebrewHealthSection: View {
                 Button(model.doctorResult == nil ? "Run Diagnosis" : "Run Again") { model.doctor() }
                     .disabled(model.isBusy)
             }
-            .padding(12)
-            .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))
+            .homebrewBox()
         }
     }
 }

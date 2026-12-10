@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import NiftoCore
+import SwiftUI
+
+/// The Homebrew line above the list: its version and what it is doing. Selecting it shows the
+/// overview in the details. The command running now, from any part of the screen, shows here
+/// with Stop: it stays in view whatever is selected and whether the output is shown or hidden.
+struct HomebrewOverviewRow: View {
+    let model: HomebrewModule
+    let isSelected: Bool
+    let select: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            // Stop sits beside this button, not in it: two separate controls.
+            Button(action: select) {
+                HStack(spacing: 10) {
+                    Image(systemName: "mug")
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: model.brewVersion.map { "Homebrew \($0)" } ?? "Homebrew")
+                            .fontWeight(.semibold)
+                        HomebrewActivity(model: model)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            if model.session.isRunning {
+                BrewStopButton(session: model.session)
+                    .controlSize(.small)
+                    .fixedSize()
+            }
+        }
+        .padding(8)
+        .background {
+            // The look of a selected row when the list does not have the focus.
+            if isSelected {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(Color(nsColor: .unemphasizedSelectedContentBackgroundColor))
+            }
+        }
+    }
+}
+
+/// What Homebrew is doing: the running command, the update being read, or when it was last
+/// updated.
+private struct HomebrewActivity: View {
+    let model: HomebrewModule
+
+    var body: some View {
+        if let command = model.session.runningCommand {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.mini)
+                Text(verbatim: command).monospaced().lineLimit(1).truncationMode(.middle)
+            }
+        } else if model.isUpdatingHomebrew {
+            // brew update is done; the list of updates is being read.
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.mini)
+                Text("Updating Homebrew…").lineLimit(1)
+            }
+        } else if let date = model.lastUpdate {
+            Text("Up to date as of \(date, style: .relative) ago").lineLimit(1)
+        } else {
+            Text("Never updated")
+        }
+    }
+}
+
+/// The details of the Homebrew line: Homebrew itself, the updates, maintenance, health, and
+/// the packages brew hides.
+struct HomebrewOverview: View {
+    let model: HomebrewModule
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                HomebrewStateSection(model: model)
+                HomebrewUpdatesSection(model: model)
+                HomebrewMaintenanceSection(model: model)
+                HomebrewHealthSection(model: model)
+                if !model.hidden.isEmpty {
+                    HiddenPackagesNote(packages: model.hidden)
+                }
+            }
+            .padding(20)
+            .frame(maxWidth: 700, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// Homebrew's version, the number of packages, and the button that updates Homebrew and its
+/// list of versions.
+private struct HomebrewStateSection: View {
+    let model: HomebrewModule
+
+    var body: some View {
+        HomebrewSection("Homebrew") {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("^[\(model.installed.count) package](inflect: true)")
+                    HomebrewActivity(model: model)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button("Update Homebrew", action: model.updateHomebrew)
+                    .fixedSize()
+                    .disabled(model.isBusy)
+                    .help(Text("Updates Homebrew and its list of available versions, then looks for package updates"))
+            }
+            .homebrewBox()
+        }
+    }
+}
+
+/// The packages with an update, and the button that upgrades them all.
+private struct HomebrewUpdatesSection: View {
+    let model: HomebrewModule
+
+    @State private var confirmsUpgradeAll = false
+
+    var body: some View {
+        HomebrewSection("Updates") {
+            HStack(spacing: 12) {
+                Group {
+                    if model.upgradable.isEmpty {
+                        Text("Everything is up to date").foregroundStyle(.secondary)
+                    } else {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Updates available: \(model.upgradable.count)")
+                            Text(verbatim: model.upgradable.map(\.name).joined(separator: ", "))
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button("Upgrade All…") { confirmsUpgradeAll = true }
+                    .fixedSize()
+                    .disabled(model.upgradable.isEmpty || model.isBusy)
+            }
+            .homebrewBox()
+        }
+        .confirmationDialog(Text("Upgrade all packages?"), isPresented: $confirmsUpgradeAll) {
+            Button("Upgrade All") { model.upgrade() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Packages to upgrade: \(model.upgradable.count). This can take several minutes.")
+        }
+    }
+}
+
+/// Installed packages brew does not show: without it they would be missing from the list with
+/// no explanation. brew's own reason follows each name (for an untrusted source, it gives the
+/// `brew trust` command).
+private struct HiddenPackagesNote: View {
+    let packages: [BrewHiddenPackage]
+    @State private var isExpanded = false
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $isExpanded) {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(packages) { package in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: package.ref.name).fontWeight(.medium)
+                        if let reason = package.reason {
+                            Text(verbatim: reason)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                        }
+                    }
+                }
+            }
+            .padding(.top, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            Label {
+                Text("^[\(packages.count) installed package](inflect: true) hidden by Homebrew")
+            } icon: {
+                Image(systemName: "eye.slash")
+            }
+            .foregroundStyle(.secondary)
+        }
+        .font(.callout)
+    }
+}
