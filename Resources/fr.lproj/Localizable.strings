@@ -65,7 +65,6 @@
 "All" = "Tous";
 "Formula" = "Formule";
 "Cask" = "Cask";
-"Name" = "Nom";
 "Update available" = "Mise à jour dispo.";
 "Dependency" = "Dépendance";
 "Upgrade" = "Mettre à jour";
@@ -151,7 +150,7 @@
 "No problem found." = "Aucun problème trouvé.";
 "Possible problems found. Details are in the output below." = "Problèmes possibles trouvés. Les détails sont dans la sortie ci-dessous.";
 
-/* Homebrew: single screen (status, packages, maintenance, health) */
+/* Homebrew: package list and details (Homebrew line, overview, maintenance, health) */
 "Search for a package" = "Rechercher un paquet";
 "Find" = "Rechercher";
 "Updating Homebrew…" = "Mise à jour de Homebrew…";
@@ -160,14 +159,10 @@
 "Update Homebrew" = "Mettre à jour Homebrew";
 "Updates Homebrew and its list of available versions, then looks for package updates" = "Met à jour Homebrew et sa liste des versions disponibles, puis cherche les mises à jour des paquets";
 "^[%lld package](inflect: true)" = "^[%lld paquet](inflect: true)";
-"Packages" = "Paquets";
 "Show" = "Afficher";
 "Updates (%lld)" = "Mises à jour (%lld)";
 "Upgrade All…" = "Tout mettre à jour…";
-"Show %lld More Packages" = "Afficher les %lld autres paquets";
 "^[%lld result](inflect: true) · %lld installed" = "^[%lld résultat](inflect: true) · ^[%lld installé](inflect: true)";
-"^[%lld selected](inflect: true)" = "^[%lld sélectionné](inflect: true)";
-"Description" = "Description";
 "State" = "État";
 "Not installed" = "Non installé";
 "No package found" = "Aucun paquet trouvé";
@@ -197,3 +192,21 @@
 "Old versions and the cache will be deleted." = "Les anciennes versions et le cache seront supprimés.";
 " Unused dependencies will be uninstalled." = " Les dépendances inutilisées seront désinstallées.";
 "%@%@ No package you use is affected." = "%@%@ Aucun paquet que vous utilisez n’est touché.";
+
+/* Package details */
+"^[%lld package](inflect: true) selected" = "^[%lld paquet sélectionné](inflect: true)";
+"Pinned" = "Épinglé";
+"Yes" = "Oui";
+"Installed On" = "Installé le";
+"Unknown" = "Inconnue";
+"Size" = "Taille";
+"Website" = "Site web";
+"Depends On: %lld" = "Dépend de : %lld";
+"Used By: %lld" = "Utilisé par : %lld";
+"Homebrew checks again before uninstalling." = "Homebrew vérifie à nouveau avant de désinstaller.";
+"Install Notes" = "Notes d’installation";
+"Show %@" = "Afficher %@";
+"Updates itself" = "Se met à jour seul";
+"^[%lld installed package](inflect: true) hidden by Homebrew" = "^[%lld paquet installé masqué](inflect: true) par Homebrew";
+"Updates" = "Mises à jour";
+"Available to Install" = "Disponibles à l’installation";

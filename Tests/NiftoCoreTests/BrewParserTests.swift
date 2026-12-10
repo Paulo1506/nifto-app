@@ -129,6 +129,15 @@ struct BrewParserTests {
         #expect(outdated[1].isPinned)
     }
 
+    /// `brew upgrade` skips a pinned cask: it must not count as an update to install.
+    @Test func readsAPinnedCaskInOutdated() throws {
+        let json = """
+            {"formulae": [], "casks": [{"name": "firefox", "installed_versions": ["140.0"],
+              "current_version": "141.0", "pinned": true, "pinned_version": "140.0"}]}
+            """
+        #expect(try BrewParser.outdatedPackages(from: Data(json.utf8)).first?.isPinned == true)
+    }
+
     @Test func parsesEmptyOutdated() throws {
         let outdated = try BrewParser.outdatedPackages(from: Data(#"{"formulae": [], "casks": []}"#.utf8))
         #expect(outdated.isEmpty)
@@ -136,7 +145,7 @@ struct BrewParserTests {
 
     @Test func parsesSearchOutput() {
         let text = "==> Formulae\nwget\nwget2\n\nwgetpaste\n"
-        #expect(BrewParser.searchResults(from: text) == ["wget", "wget2", "wgetpaste"])
+        #expect(BrewParser.names(from: text) == ["wget", "wget2", "wgetpaste"])
     }
 
     @Test func parsesCleanupPreview() {

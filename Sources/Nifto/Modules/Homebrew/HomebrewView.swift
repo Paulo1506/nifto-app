@@ -3,16 +3,20 @@
 import NiftoCore
 import SwiftUI
 
-/// The Homebrew screen: one scrolling page with Homebrew's state, the packages, maintenance
-/// and the health check, so nothing hides behind a sidebar entry. Search sits in the toolbar
-/// (HIG: a search field in the toolbar searches the window's content); the command output
-/// stays at the bottom, out of the way.
+/// The Homebrew screen: the list on the leading side, the details of what it selects on the
+/// trailing side. HIG › Sidebars: "consider using a split view interface that includes a content
+/// list between the sidebar items and detail view". The Homebrew line above the list shows
+/// Homebrew's state, maintenance and health; it is selected at launch, so the details are never
+/// blank and never open or close. Search sits in the toolbar (HIG: a search field in the toolbar
+/// searches the window's content); the command output stays under the details, out of the way.
 struct HomebrewView: View {
     let model: HomebrewModule
 
     @AppStorage("homebrew.showsOutput") private var showsOutput = true
     @State private var query = ""
     @FocusState private var searchFocused: Bool
+    @State private var filter: HomebrewFilter = .all
+    @State private var selection: Set<HomebrewItem> = [.overview]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -20,22 +24,25 @@ struct HomebrewView: View {
                 ErrorBanner(message: message, onDismiss: model.session.dismissError)
             }
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
-                    HomebrewStatusHeader(model: model)
-                    HomebrewPackagesSection(model: model, query: query)
-                    HomebrewMaintenanceSection(model: model)
-                    HomebrewHealthSection(model: model)
-                }
-                .padding(24)
-                .frame(maxWidth: 1100, alignment: .leading)
-                .frame(maxWidth: .infinity)
-            }
-
-            if showsOutput {
+            HStack(spacing: 0) {
+                // A set width: with an HSplitView the window could not be made narrower than
+                // 1001 pt, wider than its 960 pt default.
+                HomebrewPackageColumn(model: model, query: $query, filter: $filter, selection: $selection)
+                    .frame(width: 280)
                 Divider()
-                BrewOutputPanel(session: model.session)
-                    .frame(height: 150)
+
+                VStack(spacing: 0) {
+                    HomebrewDetailColumn(model: model, selection: $selection)
+                        .frame(maxHeight: .infinity)
+                    if showsOutput {
+                        Divider()
+                        BrewOutputPanel(session: model.session)
+                            .frame(height: 150)
+                    }
+                }
+                // The window cannot squeeze the details: their labels, values and buttons need
+                // this much. Hiding the modules sidebar still makes the window narrower.
+                .frame(minWidth: 420, maxWidth: .infinity)
             }
         }
         .navigationTitle(Text(verbatim: "Homebrew"))
@@ -56,6 +63,9 @@ struct HomebrewView: View {
                 .help(Text("Show or hide the command output"))
             }
         }
+        .sheet(item: Binding(get: { model.uninstallPlan }, set: { if $0 == nil { model.cancelUninstall() } })) {
+            UninstallConfirmation(model: model, plan: $0)
+        }
         .background {
             // ⌘F puts the cursor in the search field, as in Finder or Mail.
             Button("Find") { searchFocused = true }
@@ -65,95 +75,30 @@ struct HomebrewView: View {
     }
 }
 
-/// Homebrew's version, the number of packages, when the catalogue was last updated (or the
-/// command running now, with Stop), and the one button that updates it all.
-private struct HomebrewStatusHeader: View {
-    let model: HomebrewModule
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image(systemName: "mug")
-                .font(.title)
-                .foregroundStyle(.secondary)
-                .frame(width: 36)
-            VStack(alignment: .leading, spacing: 2) {
-                title
-                    .font(.title2.weight(.semibold))
-                    // A narrow window truncates the running command, not the title.
-                    .layoutPriority(1)
-                Group {
-                    if let command = model.session.runningCommand {
-                        // The running command, from any section: the one place that shows it,
-                        // with Stop, whether the output below is shown or hidden.
-                        HStack(spacing: 6) {
-                            ProgressView().controlSize(.mini)
-                            Text(verbatim: command).monospaced().lineLimit(1)
-                        }
-                    } else if model.isUpdatingHomebrew {
-                        // brew update is done; the list of updates is being read.
-                        HStack(spacing: 6) {
-                            ProgressView().controlSize(.mini)
-                            Text("Updating Homebrew…")
-                        }
-                    } else if let date = model.lastUpdate {
-                        Text("Up to date as of \(date, style: .relative) ago")
-                    } else {
-                        Text("Never updated")
-                    }
-                }
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if model.session.isRunning {
-                BrewStopButton(session: model.session)
-                    .fixedSize()
-            }
-            Button("Update Homebrew", action: model.updateHomebrew)
-                .fixedSize()
-                .disabled(model.isBusy)
-                .help(Text("Updates Homebrew and its list of available versions, then looks for package updates"))
-        }
-    }
-
-    private var title: Text {
-        let count = Text("^[\(model.installed.count) package](inflect: true)")
-        guard let version = model.brewVersion else { return count }
-        return Text("Homebrew \(version) · \(count)")
-    }
-}
-
-/// A titled block of the page, like a group in System Settings.
-struct HomebrewSection<Content: View, Accessory: View>: View {
+/// A titled block of the overview, like a group in System Settings.
+struct HomebrewSection<Content: View>: View {
     let title: LocalizedStringKey
-    @ViewBuilder let accessory: Accessory
-    @ViewBuilder let content: Content
+    let content: Content
+
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.headline)
-                Spacer()
-                accessory
-            }
+            Text(title).font(.headline)
             content
         }
     }
 }
 
-extension HomebrewSection where Accessory == EmptyView {
-    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.accessory = EmptyView()
-        self.content = content()
-    }
-}
-
-extension HomebrewSection {
-    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content, @ViewBuilder accessory: () -> Accessory) {
-        self.title = title
-        self.accessory = accessory()
-        self.content = content()
+extension View {
+    /// The rounded box a section's content sits in.
+    func homebrewBox() -> some View {
+        padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))
     }
 }
 

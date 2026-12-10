@@ -23,6 +23,9 @@ Work in progress towards v0.1 (Homebrew module).
   - **Health:** `brew doctor`, with its result in a sentence.
   - Live command output, with clear messages for known failures (password needed, package required by others).
   - **Stop** the running command, like Ctrl+C in Terminal, after a question that says what may be left half done (an app being replaced may be missing until the next upgrade).
+  - **List and details side by side**: the package list on the left, the details of the selected package on the right (description, version, license, install date, size on disk, what it depends on, what uses it, install notes), with its actions. A Homebrew line at the top of the list shows the update, maintenance and health tools, and the command running now with Stop.
+  - Apps that update themselves show their real version and the state "Updates itself", even when Homebrew's record lags behind the app's own updates.
+  - Installed packages that Homebrew refuses to read (e.g. from an untrusted tap, or renamed to a name that is not trusted) are listed in the Homebrew overview with Homebrew's reason, instead of missing silently.
 - Permissions panel, showing which module needs which macOS permission.
 - English and French.
 

@@ -35,7 +35,14 @@ public enum BrewParser {
                 isOutdated: formula.outdated ?? false,
                 isPinned: formula.pinned ?? false,
                 installedOnRequest: installed?.installedOnRequest ?? true,
-                homepage: webURL(formula.homepage)
+                homepage: webURL(formula.homepage),
+                details: BrewPackageDetails(
+                    license: nonEmpty(formula.license?.value),
+                    caveats: nonEmpty(formula.caveats?.value),
+                    dependencies: installed?.directDependencies ?? formula.dependencies?.value ?? [],
+                    installedAt: installed?.time?.value.map { Date(timeIntervalSince1970: $0) },
+                    formerNames: formula.oldnames?.value ?? []
+                )
             )
         }
 
@@ -48,10 +55,18 @@ public enum BrewParser {
                 installedVersion: cask.installed ?? cask.version ?? "?",
                 latestVersion: cask.version,
                 isOutdated: cask.outdated ?? false,
-                isPinned: false,
+                isPinned: cask.pinned?.value ?? false,
                 installedOnRequest: true,
                 homepage: webURL(cask.homepage),
-                appPaths: (cask.artifacts ?? []).flatMap(\.appPaths)
+                appPaths: (cask.artifacts ?? []).flatMap(\.appPaths),
+                details: BrewPackageDetails(
+                    caveats: nonEmpty(cask.caveats?.value),
+                    dependencies: cask.dependsOn?.value?.formula ?? [],
+                    installedAt: cask.installedTime?.value.map { Date(timeIntervalSince1970: $0) },
+                    updatesItself: cask.autoUpdates?.value ?? false,
+                    appVersion: nonEmpty(cask.bundleShortVersion?.value),
+                    formerNames: cask.oldTokens?.value ?? []
+                )
             )
         }
 
@@ -67,6 +82,11 @@ public enum BrewParser {
             scheme == "https" || scheme == "http", url.host() != nil
         else { return nil }
         return url
+    }
+
+    private static func nonEmpty(_ text: String?) -> String? {
+        guard let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
+        return trimmed
     }
 
     // MARK: Outdated packages
@@ -90,7 +110,7 @@ public enum BrewParser {
                 name: $0.name,
                 installedVersions: $0.installedVersions,
                 currentVersion: $0.currentVersion,
-                isPinned: false
+                isPinned: $0.pinned ?? false
             )
         }
         return (formulae + casks).sorted {
@@ -100,11 +120,23 @@ public enum BrewParser {
 
     // MARK: Text outputs
 
-    /// Parses `brew search --formula|--cask <query>`: one name per line.
-    public static func searchResults(from text: String) -> [String] {
+    /// Parses a list of names, one per line (`brew search`, `brew list -1`, `brew uses`).
+    public static func names(from text: String) -> [String] {
         text.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && !$0.hasPrefix("==>") && !$0.hasPrefix("Warning:") && !$0.hasPrefix("Error:") }
+    }
+
+    /// brew's reason for refusing a command, from its error output: the "Error: " lines and
+    /// what follows them (brew often adds the command that fixes it), without the prefix.
+    /// `nil` when there is no "Error:" line.
+    public static func errorReason(from text: String) -> String? {
+        let lines = text.split(whereSeparator: \.isNewline).map(String.init)
+        guard let first = lines.firstIndex(where: { $0.hasPrefix("Error: ") }) else { return nil }
+        let reason = lines[first...]
+            .map { $0.hasPrefix("Error: ") ? String($0.dropFirst("Error: ".count)) : $0 }
+            .joined(separator: "\n")
+        return nonEmpty(reason)
     }
 
     /// Parses `brew cleanup --dry-run`: one "Would remove: <path> (<files>, <size>)" line per
@@ -188,11 +220,23 @@ public enum BrewParser {
         struct Installed: Decodable {
             let version: String
             let installedOnRequest: Bool?
+            /// Seconds since 1970.
+            let time: Lenient<Double>?
+            let runtimeDependencies: Lenient<[RuntimeDependencyDTO]>?
+
+            /// What this install needs directly; brew also lists the dependencies of those.
+            var directDependencies: [String]? {
+                runtimeDependencies?.value?.filter { $0.declaredDirectly ?? true }.map(\.fullName)
+            }
         }
         let name: String
         let fullName: String
         let desc: String?
         let homepage: String?
+        let license: Lenient<String>?
+        let caveats: Lenient<String>?
+        let dependencies: Lenient<[String]>?
+        let oldnames: Lenient<[String]>?
         let versions: Versions?
         let installed: [Installed]
         let outdated: Bool?
@@ -208,7 +252,35 @@ public enum BrewParser {
         let version: String?
         let installed: String?
         let outdated: Bool?
+        let pinned: Lenient<Bool>?
+        let caveats: Lenient<String>?
+        let autoUpdates: Lenient<Bool>?
+        let bundleShortVersion: Lenient<String>?
+        /// Seconds since 1970.
+        let installedTime: Lenient<Double>?
+        let oldTokens: Lenient<[String]>?
+        let dependsOn: Lenient<DependsOnDTO>?
         let artifacts: [ArtifactDTO]?
+    }
+
+    /// One entry of an install's `runtime_dependencies`.
+    private struct RuntimeDependencyDTO: Decodable {
+        let fullName: String
+        let declaredDirectly: Bool?
+    }
+
+    /// A detail field read leniently: a value of an unexpected type becomes `nil` instead of
+    /// failing the whole list. Only for fields the list can do without (the details').
+    private struct Lenient<Value: Decodable>: Decodable {
+        let value: Value?
+        init(from decoder: any Decoder) throws {
+            value = try? decoder.singleValueContainer().decode(Value.self)
+        }
+    }
+
+    /// A cask's `depends_on`: only the formulae matter here (`macos`, `arch`… are ignored).
+    private struct DependsOnDTO: Decodable {
+        let formula: [String]?
     }
 
     /// One entry of a cask's `artifacts`. Only apps matter here; the other kinds
@@ -254,6 +326,7 @@ public enum BrewParser {
             let name: String
             let installedVersions: [String]
             let currentVersion: String
+            let pinned: Bool?
         }
         let formulae: [Formula]
         let casks: [Cask]

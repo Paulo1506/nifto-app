@@ -41,7 +41,18 @@ final class HomebrewModule: NiftoModule {
     /// Runs the commands shown in the output panel, one at a time, and holds the error banner.
     let session: BrewSession
     private(set) var brewVersion: String?
-    private(set) var installed: [BrewPackage] = []
+    private(set) var installed: [BrewPackage] = [] {
+        didSet {
+            dependencyLookup = BrewDependencyLookup(installed)
+            dependents = dependencyLookup.dependents(in: installed)
+        }
+    }
+    /// Finds the installed formula a dependency names ("Depends on" in the details).
+    private(set) var dependencyLookup = BrewDependencyLookup([])
+    /// For each installed package, those that need it directly ("Used by" in the details).
+    private(set) var dependents: [String: [String]] = [:]
+    /// Installed packages brew leaves out of `installed`, because it refuses to load them.
+    private(set) var hidden: [BrewHiddenPackage] = []
     private(set) var outdated: [BrewOutdatedPackage] = []
     /// When Homebrew and its catalogue were last updated, by Nifto or in Terminal.
     private(set) var lastUpdate: Date?
@@ -226,6 +237,15 @@ final class HomebrewModule: NiftoModule {
         }
     }
 
+    /// Disk space the package takes, measured off the main thread: it walks every file.
+    /// `nil` when nothing was found where Homebrew keeps it: better no figure than "Zero KB".
+    /// Cancelling the caller (the details moving to another package) stops the measure.
+    @concurrent
+    nonisolated func diskUsage(of package: BrewPackage) async -> Int64? {
+        let bytes = client.diskUsage(of: package)
+        return bytes > 0 ? bytes : nil
+    }
+
     func isInstalled(_ name: String, kind: BrewPackageKind) -> Bool {
         installed.contains { $0.kind == kind && ($0.name == name || $0.displayName == name) }
     }
@@ -329,10 +349,25 @@ extension HomebrewModule {
             }
             async let packages = client.installedPackages()
             async let updates = client.outdatedPackages()
+            // The check for hidden packages runs while `outdated` (the slowest read) is awaited.
+            async let listed = try? client.listedPackages()
             installed = try await packages
+            let listedNames = await listed
+            async let found = Self.hiddenPackages(client: client, listed: listedNames, loaded: installed)
             outdated = try await updates
             lastUpdate = client.lastUpdate
+            let hiddenFound = await found
+            // A reload replaced by a newer one leaves the note as it is.
+            if !Task.isCancelled { hidden = hiddenFound }
         }
+    }
+
+    /// Secondary: the list is shown even when this check fails, and then shows no hidden package.
+    nonisolated private static func hiddenPackages(
+        client: BrewClient, listed: [BrewPackageKind: [String]]?, loaded: [BrewPackage]
+    ) async -> [BrewHiddenPackage] {
+        guard let listed else { return [] }
+        return (try? await client.hiddenPackages(listed: listed, loaded: loaded)) ?? []
     }
 
     private func performUpdateHomebrew() async {
@@ -385,28 +420,28 @@ extension HomebrewModule {
     private func performPrepareUninstall(_ packages: [BrewPackage]) async {
         isPreparingUninstall = true
         defer { isPreparingUninstall = false }
-        let client = client
-        // Measuring walks every file of a package: off the main thread, all at once.
-        async let sizes = withTaskGroup(of: (BrewPackage.ID, Int64).self) { group in
+        // All at once, each off the main thread.
+        async let sizes = withTaskGroup(of: (BrewPackage.ID, Int64?).self) { group in
             for package in packages {
-                group.addTask { @concurrent in (package.id, client.diskUsage(of: package)) }
+                group.addTask { (package.id, await self.diskUsage(of: package)) }
             }
             return await group.reduce(into: [BrewPackage.ID: Int64]()) { $0[$1.0] = $1.1 }
         }
-        var dependents: [BrewPackage.ID: [String]] = [:]
+        // What `brew uses` says, which may differ from the details' `dependents`.
+        var brewDependents: [BrewPackage.ID: [String]] = [:]
         for package in packages where package.kind == .formula {
             // Unknown is not "needed by nothing": brew itself still refuses to break others.
             // Short names ("sentry-wizard", not "getsentry/tools/sentry-wizard"), as in the list.
-            dependents[package.id] = ((try? await client.dependents(of: package.name)) ?? [])
-                .map { $0.split(separator: "/").last.map(String.init) ?? $0 }
+            brewDependents[package.id] = ((try? await client.dependents(of: package.name)) ?? [])
+                .map(BrewPackageRef.shortName)
         }
         let measured = await sizes
         guard !Task.isCancelled else { return }
         uninstallPlan = UninstallPlan(
             items: packages.map {
-                UninstallPlan.Item(package: $0, size: measured[$0.id].flatMap { $0 > 0 ? $0 : nil })
+                UninstallPlan.Item(package: $0, size: measured[$0.id])
             },
-            dependents: dependents
+            dependents: brewDependents
         )
     }
 
