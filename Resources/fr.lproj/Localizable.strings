@@ -225,3 +225,13 @@
 "Packages that use it may fail to install or upgrade if they need a newer version." = "Les paquets qui l’utilisent peuvent ne pas s’installer ou ne pas se mettre à jour s’ils ont besoin d’une version plus récente.";
 "%@ is pinned: it will be unpinned, then uninstalled." = "%@ est épinglé : il sera détaché, puis désinstallé.";
 "%@ are pinned: they will be unpinned, then uninstalled." = "%@ sont épinglés : ils seront détachés, puis désinstallés.";
+
+/* Settings › Homebrew: analytics */
+"Privacy" = "Confidentialité";
+"Send anonymous statistics to Homebrew" = "Envoyer des statistiques anonymes à Homebrew";
+"Learn more about Homebrew's analytics" = "En savoir plus sur les statistiques de Homebrew";
+"Kept off by the HOMEBREW_NO_ANALYTICS variable, for example in a brew.env file." = "Désactivées par la variable HOMEBREW_NO_ANALYTICS, par exemple dans un fichier brew.env.";
+"Homebrew did not change this setting." = "Homebrew n’a pas changé ce réglage.";
+"Available when the running Homebrew command ends." = "Disponible quand la commande Homebrew en cours sera terminée.";
+"Nifto could not read this setting from Homebrew." = "Nifto n’a pas pu lire ce réglage de Homebrew.";
+"This is Homebrew's own setting: it also applies to brew in Terminal." = "C’est un réglage de Homebrew lui-même : il vaut aussi pour brew dans le Terminal.";

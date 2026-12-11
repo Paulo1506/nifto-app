@@ -75,6 +75,13 @@ public struct BrewClient: Sendable {
         return output.split(whereSeparator: \.isNewline).first.map(String.init) ?? output
     }
 
+    /// Homebrew's analytics setting. `nil` when brew's answer is not one Nifto knows.
+    public func analytics() async throws -> BrewAnalytics? {
+        async let state = run(["analytics", "state"]).standardOutput
+        async let config = run(["config"]).standardOutput
+        return try await BrewParser.analytics(state: state, config: config)
+    }
+
     public func installedPackages() async throws -> [BrewPackage] {
         let output = try await run(["info", "--json=v2", "--installed"]).standardOutput
         return try BrewParser.installedPackages(from: Data(output.utf8))

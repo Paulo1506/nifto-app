@@ -23,6 +23,8 @@ struct BrewWriteTests {
         #expect(BrewWrite.doctor.arguments == ["doctor"])
         #expect(try BrewWrite.pin(["wget", "jq"], kind: .formula).arguments == ["pin", "--formula", "wget", "jq"])
         #expect(try BrewWrite.unpin(["firefox"], kind: .cask).arguments == ["unpin", "--cask", "firefox"])
+        #expect(BrewWrite.analytics(enabled: true).arguments == ["analytics", "on"])
+        #expect(BrewWrite.analytics(enabled: false).arguments == ["analytics", "off"])
     }
 
     /// One bad name refuses the whole command, and an empty uninstall is never "everything".
@@ -52,6 +54,8 @@ struct BrewWriteTests {
         // A pinned package leaves the updates brew would install, and comes back when unpinned.
         #expect(try BrewWrite.pin(["wget"], kind: .formula).changes == packagesAndUpdates)
         #expect(try BrewWrite.unpin(["wget"], kind: .formula).changes == packagesAndUpdates)
+        // Homebrew's analytics setting, and nothing else.
+        #expect(BrewWrite.analytics(enabled: false).changes == .analytics)
     }
 
     /// `brew doctor` exits with 1 when it only has warnings: a result, not a failure.
@@ -78,5 +82,6 @@ struct BrewWriteTests {
         #expect(BrewWrite.doctor.action == .doctor)
         #expect(try BrewWrite.pin(["wget"], kind: .formula).action == .pin)
         #expect(try BrewWrite.unpin(["wget"], kind: .formula).action == .unpin)
+        #expect(BrewWrite.analytics(enabled: true).action == .setAnalytics)
     }
 }

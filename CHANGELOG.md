@@ -27,6 +27,7 @@ Work in progress towards v0.1 (Homebrew module).
   - Apps that update themselves show their real version and the state "Updates itself", even when Homebrew's record lags behind the app's own updates.
   - **Pin** a package to keep its version: a checkbox in its details, or Pin / Unpin on a right click and for several selected packages. A pinned package is skipped by Upgrade All, and its details say which version it skips; for an app that updates itself, they say the pin only stops Homebrew.
   - Installed packages that Homebrew refuses to read (e.g. from an untrusted tap, or renamed to a name that is not trusted) are listed in the Homebrew overview with Homebrew's reason, instead of missing silently.
+  - Settings › Homebrew: **send anonymous statistics to Homebrew** on or off (`brew analytics`), Homebrew's own setting, shared with brew in Terminal. When a `HOMEBREW_NO_ANALYTICS` variable keeps them off, the switch says so.
 - Permissions panel, showing which module needs which macOS permission.
 - English and French.
 

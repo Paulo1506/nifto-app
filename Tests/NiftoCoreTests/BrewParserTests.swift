@@ -215,6 +215,36 @@ struct BrewParserTests {
             """
         #expect(BrewParser.autoremovePreview(from: text) == ["libyaml"])
     }
+
+    // MARK: Analytics (plain text, as printed by Homebrew 7.0.20)
+
+    static let analyticsOn = "InfluxDB analytics are enabled.\nGoogle Analytics were destroyed.\n"
+    static let analyticsOff = "InfluxDB analytics are disabled.\nGoogle Analytics were destroyed.\n"
+    static let config =
+        "HOMEBREW_VERSION: 7.0.20\nORIGIN: https://github.com/Homebrew/brew\nHOMEBREW_PREFIX: /opt/homebrew\n"
+
+    @Test func readsTheAnalyticsState() {
+        #expect(
+            BrewParser.analytics(state: Self.analyticsOn, config: Self.config)
+                == .on)
+        #expect(
+            BrewParser.analytics(state: Self.analyticsOff, config: Self.config) == .off)
+    }
+
+    /// `brew config` lists the variable when it is set, also from a brew.env file: brew then
+    /// keeps analytics off whatever `brew analytics on` records.
+    @Test func seesAVariableThatKeepsAnalyticsOff() {
+        let config = Self.config + "HOMEBREW_NO_ANALYTICS: set\n"
+        #expect(
+            BrewParser.analytics(state: Self.analyticsOff, config: config)
+                == .keptOffByVariable)
+    }
+
+    /// Plain text can change wording: an answer Nifto does not know is no answer, not "off".
+    @Test func anUnknownAnalyticsAnswerIsNoAnswer() {
+        #expect(BrewParser.analytics(state: "Analytics: maybe\n", config: Self.config) == nil)
+        #expect(BrewParser.analytics(state: "", config: Self.config) == nil)
+    }
 }
 
 @Suite("BrewValidation")
