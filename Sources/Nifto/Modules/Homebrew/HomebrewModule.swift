@@ -319,8 +319,9 @@ final class HomebrewModule: NiftoModule {
         if areas.contains(.analytics) { await performLoadAnalytics() }
         // The search asked for runs again once the installed packages are read again, so the
         // results say what is installed now. The names brew found for it stay, unless a new
-        // catalogue may find others.
-        if areas.contains(.search), let request = searchRequest {
+        // catalogue may find others. `stop()` may have landed during one of the awaits above:
+        // a search started now would outlive it.
+        if areas.contains(.search), !Task.isCancelled, let request = searchRequest {
             let reusable = request.isAnswered(by: searchResults) && !areas.contains(.homebrew)
             run(request, reusing: reusable ? searchResults?.matches : nil)
         }

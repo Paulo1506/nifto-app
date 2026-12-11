@@ -340,4 +340,37 @@ struct HomebrewSearchChangesTests {
         #expect(module.searchResults?.packages.map(\.name) == ["bar"])
         withExtendedLifetime(brew) {}
     }
+
+    /// Turning the module off while the lists are read again after a command: the search shown
+    /// is not run again. A module that is off runs no brew command.
+    @Test func turningTheModuleOffDuringTheReloadRunsNoSearch() async throws {
+        let gate = FileManager.default.temporaryDirectory.appendingPathComponent("nifto-gate-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: gate) }
+        let brew = try FakeBrew(
+            #"""
+            case "$1 $2 $3" in
+            "info --json=v2 --installed")
+              if [ -e '\#(gate.path)' ]; then sleep 30; fi
+              echo '{"formulae": [], "casks": []}' ;;
+            "info --json=v2 --formula") echo '{"formulae": [\#(Self.formula("bar", installed: false))], "casks": []}' ;;
+            "outdated --json=v2 "*) echo '{"formulae": [], "casks": []}' ;;
+            "search --formula bar") echo 'bar' ;;
+            esac
+            """#)
+        let module = makeModule(brew)
+        module.search("bar")
+        await module.waitUntilIdle()
+        try #require(brew.calls.filter { $0 == "info --json=v2 --formula bar" }.count == 1)
+
+        try Data().write(to: gate)
+        module.upgrade([BrewPackageRef(name: "bar", kind: .formula)])
+        // The reload after the upgrade is reading the installed packages: stop lands there.
+        try #require(try await waitUntil { brew.calls.contains("info --json=v2 --installed") })
+        let callsAtStop = brew.calls.count
+        module.stop()
+        await module.waitUntilIdle()
+
+        #expect(!brew.calls[callsAtStop...].contains("info --json=v2 --formula bar"))
+        withExtendedLifetime(brew) {}
+    }
 }
