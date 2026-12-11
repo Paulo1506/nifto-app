@@ -151,12 +151,17 @@ struct CommandRunnerEdgeCaseTests {
         #expect(result.standardOutput.count == 200_000)
     }
 
-    @Test func cancellationStopsTheProcessAndThrows() async {
+    @Test func cancellationStopsTheProcessAndThrows() async throws {
         let start = Date()
+        let output = Mutex("")
+        let collect: @Sendable (String) -> Void = { chunk in output.withLock { $0 += chunk } }
         let task = Task {
-            try await CommandRunner.run(executable: URL(fileURLWithPath: "/bin/sleep"), arguments: ["30"])
+            try await CommandRunner.run(
+                executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", "echo ready; exec sleep 30"],
+                onOutput: collect)
         }
-        try? await Task.sleep(for: .milliseconds(200))
+        // Cancelled once the command runs, not before it starts: that case has its own path.
+        try await waitForReady(output)
         task.cancel()
         await #expect(throws: CancellationError.self) { try await task.value }
         #expect(Date().timeIntervalSince(start) < 5)

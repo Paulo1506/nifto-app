@@ -150,14 +150,14 @@ struct HomebrewModuleTests {
 
     /// A reload runs its own brew commands: turning the module off must stop them too,
     /// not leave them running in the background.
-    @Test func turningTheModuleOffStopsAReloadInProgress() async throws {
+    @Test func turningTheModuleOffStopsTheBrewOfAReload() async throws {
         let brew = try FakeBrew("sleep 30")
         let module = makeModule(brew)
         let start = ContinuousClock.now
 
         module.reload()
-        for _ in 0..<10_000 where !module.isLoading { await Task.yield() }
-        try #require(module.isLoading)
+        // brew logs its call when it starts: the stop reaches a running process.
+        try #require(try await waitUntil { brew.calls.contains("--version") })
         module.stop()
         await module.waitUntilIdle()
 
