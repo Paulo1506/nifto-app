@@ -18,6 +18,8 @@ Work in progress towards v0.1 (Homebrew module).
   - Homebrew's version, when it was last updated, and one **Update Homebrew** button (`brew update`, then the list of updates).
   - **Packages:** installed formulae and casks with their state, updates first; filter All / Updates; upgrade one, a selection or all (with confirmation).
   - **Search** in the toolbar (⌘F): filters installed packages and lists the ones not installed, to install in one click.
+    The search looks in names and descriptions (`brew search --desc`), to find a package by what it does.
+    Long results end with "25 of 38" and Show More; installing or removing a package updates the search shown.
   - **Uninstall** one or several packages: the confirmation shows their size and warns, by name, when other installed packages need them.
   - **Maintenance:** one Clean Up removes old versions, the cache and unused dependencies, after a confirmation that lists them.
   - **Health:** `brew doctor`, with its result in a sentence.

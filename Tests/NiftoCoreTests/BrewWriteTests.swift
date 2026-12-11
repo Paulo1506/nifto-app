@@ -40,16 +40,18 @@ struct BrewWriteTests {
     /// list on screen, an extra one costs a useless brew call.
     @Test func declaresWhatEachCommandChanges() throws {
         let packagesAndUpdates: BrewArea = [.packages, .outdated]
-        // An upgrade leaves the old version behind, for cleanup to free.
-        #expect(try BrewWrite.upgrade(["wget"], kind: .formula).changes == packagesAndUpdates.union(.maintenance))
-        // A new package can need a dependency that cleanup listed as unused.
-        #expect(try BrewWrite.install("wget", kind: .formula).changes == packagesAndUpdates.union(.maintenance))
-        // Removing a package can leave dependencies nothing uses any more.
-        #expect(try BrewWrite.uninstall(["wget"], kind: .formula).changes == packagesAndUpdates.union(.maintenance))
+        // Installing or removing changes what a search shows as installed or to install, and
+        // what cleanup would free (old versions, dependencies nothing uses any more).
+        let packagesChanged = packagesAndUpdates.union([.maintenance, .search])
+        // An upgrade leaves the old version behind, and may install a new dependency.
+        #expect(try BrewWrite.upgrade(["wget"], kind: .formula).changes == packagesChanged)
+        #expect(try BrewWrite.install("wget", kind: .formula).changes == packagesChanged)
+        #expect(try BrewWrite.uninstall(["wget"], kind: .formula).changes == packagesChanged)
         #expect(BrewWrite.cleanup(pruneAllCache: false).changes == .maintenance)
-        #expect(BrewWrite.autoremove.changes == packagesAndUpdates.union(.maintenance))
-        // A new catalogue changes which packages are outdated, and brew's own version.
-        #expect(BrewWrite.update.changes == [.homebrew, .outdated])
+        #expect(BrewWrite.autoremove.changes == packagesChanged)
+        // A new catalogue changes which packages are outdated, brew's own version, and what a
+        // search finds.
+        #expect(BrewWrite.update.changes == [.homebrew, .outdated, .search])
         #expect(BrewWrite.doctor.changes.isEmpty)
         // A pinned package leaves the updates brew would install, and comes back when unpinned.
         #expect(try BrewWrite.pin(["wget"], kind: .formula).changes == packagesAndUpdates)

@@ -56,8 +56,10 @@ final class HomebrewModule: NiftoModule {
     private(set) var outdated: [BrewOutdatedPackage] = []
     /// When Homebrew and its catalogue were last updated, by Nifto or in Terminal.
     private(set) var lastUpdate: Date?
-    /// Packages found by the last search that are not installed, with their details.
+    /// What the last search that ended found: the names, and the details of those not installed.
     private(set) var searchResults: SearchResults?
+    /// The search asked for, which may still run while `searchResults` shows an older one.
+    private var searchRequest: SearchRequest?
     private(set) var cleanupPreview: BrewCleanupPreview?
     private(set) var autoremovePreview: [String]?
     /// Result of the last `brew doctor`, `nil` until it ran.
@@ -75,8 +77,10 @@ final class HomebrewModule: NiftoModule {
     var isBusy: Bool { isLoading || session.isRunning }
     /// From `brew update` until the list of updates is read again: the status line shows it.
     private(set) var isUpdatingHomebrew = false
+    /// Searches still running: a search replaced by a newer one ends first.
+    private var searchingCount = 0
     // Each control below shows its own progress, in place of its icon.
-    private(set) var isSearching = false
+    var isSearching: Bool { searchingCount > 0 }
     private(set) var isPreparingUninstall = false
 
     // MARK: Settings
@@ -138,12 +142,6 @@ final class HomebrewModule: NiftoModule {
         }
     }
 
-    var statusBadge: String? {
-        upgradable.isEmpty ? nil : String(localized: "Updates available: \(upgradable.count)")
-    }
-
-    var sidebarBadge: Int { upgradable.count }
-
     func makeMainView() -> AnyView { AnyView(HomebrewView(model: self)) }
 
     func makeSettingsView() -> AnyView? { AnyView(HomebrewSettingsView(model: self)) }
@@ -161,10 +159,26 @@ final class HomebrewModule: NiftoModule {
         launch { await $0.performUpdateHomebrew() }
     }
 
-    /// Searches formulae and casks. A new search cancels the previous one.
+    /// Searches formulae and casks, by name and by description. A new search cancels the
+    /// previous one.
     func search(_ query: String) {
+        let request = SearchRequest(query: query.trimmingCharacters(in: .whitespaces), limit: Self.searchDetailLimit)
+        run(request, reusing: nil)
+    }
+
+    /// The search field is empty: no search is on screen any more, and none runs again.
+    func clearSearch() {
         searchTask?.cancel()
-        searchTask = launch { await $0.performSearch(query) }
+        searchRequest = nil
+        searchResults = nil
+    }
+
+    /// Fetches the details of more of the names the search on screen found, without searching
+    /// brew again (Show More).
+    func showMoreResults() {
+        guard var request = searchRequest, let results = searchResults, request.isAnswered(by: results) else { return }
+        request.limit = results.limit + Self.searchDetailLimit
+        run(request, reusing: results.matches)
     }
 
     func previewCleanup() {
@@ -273,15 +287,6 @@ final class HomebrewModule: NiftoModule {
         }
     }
 
-    /// Disk space the package takes, measured off the main thread: it walks every file.
-    /// `nil` when nothing was found where Homebrew keeps it: better no figure than "Zero KB".
-    /// Cancelling the caller (the details moving to another package) stops the measure.
-    @concurrent
-    nonisolated func diskUsage(of package: BrewPackage) async -> Int64? {
-        let bytes = client.diskUsage(of: package)
-        return bytes > 0 ? bytes : nil
-    }
-
     // MARK: Helpers
 
     /// Runs the commands one after the other through the session, stopping at the first one
@@ -312,6 +317,21 @@ final class HomebrewModule: NiftoModule {
         if !areas.isDisjoint(with: [.packages, .outdated, .homebrew]) { await performReload() }
         if areas.contains(.maintenance), cleanupPreview != nil { await performPreviewCleanup() }
         if areas.contains(.analytics) { await performLoadAnalytics() }
+        // The search asked for runs again once the installed packages are read again, so the
+        // results say what is installed now. The names brew found for it stay, unless a new
+        // catalogue may find others.
+        if areas.contains(.search), let request = searchRequest {
+            let reusable = request.isAnswered(by: searchResults) && !areas.contains(.homebrew)
+            run(request, reusing: reusable ? searchResults?.matches : nil)
+        }
+    }
+
+    /// Runs `request`, in place of any search still running. `matches`: the names brew already
+    /// found for it, to fetch details without searching brew again.
+    private func run(_ request: SearchRequest, reusing matches: BrewSearchMatches?) {
+        searchRequest = request
+        searchTask?.cancel()
+        searchTask = launch { await $0.performSearch(request, reusing: matches) }
     }
 
     /// Counts the operation as loading while it runs, and reports its error.
@@ -410,43 +430,21 @@ extension HomebrewModule {
         await perform([.update])
     }
 
-    /// Lists the names brew finds, then fetches the details of those not installed (the
-    /// installed ones are already listed). A few at most: the list is a preview, refined by typing.
-    private func performSearch(_ query: String) async {
-        let trimmed = query.trimmingCharacters(in: .whitespaces)
-        guard BrewValidation.isValidSearchQuery(trimmed) else {
+    /// Lists the names brew finds (or reuses `matches`), then fetches the details of those not
+    /// installed, `request.limit` per search and per kind (the installed ones are already
+    /// listed): the list is a preview, refined by typing or Show More.
+    private func performSearch(_ request: SearchRequest, reusing matches: BrewSearchMatches?) async {
+        guard BrewValidation.isValidSearchQuery(request.query) else {
             searchResults = nil
             return
         }
-        isSearching = true
-        defer { isSearching = false }
+        searchingCount += 1
+        defer { searchingCount -= 1 }
         await whileLoading {
-            let names = try await client.search(trimmed)
-            var found: [BrewPackage] = []
-            for (kind, list) in [(BrewPackageKind.formula, names.formulae), (.cask, names.casks)] {
-                let missing = Array(list.filter { !isInstalled($0, kind: kind) }.prefix(Self.searchDetailLimit))
-                found += try await details(of: missing, kind: kind)
-            }
+            let found = try await findPackages(
+                for: request.query, limit: request.limit, reusing: matches)
             try Task.checkCancellation()
-            searchResults = SearchResults(query: trimmed, packages: found)
-        }
-    }
-
-    static let searchDetailLimit = 25
-
-    /// Details of packages that are not installed. A name brew cannot describe (e.g. from a
-    /// tap it refuses to load) still shows, with its name only.
-    private func details(of names: [String], kind: BrewPackageKind) async throws -> [BrewPackage] {
-        do {
-            return try await client.packages(named: names, kind: kind)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            return names.map {
-                BrewPackage(
-                    kind: kind, name: $0, displayName: $0, summary: nil, installedVersion: "?",
-                    latestVersion: nil, isOutdated: false, isPinned: false, installedOnRequest: true, homepage: nil)
-            }
+            searchResults = found
         }
     }
 

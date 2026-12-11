@@ -122,6 +122,22 @@ public enum BrewParser {
 
     /// Parses a list of names, one per line (`brew search`, `brew list -1`, `brew uses`).
     public static func names(from text: String) -> [String] {
+        resultLines(text)
+    }
+
+    /// Parses `brew search --desc`: "name: description" per line, a cask's app names in
+    /// parentheses before its description. Keeps the names only; a line that does not start with
+    /// a valid package name is left out.
+    public static func descriptionSearchNames(from text: String) -> [String] {
+        resultLines(text).compactMap { line in
+            guard let colon = line.range(of: ": ") else { return nil }
+            let name = String(line[..<colon.lowerBound])
+            return BrewValidation.isValidPackageName(name) ? name : nil
+        }
+    }
+
+    /// The lines of a list brew prints, without blank lines, "==>" headers and messages.
+    private static func resultLines(_ text: String) -> [String] {
         text.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && !$0.hasPrefix("==>") && !$0.hasPrefix("Warning:") && !$0.hasPrefix("Error:") }
