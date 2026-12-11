@@ -16,6 +16,8 @@ public struct BrewArea: OptionSet, Sendable {
     public static let homebrew = Self(rawValue: 1 << 2)
     /// What a cleanup would free: old versions, cache, unused dependencies.
     public static let maintenance = Self(rawValue: 1 << 3)
+    /// Homebrew's analytics setting (`brew analytics`).
+    public static let analytics = Self(rawValue: 1 << 4)
 }
 
 /// A brew command whose output the user follows live, with what it changes.
@@ -37,6 +39,8 @@ public struct BrewWrite: Sendable, Equatable {
         case autoremove
         case update
         case doctor
+        /// Turns Homebrew's analytics on or off.
+        case setAnalytics
     }
 
     public let action: Action
@@ -109,6 +113,11 @@ public struct BrewWrite: Sendable, Equatable {
     /// Checks the installation. Changes nothing, but its report is read in the output panel,
     /// so it runs there like the other commands, one at a time.
     public static let doctor = Self(.doctor, ["doctor"], changes: [], acceptedExitCodes: [0, 1])
+
+    /// Turns Homebrew's anonymous analytics (`BrewAnalytics`) on or off.
+    public static func analytics(enabled: Bool) -> Self {
+        Self(.setAnalytics, ["analytics", enabled ? "on" : "off"], changes: .analytics)
+    }
 
     /// These commands need at least one name: an empty list is refused before brew runs.
     private static func nonEmpty(_ names: [String]) throws -> [String] {

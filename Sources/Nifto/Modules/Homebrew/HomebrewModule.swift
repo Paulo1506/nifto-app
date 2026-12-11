@@ -64,17 +64,10 @@ final class HomebrewModule: NiftoModule {
     private(set) var doctorResult: DoctorResult?
     /// What uninstalling the selection would do, shown for confirmation. `nil`: nothing to confirm.
     private(set) var uninstallPlan: UninstallPlan?
-
-    struct SearchResults: Equatable {
-        let query: String
-        let packages: [BrewPackage]
-    }
-
-    enum DoctorResult {
-        case healthy
-        /// Warnings, listed in the output: advice, not a failure.
-        case foundPossibleProblems
-    }
+    /// Homebrew's analytics setting, read when Settings › Homebrew shows.
+    private(set) var analytics: AnalyticsSetting = .notLoaded
+    /// The last change asked in Settings did not happen: brew failed, or read back otherwise.
+    private(set) var analyticsChangeFailed = false
 
     /// Number of read operations in progress (several can overlap).
     private var loadingCount = 0
@@ -85,9 +78,6 @@ final class HomebrewModule: NiftoModule {
     // Each control below shows its own progress, in place of its icon.
     private(set) var isSearching = false
     private(set) var isPreparingUninstall = false
-
-    /// Outdated packages `brew upgrade` will upgrade: pinned ones are skipped.
-    var upgradable: [BrewOutdatedPackage] { outdated.filter { !$0.isPinned } }
 
     // MARK: Settings
 
@@ -107,6 +97,7 @@ final class HomebrewModule: NiftoModule {
     @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var reloadTask: Task<Void, Never>?
     @ObservationIgnored private var searchTask: Task<Void, Never>?
+    @ObservationIgnored private var analyticsLoad: Task<Void, Never>?
 
     /// The registry creates the module only once `requirement()` found brew, so the client is
     /// always there. Were brew removed in between, its commands would fail with a clear error.
@@ -257,6 +248,31 @@ final class HomebrewModule: NiftoModule {
         }
     }
 
+    /// Reads Homebrew's analytics setting (two quick reads, no network). A new read replaces
+    /// one still running, so an older answer never lands last.
+    func loadAnalytics() {
+        analyticsLoad?.cancel()
+        analyticsLoad = launch { await $0.performLoadAnalytics() }
+    }
+
+    /// The new state shows at once; what stays is what brew reports afterwards (its exit code
+    /// alone proves nothing: it skips the write without its git config).
+    func setAnalytics(_ enabled: Bool) {
+        guard canChangeAnalytics else { return }
+        analyticsLoad?.cancel()
+        let asked: BrewAnalytics = enabled ? .on : .off
+        analytics = .loaded(asked)
+        analyticsChangeFailed = false
+        launch { module in
+            // Refused (another command started meanwhile): nothing ran, so nothing reloaded it.
+            if case .refused? = await module.perform([.analytics(enabled: enabled)]) {
+                await module.performLoadAnalytics()
+            }
+            guard !Task.isCancelled else { return }
+            module.analyticsChangeFailed = module.analytics != .loaded(asked)
+        }
+    }
+
     /// Disk space the package takes, measured off the main thread: it walks every file.
     /// `nil` when nothing was found where Homebrew keeps it: better no figure than "Zero KB".
     /// Cancelling the caller (the details moving to another package) stops the measure.
@@ -264,10 +280,6 @@ final class HomebrewModule: NiftoModule {
     nonisolated func diskUsage(of package: BrewPackage) async -> Int64? {
         let bytes = client.diskUsage(of: package)
         return bytes > 0 ? bytes : nil
-    }
-
-    func isInstalled(_ name: String, kind: BrewPackageKind) -> Bool {
-        installed.contains { $0.kind == kind && ($0.name == name || $0.displayName == name) }
     }
 
     // MARK: Helpers
@@ -299,6 +311,7 @@ final class HomebrewModule: NiftoModule {
         if areas.contains(.homebrew) { brewVersion = nil }
         if !areas.isDisjoint(with: [.packages, .outdated, .homebrew]) { await performReload() }
         if areas.contains(.maintenance), cleanupPreview != nil { await performPreviewCleanup() }
+        if areas.contains(.analytics) { await performLoadAnalytics() }
     }
 
     /// Counts the operation as loading while it runs, and reports its error.
@@ -463,6 +476,14 @@ extension HomebrewModule {
             },
             dependents: brewDependents
         )
+    }
+
+    /// Quiet on failure: Settings says it could not be read; the rest of the module works on.
+    private func performLoadAnalytics() async {
+        let read = try? await client.analytics()
+        // `try?` also swallows a cancellation: a module turned off writes nothing.
+        guard !Task.isCancelled else { return }
+        analytics = read.map(AnalyticsSetting.loaded) ?? .unreadable
     }
 
     private func performPreviewCleanup() async {

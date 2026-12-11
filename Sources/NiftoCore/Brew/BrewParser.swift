@@ -331,4 +331,25 @@ public enum BrewParser {
         let formulae: [Formula]
         let casks: [Cask]
     }
+
+    // MARK: Analytics
+
+    /// Reads `brew analytics state` ("InfluxDB analytics are enabled.") and `brew config`, which
+    /// lists `HOMEBREW_NO_ANALYTICS: set` when the variable is set (brew.env files included).
+    /// Plain text, no JSON: `nil` when the state is not one of the two sentences brew prints.
+    public static func analytics(state: String, config: String) -> BrewAnalytics? {
+        let lines = state.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+        let state: BrewAnalytics
+        if lines.contains(where: { $0.hasSuffix("analytics are enabled.") }) {
+            state = .on
+        } else if lines.contains(where: { $0.hasSuffix("analytics are disabled.") }) {
+            state = .off
+        } else {
+            return nil
+        }
+        // With the variable set, brew always says "disabled" (`Utils::Analytics.disabled?`).
+        let keptOff = config.split(whereSeparator: \.isNewline).contains { $0.hasPrefix("HOMEBREW_NO_ANALYTICS:") }
+        return keptOff ? .keptOffByVariable : state
+    }
+
 }

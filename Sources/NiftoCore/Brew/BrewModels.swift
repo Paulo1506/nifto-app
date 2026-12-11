@@ -254,3 +254,13 @@ public struct BrewSearchResults: Sendable, Hashable {
 
     public var isEmpty: Bool { formulae.isEmpty && casks.isEmpty }
 }
+
+/// Homebrew's anonymous analytics (`brew analytics`). Homebrew's own setting: it also applies
+/// to brew in Terminal.
+public enum BrewAnalytics: Sendable, Equatable {
+    case on
+    case off
+    /// `HOMEBREW_NO_ANALYTICS` is set (for example in a brew.env file): brew keeps analytics
+    /// off whatever `brew analytics on` records.
+    case keptOffByVariable
+}
