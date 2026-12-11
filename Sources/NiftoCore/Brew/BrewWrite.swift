@@ -18,6 +18,9 @@ public struct BrewArea: OptionSet, Sendable {
     public static let maintenance = Self(rawValue: 1 << 3)
     /// Homebrew's analytics setting (`brew analytics`).
     public static let analytics = Self(rawValue: 1 << 4)
+    /// What the search on screen found: which of its packages are installed, and, after a new
+    /// catalogue, which packages it finds.
+    public static let search = Self(rawValue: 1 << 5)
 }
 
 /// A brew command whose output the user follows live, with what it changes.
@@ -65,14 +68,14 @@ public struct BrewWrite: Sendable, Equatable {
     /// The old versions it leaves behind are then for cleanup to free.
     public static func upgrade(_ names: [String], kind: BrewPackageKind?) throws -> Self {
         let arguments = names.isEmpty ? ["upgrade"] : try packageArguments("upgrade", names, kind)
-        return Self(.upgrade(names, kind), arguments, changes: [.packages, .outdated, .maintenance])
+        return Self(.upgrade(names, kind), arguments, changes: [.packages, .outdated, .maintenance, .search])
     }
 
     /// The new package may need a dependency cleanup listed as unused: it no longer is.
     public static func install(_ name: String, kind: BrewPackageKind) throws -> Self {
         Self(
             .install(name, kind), try packageArguments("install", [name], kind),
-            changes: [.packages, .outdated, .maintenance])
+            changes: [.packages, .outdated, .maintenance, .search])
     }
 
     /// `ignoringDependencies`: remove a formula even though other installed ones need it.
@@ -85,7 +88,7 @@ public struct BrewWrite: Sendable, Equatable {
         return Self(
             .uninstall(names),
             ignoringDependencies ? arguments + ["--ignore-dependencies"] : arguments,
-            changes: [.packages, .outdated, .maintenance])
+            changes: [.packages, .outdated, .maintenance, .search])
     }
 
     /// Keeps the packages at their installed version: `brew upgrade` skips them, so they leave
@@ -105,10 +108,11 @@ public struct BrewWrite: Sendable, Equatable {
     }
 
     /// Uninstalls the dependencies no installed package needs any more.
-    public static let autoremove = Self(.autoremove, ["autoremove"], changes: [.packages, .outdated, .maintenance])
+    public static let autoremove = Self(
+        .autoremove, ["autoremove"], changes: [.packages, .outdated, .maintenance, .search])
 
     /// Updates Homebrew and its catalogue: the list of updates is measured against it.
-    public static let update = Self(.update, ["update"], changes: [.homebrew, .outdated])
+    public static let update = Self(.update, ["update"], changes: [.homebrew, .outdated, .search])
 
     /// Checks the installation. Changes nothing, but its report is read in the output panel,
     /// so it runs there like the other commands, one at a time.

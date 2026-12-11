@@ -59,7 +59,10 @@ struct HomebrewDetailsTests {
         let brew = try FakeBrew(Self.script)
         let module = await loadedModule(brew)
 
-        #expect(!module.rows(query: "wget", filter: .updates).contains { $0.package.name == "user/tap/libidn2" })
+        #expect(
+            !module.rows(query: "wget", filter: .updates).contains {
+                $0.package.name == "user/tap/libidn2"
+            })
         let row = try #require(module.row(id: "formula:user/tap/libidn2"))
         #expect(row.state == .dependency)
         #expect(row.version == "2.3")
@@ -81,7 +84,8 @@ struct HomebrewDetailsTests {
         let shown = try #require(module.listShowing(libidn2, query: "wget", filter: .updates))
         #expect(shown.query.isEmpty)
         #expect(shown.filter == .all)
-        #expect(module.rows(query: shown.query, filter: shown.filter).contains { libidn2.contains($0.id) })
+        #expect(
+            module.rows(query: shown.query, filter: shown.filter).contains { libidn2.contains($0.id) })
 
         // A search that still matches is kept; a package already shown changes nothing.
         #expect(module.listShowing(libidn2, query: "idn", filter: .updates)?.query == "idn")

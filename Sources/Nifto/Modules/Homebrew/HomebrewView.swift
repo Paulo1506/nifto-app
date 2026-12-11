@@ -27,8 +27,10 @@ struct HomebrewView: View {
             HStack(spacing: 0) {
                 // A set width: with an HSplitView the window could not be made narrower than
                 // 1001 pt, wider than its 960 pt default.
-                HomebrewPackageColumn(model: model, query: $query, filter: $filter, selection: $selection)
-                    .frame(width: 280)
+                HomebrewPackageColumn(
+                    model: model, query: $query, filter: $filter, selection: $selection
+                )
+                .frame(width: 280)
                 Divider()
 
                 VStack(spacing: 0) {
@@ -48,9 +50,14 @@ struct HomebrewView: View {
         .navigationTitle(Text(verbatim: "Homebrew"))
         .searchable(text: $query, placement: .toolbar, prompt: Text("Search for a package"))
         .searchFocused($searchFocused)
+        // Another module or a closed window: no field shows the search, no command reruns it.
+        .onDisappear { model.clearSearch() }
         // Searching brew takes a moment: wait until typing pauses, and restart on each change.
         .task(id: query) {
-            guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+            guard !query.trimmingCharacters(in: .whitespaces).isEmpty else {
+                model.clearSearch()
+                return
+            }
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
             model.search(query)

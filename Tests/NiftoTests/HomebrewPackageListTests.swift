@@ -32,7 +32,10 @@ struct HomebrewPackageListTests {
           "casks": []}' ;;
         outdated) echo '{"formulae": [{"name": "wget", "installed_versions": ["1.24"],
           "current_version": "1.25", "pinned": false}], "casks": []}' ;;
-        search) if [ "$2" = --formula ]; then printf 'libuv\nlibev\n'; fi ;;
+        search) case "$2" in
+          --formula) if [ "$3" = lib ]; then printf 'libuv\nlibev\n'; fi ;;
+          --desc) if [ "$3" = --formula ]; then printf '==> Formulae\nlibuv: Async I/O\n'; fi ;;
+          esac ;;
         uses) if [ "$4" = libuv ]; then echo 'node'; fi ;;
         autoremove) if [ "$2" = --dry-run ]; then printf '==> Would autoremove 1 unneeded formula:\nc-ares\n'; fi ;;
         esac
@@ -100,6 +103,33 @@ struct HomebrewPackageListTests {
         await module.waitUntilIdle()
 
         #expect(module.rows(query: "libe", filter: .all).isEmpty)
+        withExtendedLifetime(brew) {}
+    }
+
+    // MARK: Search
+
+    /// Installed packages are filtered on the spot by name and by description: jq's description
+    /// says "JSON", its name does not.
+    @Test func installedPackagesMatchByNameOrDescription() async throws {
+        let brew = try FakeBrew(Self.script)
+        let module = await loadedModule(brew)
+
+        #expect(module.rows(query: "json", filter: .all).map(\.package.name) == ["jq"])
+        #expect(module.rows(query: "jq", filter: .all).map(\.package.name) == ["jq"])
+        withExtendedLifetime(brew) {}
+    }
+
+    /// brew ignores spaces and most punctuation ("async io" finds "Async I/O"): an installed
+    /// package brew finds shows even when the text match on the spot misses it. Before, it was
+    /// left out of the installed rows and dropped from the results as installed: not shown at all.
+    @Test func anInstalledPackageBrewFindsShowsEvenWhenTheTextDiffers() async throws {
+        let brew = try FakeBrew(Self.script)
+        let module = await loadedModule(brew)
+
+        module.search("async io")
+        await module.waitUntilIdle()
+
+        #expect(module.rows(query: "async io", filter: .all).map(\.package.name) == ["libuv"])
         withExtendedLifetime(brew) {}
     }
 

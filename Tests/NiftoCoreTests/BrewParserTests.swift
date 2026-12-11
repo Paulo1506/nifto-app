@@ -148,6 +148,56 @@ struct BrewParserTests {
         #expect(BrewParser.names(from: text) == ["wget", "wget2", "wgetpaste"])
     }
 
+    /// `brew search --desc` (Homebrew 7.0.20, output not to a terminal): a header, then
+    /// "name: description"; casks add their app names in parentheses, and a cask without a
+    /// description says so. Only the name is kept: details come from `brew info`.
+    @Test func parsesDescriptionSearchOutput() {
+        let formulae = "==> Formulae\nbriss: Crop PDF files\nsentry-cli: Command-line utility to interact with Sentry\n"
+        #expect(BrewParser.descriptionSearchNames(from: formulae) == ["briss", "sentry-cli"])
+
+        let casks = """
+            ==> Casks
+            visual-studio-code: (Microsoft Visual Studio Code, VS Code) Open-source code editor
+            font-piazzolla: (Piazzolla) [no description]
+            user/tap/thing: A thing: with a colon
+
+            """
+        #expect(
+            BrewParser.descriptionSearchNames(from: casks) == [
+                "visual-studio-code", "font-piazzolla", "user/tap/thing",
+            ])
+    }
+
+    /// Each search gets its share: names first, then what only the descriptions found, each
+    /// cut to the limit after leaving out what is not wanted (installed packages).
+    @Test func eachSearchGetsItsShareOfTheResults() {
+        let matches = BrewSearchMatches(
+            byName: BrewSearchResults(formulae: ["a", "b", "c", "d"], casks: []),
+            byDescription: BrewSearchResults(formulae: ["b", "x", "y", "z"], casks: ["k"]))
+        #expect(matches.first(2, of: .formula) { $0 != "a" } == ["b", "c", "x", "y"])
+        #expect(matches.first(2, of: .cask) { _ in true } == ["k"])
+        #expect(matches.all(.formula) == ["a", "b", "c", "d", "x", "y", "z"])
+        #expect(matches.count(of: .formula) { $0 != "a" } == 6)
+    }
+
+    /// The name search writes a tap's formula with its tap, the description search by its short
+    /// name when it is unique (`brew search --formula sentry` lists getsentry/tools/sentry-wizard,
+    /// `--desc` lists sentry-wizard): one package, counted and fetched once.
+    @Test func aTapFormulaBothSearchesFindIsOneMatch() {
+        let matches = BrewSearchMatches(
+            byName: BrewSearchResults(formulae: ["getsentry/tools/sentry-wizard"], casks: []),
+            byDescription: BrewSearchResults(formulae: ["sentry-wizard", "sentry-cli"], casks: []))
+        #expect(matches.all(.formula) == ["getsentry/tools/sentry-wizard", "sentry-cli"])
+        #expect(matches.first(5, of: .formula) { _ in true } == ["getsentry/tools/sentry-wizard", "sentry-cli"])
+        #expect(matches.count(of: .formula) { _ in true } == 2)
+    }
+
+    /// A line that does not start with a package name (a warning, a hint) is not a result.
+    @Test func descriptionSearchSkipsLinesThatAreNotPackages() {
+        let text = "==> Formulae\nWarning: something changed\nnot a name: text\nnocolon\nqpdf: Tools for PDF\n"
+        #expect(BrewParser.descriptionSearchNames(from: text) == ["qpdf"])
+    }
+
     @Test func parsesCleanupPreview() {
         let text = """
             Would remove: /opt/homebrew/Cellar/node/24.0.0 (2,000 files, 80MB)

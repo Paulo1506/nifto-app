@@ -127,15 +127,30 @@ public struct BrewClient: Sendable {
         return try BrewParser.outdatedPackages(from: Data(output.utf8))
     }
 
-    public func search(_ query: String) async throws -> BrewSearchResults {
+    /// Package names brew finds for `query`, by name and by description, to find a package by
+    /// what it does. `brew search` looks at formula names and aliases, cask tokens and close
+    /// spellings; `brew search --desc` at formula descriptions, cask app names and descriptions.
+    /// Four commands in parallel.
+    public func search(_ query: String) async throws -> BrewSearchMatches {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         guard BrewValidation.isValidSearchQuery(trimmed) else { throw BrewError.invalidInput(query) }
-        async let formulae = searchNames(trimmed, kind: .formula)
-        async let casks = searchNames(trimmed, kind: .cask)
+        async let names = searchBothKinds(trimmed, inDescriptions: false)
+        async let descriptions = searchBothKinds(trimmed, inDescriptions: true)
+        return try await BrewSearchMatches(byName: names, byDescription: descriptions)
+    }
+
+    private func searchBothKinds(_ query: String, inDescriptions: Bool) async throws -> BrewSearchResults {
+        async let formulae = searchNames(query, kind: .formula, inDescriptions: inDescriptions)
+        async let casks = searchNames(query, kind: .cask, inDescriptions: inDescriptions)
         return try await BrewSearchResults(formulae: formulae, casks: casks)
     }
 
-    private func searchNames(_ query: String, kind: BrewPackageKind) async throws -> [String] {
+    private func searchNames(_ query: String, kind: BrewPackageKind, inDescriptions: Bool) async throws -> [String] {
+        // `--desc` exits 0 with only a header when nothing matches; a name search fails instead.
+        if inDescriptions {
+            let output = try await run(["search", "--desc", kind.flag, query]).standardOutput
+            return BrewParser.descriptionSearchNames(from: output)
+        }
         do {
             let output = try await run(["search", kind.flag, query]).standardOutput
             return BrewParser.names(from: output)

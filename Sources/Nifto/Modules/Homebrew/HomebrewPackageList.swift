@@ -75,19 +75,23 @@ enum HomebrewDetail: Equatable {
 }
 
 extension HomebrewModule {
-    /// The package list for a query and a filter. Installed packages are filtered by the
-    /// query; packages found by a search for that same query follow, not installed.
-    /// Sorted by state (updates first), then by name. `keeping`: rows the Updates filter
-    /// shows even when they are no longer updates (`keptInView`).
-    func rows(query: String, filter: HomebrewFilter, keeping: Set<HomebrewRow.ID> = []) -> [HomebrewRow] {
+    /// The package list for a query and a filter: the installed packages the query matches,
+    /// plus any package brew found, even one installed from the results since; then the
+    /// packages that search found and that are not installed. Sorted by state (updates first),
+    /// then by name. `keeping`: rows the Updates filter shows even when they
+    /// are no longer updates (`keptInView`).
+    func rows(
+        query: String, filter: HomebrewFilter, keeping: Set<HomebrewRow.ID> = []
+    ) -> [HomebrewRow] {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         let versions = updateVersions
+        let results = searchResults.flatMap { $0.query == trimmed ? $0 : nil }
 
-        var rows = installed.filter { $0.matches(trimmed) }.map { installedRow($0, versions: versions) }
-        if !trimmed.isEmpty, let results = searchResults, results.query == trimmed {
-            let installedIDs = Set(rows.map(\.id))
-            rows += results.packages.filter { !installedIDs.contains($0.id) && !isInstalled($0.name, kind: $0.kind) }
-                .map(searchRow)
+        let foundIDs = results?.foundIDs ?? []
+        var rows = installed.filter { $0.matches(trimmed) || foundIDs.contains($0.id) }
+            .map { installedRow($0, versions: versions) }
+        if !trimmed.isEmpty, let results {
+            rows += results.toInstall(excluding: Set(rows.map(\.id)), isInstalled: isInstalled).map(searchRow)
         }
         if filter == .updates {
             rows = rows.filter { $0.state == .updateAvailable || keeping.contains($0.id) }
@@ -130,16 +134,18 @@ extension HomebrewModule {
         if let package = installed.first(where: { $0.id == id }) {
             return installedRow(package, versions: updateVersions)
         }
-        return searchResults?.packages.first { $0.id == id }.map(searchRow)
+        return searchResults?.toInstall(excluding: [], isInstalled: isInstalled).first { $0.id == id }.map(searchRow)
     }
 
     /// How the list must change so every selected package shows in it (one picked in the
     /// details may be hidden by the search or the filter), or `nil` when they all show.
     /// The search is cleared only when it hides one.
     func listShowing(
-        _ ids: Set<HomebrewRow.ID>, query: String, filter: HomebrewFilter, keeping: Set<HomebrewRow.ID> = []
+        _ ids: Set<HomebrewRow.ID>, query: String, filter: HomebrewFilter,
+        keeping: Set<HomebrewRow.ID> = []
     ) -> (query: String, filter: HomebrewFilter)? {
-        guard !ids.isSubset(of: rows(query: query, filter: filter, keeping: keeping).map(\.id)) else { return nil }
+        let shown = rows(query: query, filter: filter, keeping: keeping).map(\.id)
+        guard !ids.isSubset(of: shown) else { return nil }
         let matching = rows(query: query, filter: .all).map(\.id)
         return (ids.isSubset(of: matching) ? query : "", .all)
     }
@@ -175,11 +181,34 @@ extension HomebrewModule {
     }
 }
 
+extension HomebrewModule.SearchResults {
+    /// The packages found that are not installed now: those that were not when brew searched,
+    /// then those uninstalled since. Each once.
+    fileprivate func toInstall(
+        excluding shown: Set<BrewPackage.ID>, isInstalled: (String, BrewPackageKind) -> Bool
+    ) -> [BrewPackage] {
+        var seen = shown
+        return (packages + installedFound.map(\.uninstalled))
+            .filter { seen.insert($0.id).inserted && !isInstalled($0.name, $0.kind) }
+    }
+}
+
 extension BrewPackage {
+    /// The package as it is once uninstalled outside a search: no installed version, no pin
+    /// (the row would still show the pin icon). Its other details still describe it.
+    fileprivate var uninstalled: BrewPackage {
+        BrewPackage(
+            kind: kind, name: name, displayName: displayName, summary: summary, installedVersion: "",
+            latestVersion: latestVersion, isOutdated: false, isPinned: false, installedOnRequest: false,
+            homepage: homepage, appPaths: appPaths, details: details)
+    }
+
+    /// Whether the query is in what brew's searches look at, on the spot while brew searches:
+    /// the names (and a cask's app name) and the description. brew's answer then adds what this
+    /// misses.
     fileprivate func matches(_ query: String) -> Bool {
-        query.isEmpty
-            || name.localizedCaseInsensitiveContains(query)
-            || displayName.localizedCaseInsensitiveContains(query)
+        guard !query.isEmpty else { return true }
+        return name.localizedCaseInsensitiveContains(query) || displayName.localizedCaseInsensitiveContains(query)
             || (summary?.localizedCaseInsensitiveContains(query) ?? false)
     }
 }

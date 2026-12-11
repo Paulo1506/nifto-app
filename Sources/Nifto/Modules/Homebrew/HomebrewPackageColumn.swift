@@ -10,6 +10,7 @@ struct HomebrewPackageColumn: View {
     let model: HomebrewModule
     /// The toolbar's search. Cleared when it hides a package picked in the details.
     @Binding var query: String
+    /// The list's filter: All or Updates.
     @Binding var filter: HomebrewFilter
     @Binding var selection: Set<HomebrewItem>
 
@@ -53,6 +54,11 @@ struct HomebrewPackageColumn: View {
                     if !available.isEmpty {
                         Section("Available to Install") {
                             ForEach(available) { packageRow($0) }
+                            if let more = model.moreResults(query: query) {
+                                MoreResultsRow(more: more, isLoading: model.isSearching) {
+                                    model.showMoreResults()
+                                }
+                            }
                         }
                     }
                 }
@@ -99,7 +105,9 @@ struct HomebrewPackageColumn: View {
             selection = [.overview]
             return
         }
-        if let changed = model.listShowing(items.packageIDs, query: query, filter: filter, keeping: keptInView) {
+        if let changed = model.listShowing(
+            items.packageIDs, query: query, filter: filter, keeping: keptInView)
+        {
             query = changed.query
             filter = changed.filter
         }
@@ -173,6 +181,32 @@ struct HomebrewPackageColumn: View {
             Button("Uninstall…") { model.prepareUninstall(Set(installed.map(\.id))) }
                 .disabled(model.isBusy)
         }
+    }
+}
+
+/// The end of a search cut short: how much shows, and a link to the rest, as Notes ends a cut
+/// section with "Show More". HIG Search fields: "Provide the most relevant search results first
+/// to minimize the need for someone to scroll". Not a package: it cannot be selected.
+private struct MoreResultsRow: View {
+    let more: HomebrewModule.MoreResults
+    let isLoading: Bool
+    let showMore: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("\(more.shown) of \(more.found)")
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 4)
+            if isLoading {
+                ProgressView().controlSize(.small)
+            }
+            Button("Show More", action: showMore)
+                .buttonStyle(.link)
+                .disabled(isLoading)
+        }
+        .font(.caption)
+        .padding(.vertical, 4)
     }
 }
 

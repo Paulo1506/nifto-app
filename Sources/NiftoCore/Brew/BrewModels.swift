@@ -253,6 +253,55 @@ public struct BrewSearchResults: Sendable, Hashable {
     }
 
     public var isEmpty: Bool { formulae.isEmpty && casks.isEmpty }
+
+    public func names(_ kind: BrewPackageKind) -> [String] {
+        switch kind {
+        case .formula: formulae
+        case .cask: casks
+        }
+    }
+}
+
+/// What each of brew's two searches found. Kept apart, so a common word that matches many
+/// names does not crowd out what only the descriptions find.
+public struct BrewSearchMatches: Sendable, Hashable {
+    public let byName: BrewSearchResults
+    public let byDescription: BrewSearchResults
+
+    public init(
+        byName: BrewSearchResults, byDescription: BrewSearchResults
+    ) {
+        self.byName = byName
+        self.byDescription = byDescription
+    }
+
+    /// Every name found for `kind`: by name first, then what only the descriptions found.
+    public func all(_ kind: BrewPackageKind) -> [String] {
+        byName.names(kind) + describedOnly(kind)
+    }
+
+    /// What the description search found and the name search did not. The name search writes a
+    /// tap's formula with its tap, the description search by its short name when it is unique
+    /// (`getsentry/tools/sentry-wizard`, `sentry-wizard`): the same package. Limit: brew's name
+    /// search also looks at the tap's path, so a core `foo` found only by description would be
+    /// taken for a tap's `foo` found only through its path. Only `brew info` knows full names.
+    private func describedOnly(_ kind: BrewPackageKind) -> [String] {
+        let names = byName.names(kind)
+        let seen = Set(names).union(names.map(BrewPackageRef.shortName))
+        return byDescription.names(kind).filter { !seen.contains($0) }
+    }
+
+    /// How many names found for `kind` `isWanted` keeps, by name and by description together.
+    public func count(of kind: BrewPackageKind, where isWanted: (String) -> Bool) -> Int {
+        all(kind).count(where: isWanted)
+    }
+
+    /// At most `limit` names found by name and `limit` found only by description, for `kind`,
+    /// among those `isWanted` keeps, in that order.
+    public func first(_ limit: Int, of kind: BrewPackageKind, where isWanted: (String) -> Bool) -> [String] {
+        Array(byName.names(kind).filter(isWanted).prefix(limit))
+            + Array(describedOnly(kind).filter(isWanted).prefix(limit))
+    }
 }
 
 /// Homebrew's anonymous analytics (`brew analytics`). Homebrew's own setting: it also applies

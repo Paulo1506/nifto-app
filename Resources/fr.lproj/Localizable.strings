@@ -152,6 +152,9 @@
 
 /* Homebrew: package list and details (Homebrew line, overview, maintenance, health) */
 "Search for a package" = "Rechercher un paquet";
+/* The end of a search cut short: "25 of 38", then a link (Notes: "En afficher plus"). */
+"%lld of %lld" = "%lld sur %lld";
+"Show More" = "En afficher plus";
 "Find" = "Rechercher";
 "Updating Homebrew…" = "Mise à jour de Homebrew…";
 "Up to date as of %@ ago" = "À jour il y a %@";
