@@ -71,7 +71,7 @@ jobs:
           swift --version
 
       # SwiftLint is pinned too: a new release can add or change rules, and an unpinned
-      # install would fail the build on a commit that changed nothing. The archive is
+      # install can fail the build on a commit that changed nothing. The archive is
       # checked against its SHA-256 (the digest GitHub lists for the release asset).
       # Dependabot does not see this pin: bump the version and the digest together.
       - name: Install SwiftLint

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Keeps the GitHub Actions used by CI up to date (checkout, …).
-# Nifto has no Swift package dependency, so there is nothing else to watch.
+# Nifto has no Swift package dependency, so there is nothing else to watch here.
+# SwiftLint is pinned by hand in ci.yml: Dependabot cannot see that pin.
 # Dependabot's pull requests use the commit convention: "ci: bump …".
 
 version: 2
