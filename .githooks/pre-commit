@@ -25,17 +25,13 @@ if ((${#files[@]} > 0)); then
     step "swift-format (${#files[@]} files)"
     if ! swift format lint --strict "${files[@]}"; then
         red "Formatting issues. Fix them with:"
-        red "  swift format format --in-place --recursive Sources Tests Package.swift"
+        red "  swift format format --in-place --recursive Sources Tests Package.swift BuildTools/Package.swift"
         red "then stage the changes again (git add)."
         exit 1
     fi
 
     step "SwiftLint"
-    if ! command -v swiftlint >/dev/null; then
-        red "SwiftLint is not installed: brew install swiftlint"
-        exit 1
-    fi
-    if ! swiftlint lint --quiet --force-exclude "${files[@]}"; then
+    if ! scripts/swiftlint.sh lint --quiet --force-exclude "${files[@]}"; then
         red "SwiftLint found errors (see above)."
         exit 1
     fi

@@ -45,6 +45,8 @@ Refs: #12
 BREAKING CHANGE: none, kept for the test"
 expect pass "revert type" "revert: undo the cache change"
 expect pass "header of exactly 72 characters" "chore: $(printf 'x%.0s' {1..65})"
+expect pass "Dependabot bump of a Swift package (versions dropped past 72 characters)" \
+    "ci: bump github.com/simplydanny/swiftlintplugins in /BuildTools"
 expect pass "subject starting with a digit" "fix(l10n): 2 missing French strings"
 expect pass "comment lines ignored" "# Please enter the commit message
 test(core): cover the UTF-8 chunk decoder
