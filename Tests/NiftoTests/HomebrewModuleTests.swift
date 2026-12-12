@@ -148,6 +148,58 @@ struct HomebrewModuleTests {
         withExtendedLifetime(brew) {}
     }
 
+    // MARK: Quitting
+
+    /// Quitting during a command that may leave something half done asks first, naming it.
+    @Test func quittingDuringAnUpgradeAsksFirst() async throws {
+        let brew = try FakeBrew(Self.brewScript("upgrade) sleep 30 ;;"))
+        let module = makeModule(brew)
+        #expect(module.quitQuestion == nil)
+
+        module.upgrade([wget])
+        try #require(try await waitUntil { brew.calls.contains("upgrade --formula wget") })
+
+        let question = try #require(module.quitQuestion)
+        #expect(question.title == "Stop upgrading wget?")
+        #expect(question.message.hasPrefix("Nifto stops the command first, as Control-C does in Terminal, then quits."))
+        #expect(question.message.hasSuffix("wget may stay at its current version. Upgrade it again later."))
+        module.stop()
+        await module.waitUntilIdle()
+        withExtendedLifetime(brew) {}
+    }
+
+    /// A health check changes nothing: Nifto stops it and quits without asking.
+    @Test func quittingDuringAHealthCheckDoesNotAsk() async throws {
+        let brew = try FakeBrew(Self.brewScript("doctor) sleep 30 ;;"))
+        let module = makeModule(brew)
+
+        module.doctor()
+        try #require(try await waitUntil { brew.calls.contains("doctor") })
+
+        #expect(module.session.isRunning)
+        #expect(module.quitQuestion == nil)
+        module.stop()
+        await module.waitUntilIdle()
+        withExtendedLifetime(brew) {}
+    }
+
+    /// Nifto quits only once brew has ended: brew gets the interrupt, as with Control-C, and
+    /// finishes its cleanup first. Without it, brew ran on alone after Nifto quit.
+    @Test func quittingWaitsUntilBrewHasCleanedUp() async throws {
+        let brew = try FakeBrew(
+            Self.brewScript("upgrade) trap 'echo cleaning; sleep 0.5; exit 130' INT; echo ready; sleep 30 ;;"))
+        let module = makeModule(brew)
+        module.upgrade([wget])
+        try #require(try await waitUntil { module.session.output.text.contains("ready") })
+
+        await module.stopForQuit()
+
+        #expect(!module.session.isRunning)
+        #expect(module.session.output.text.contains("cleaning"))
+        #expect(module.session.errorMessage == nil)
+        withExtendedLifetime(brew) {}
+    }
+
     // MARK: Package actions
 
     /// After a successful upgrade, install, uninstall, pin or unpin, the lists must show the new state

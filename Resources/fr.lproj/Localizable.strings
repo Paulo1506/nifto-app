@@ -125,6 +125,8 @@
 "Stopping…" = "Arrêt en cours…";
 "Stops the running command, as Control-C would in Terminal" = "Arrête la commande en cours, comme Contrôle-C dans le Terminal";
 "Stop upgrading %@?" = "Arrêter la mise à jour de %@ ?";
+"Nifto stops the command first, as Control-C does in Terminal, then quits." = "Nifto arrête d’abord la commande, comme Contrôle-C dans le Terminal, puis quitte.";
+"Stop and Quit" = "Arrêter et quitter";
 "%@ may stay at its current version. Upgrade it again later." = "%@ peut rester dans sa version actuelle. Relancez la mise à jour plus tard.";
 "If Homebrew was replacing the app, it may be missing until you upgrade %@ again." = "Si Homebrew était en train de remplacer l’app, elle peut manquer jusqu’à ce que vous relanciez la mise à jour de %@.";
 "Stop upgrading packages?" = "Arrêter la mise à jour des paquets ?";
@@ -157,7 +159,6 @@
 /* The end of a search cut short: "25 of 38", then a link (Notes: "En afficher plus"). */
 "%lld of %lld" = "%lld sur %lld";
 "Show More" = "En afficher plus";
-"Find" = "Rechercher";
 "Updating Homebrew…" = "Mise à jour de Homebrew…";
 "Up to date as of %@ ago" = "À jour il y a %@";
 "Never updated" = "Jamais mis à jour";
@@ -194,6 +195,12 @@
 "This frees about %@." = "Cela libère environ %@.";
 "No other package needs them. You can reinstall them from the search." = "Aucun autre paquet n’en dépend. Vous pourrez les réinstaller depuis la recherche.";
 "No other package needs it. You can reinstall it from the search." = "Aucun autre paquet n’en dépend. Vous pourrez le réinstaller depuis la recherche.";
+"No other package needs %@." = "%@ : aucun autre paquet n’en dépend.";
+"Nifto could not check whether other packages use %@." = "Nifto n’a pas pu vérifier si d’autres paquets utilisent %@.";
+"Homebrew refuses to uninstall it if one of them needs it." = "Homebrew refuse de le désinstaller si l’un d’eux en a besoin.";
+"Homebrew refuses to uninstall them if one of them needs them." = "Homebrew refuse de les désinstaller si l’un d’eux en a besoin.";
+"You can reinstall it from the search." = "Vous pourrez le réinstaller depuis la recherche.";
+"You can reinstall them from the search." = "Vous pourrez les réinstaller depuis la recherche.";
 "%@ is used by other packages" = "%@ est utilisé par d’autres paquets";
 "^[%lld package](inflect: true) are used by other packages" = "^[%lld paquet](inflect: true) sont utilisés par d’autres paquets";
 "Uninstalling %@ may stop %@ from working." = "Désinstaller %@ peut empêcher %@ de fonctionner.";
@@ -247,3 +254,8 @@
 "Available when the running Homebrew command ends." = "Disponible quand la commande Homebrew en cours sera terminée.";
 "Nifto could not read this setting from Homebrew." = "Nifto n’a pas pu lire ce réglage de Homebrew.";
 "This is Homebrew's own setting: it also applies to brew in Terminal." = "C’est un réglage de Homebrew lui-même : il vaut aussi pour brew dans le Terminal.";
+
+/* Menu bar */
+"Find a Package…" = "Rechercher un paquet…";
+"Show Output" = "Afficher la sortie";
+"Hide Output" = "Masquer la sortie";

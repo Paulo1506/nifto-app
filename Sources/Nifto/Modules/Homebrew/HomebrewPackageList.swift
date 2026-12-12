@@ -52,6 +52,19 @@ enum HomebrewItem: Hashable {
         }
         return kept.isEmpty ? [.overview] : kept
     }
+
+    /// The line ↑ selects when the list alone would stop: from its first line, the Homebrew
+    /// line above it. `nil` anywhere else, where the list moves by itself.
+    static func lineAbove(_ selection: Set<Self>, firstShown: HomebrewRow.ID?) -> Self? {
+        guard let firstShown, selection == [.package(firstShown)] else { return nil }
+        return .overview
+    }
+
+    /// The line ↓ selects from the Homebrew line: the first line of the list, if it shows one.
+    static func lineBelow(_ selection: Set<Self>, firstShown: HomebrewRow.ID?) -> Self? {
+        guard selection == [.overview], let firstShown else { return nil }
+        return .package(firstShown)
+    }
 }
 
 extension Set<HomebrewItem> {

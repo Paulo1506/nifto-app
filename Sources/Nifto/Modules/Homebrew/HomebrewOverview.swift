@@ -9,7 +9,13 @@ import SwiftUI
 struct HomebrewOverviewRow: View {
     let model: HomebrewModule
     let isSelected: Bool
+    /// Has the keyboard focus. Selected too, it is drawn as a selected row of a focused list.
+    var hasFocus = false
     let select: () -> Void
+    /// A list turns its selection gray when its window is not in front: so does this line.
+    @Environment(\.appearsActive) private var appearsActive
+
+    private var isEmphasized: Bool { isSelected && hasFocus && appearsActive }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -41,11 +47,18 @@ struct HomebrewOverviewRow: View {
             }
         }
         .padding(8)
+        // On the accent color, text and secondary text take the colors a list gives its
+        // selected row.
+        .foregroundStyle(isEmphasized ? Color(nsColor: .alternateSelectedControlTextColor) : .primary)
+        .environment(\.backgroundProminence, isEmphasized ? .increased : .standard)
         .background {
-            // The look of a selected row when the list does not have the focus.
+            // A selected row, with the system's accent color when it has the keyboard.
             if isSelected {
                 RoundedRectangle(cornerRadius: 8)
-                    .fill(Color(nsColor: .unemphasizedSelectedContentBackgroundColor))
+                    .fill(
+                        Color(
+                            nsColor: isEmphasized
+                                ? .selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor))
             }
         }
     }

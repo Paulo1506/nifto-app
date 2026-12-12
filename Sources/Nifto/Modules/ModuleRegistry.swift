@@ -91,6 +91,20 @@ final class ModuleRegistry {
         entries.compactMap { instances[$0.id] }
     }
 
+    /// The question to ask before quitting, from the first module that would leave something
+    /// half done; `nil` when Nifto can quit without asking.
+    var quitQuestion: QuitQuestion? {
+        enabledModules.lazy.compactMap(\.quitQuestion).first
+    }
+
+    /// Stops every module that is on before Nifto quits, and returns once their work has ended.
+    /// A module turned off just before is not waited for.
+    func stopForQuit() async {
+        for module in enabledModules {
+            await module.stopForQuit()
+        }
+    }
+
     /// Modules (any availability) that need a given permission.
     func modules(requiring permission: Permission) -> [ModuleDescriptor] {
         entries.map(\.descriptor).filter { $0.permissions.contains(permission) }

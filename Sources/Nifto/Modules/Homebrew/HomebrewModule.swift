@@ -118,8 +118,32 @@ final class HomebrewModule: NiftoModule {
         searchTask = nil
     }
 
+    /// A command that may leave something half done asks first, as Stop does; one that does
+    /// not (a health check), or one already stopping, is stopped without a question.
+    var quitQuestion: QuitQuestion? {
+        guard !session.isStopping, let write = session.runningWrite,
+            let question = BrewStopQuestion(write.action)
+        else { return nil }
+        return QuitQuestion(
+            title: question.title,
+            message: String(localized: "Nifto stops the command first, as Control-C does in Terminal, then quits.")
+                + " "
+                + question.message
+        )
+    }
+
+    /// brew gets the interrupt, as with Control-C, and Nifto waits until it has cleaned up and
+    /// ended; meanwhile the Homebrew line says "Stopping…". Without it, brew ran on alone after
+    /// Nifto quit and failed partway (measured: exit 1 when Nifto quit during a download, exit 0
+    /// when it stayed open).
+    func stopForQuit() async {
+        session.cancel()
+        stop()
+        await waitUntilIdle()
+    }
+
     /// Waits until every action started so far has ended, cancelled ones included.
-    /// Views never need it; tests use it to check the state after an action.
+    /// Views never need it; quitting and tests do.
     func waitUntilIdle() async {
         while let task = tasks.values.first {
             await task.value
@@ -427,12 +451,17 @@ extension HomebrewModule {
         }
         // What `brew uses` says, which may differ from the details' `dependents`.
         var brewDependents: [BrewPackage.ID: [String]] = [:]
+        var unchecked: Set<BrewPackage.ID> = []
         for package in packages where package.kind == .formula {
-            // A failed check counts as "needed by nothing" here, so the package is never forced
-            // (`UninstallPlan.writes`): brew's own check still refuses it if others need it.
+            // A failed check is not "needed by nothing": the confirmation says it failed, and the
+            // package is never forced (`UninstallPlan.writes`), so brew's own check still
+            // refuses it if others need it.
+            guard let names = try? await client.dependents(of: package.name) else {
+                unchecked.insert(package.id)
+                continue
+            }
             // Short names ("sentry-wizard", not "getsentry/tools/sentry-wizard"), as in the list.
-            brewDependents[package.id] = ((try? await client.dependents(of: package.name)) ?? [])
-                .map(BrewPackageRef.shortName)
+            brewDependents[package.id] = names.map(BrewPackageRef.shortName)
         }
         let measured = await sizes
         guard !Task.isCancelled else { return }
@@ -440,7 +469,8 @@ extension HomebrewModule {
             items: packages.map {
                 UninstallPlan.Item(package: $0, size: measured[$0.id])
             },
-            dependents: brewDependents
+            dependents: brewDependents,
+            unchecked: unchecked
         )
     }
 

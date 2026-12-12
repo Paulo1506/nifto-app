@@ -59,6 +59,13 @@ struct ModuleDescriptor: Identifiable {
     let enabledByDefault: Bool
 }
 
+/// What Nifto asks before quitting, when quitting now would cut short work that may leave
+/// something half done.
+struct QuitQuestion {
+    let title: String
+    let message: String
+}
+
 /// A Nifto feature. Modules know nothing about each other; the registry
 /// creates a module only when it is turned on, and stops it when turned off.
 protocol NiftoModule: AnyObject {
@@ -77,11 +84,18 @@ protocol NiftoModule: AnyObject {
     var statusBadge: String? { get }
     /// Count shown next to the module in the sidebar (like unread mail), 0 for none.
     var sidebarBadge: Int { get }
+    /// What quitting now would cut short, asked before Nifto quits; `nil` when nothing would be
+    /// left half done.
+    var quitQuestion: QuitQuestion? { get }
+    /// Called before Nifto quits: stops the work, and returns once it has really ended.
+    func stopForQuit() async
 }
 
 extension NiftoModule {
     var statusBadge: String? { nil }
     var sidebarBadge: Int { 0 }
+    var quitQuestion: QuitQuestion? { nil }
+    func stopForQuit() async { stop() }
 }
 
 /// One line of the catalog: a descriptor, what the module needs to run, and how to build it.

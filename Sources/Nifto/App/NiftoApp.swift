@@ -4,7 +4,7 @@ import SwiftUI
 
 @main
 struct NiftoApp: App {
-    @State private var registry = ModuleRegistry(entries: ModuleCatalog.all)
+    @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @State private var permissions = PermissionManager()
 
     init() {
@@ -16,7 +16,7 @@ struct NiftoApp: App {
         // The title bar shows the current page instead, through `navigationTitle`.
         Window(Text(verbatim: "Nifto"), id: WindowID.main) {
             MainWindowView()
-                .environment(registry)
+                .environment(appDelegate.registry)
                 .environment(permissions)
         }
         .defaultSize(width: 960, height: 640)
@@ -24,18 +24,19 @@ struct NiftoApp: App {
             CommandGroup(replacing: .appSettings) {
                 OpenSettingsCommand()
             }
+            MainWindowCommands()
         }
 
         Window(Text(verbatim: "Nifto"), id: WindowID.settings) {
             SettingsView()
-                .environment(registry)
+                .environment(appDelegate.registry)
                 .environment(permissions)
         }
         .defaultSize(width: 720, height: 500)
 
         MenuBarExtra {
             MenuBarContentView()
-                .environment(registry)
+                .environment(appDelegate.registry)
                 .environment(permissions)
         } label: {
             NiftoMark()

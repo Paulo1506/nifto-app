@@ -17,10 +17,10 @@ Work in progress towards v0.1 (Homebrew module).
 - Homebrew module, on one scrolling screen:
   - Homebrew's version, when it was last updated, and one **Update Homebrew** button (`brew update`, then the list of updates).
   - **Packages:** installed formulae and casks with their state, updates first; filter All / Updates; upgrade one, a selection or all (with confirmation).
-  - **Search** in the toolbar (⌘F): filters installed packages and lists the ones not installed, to install in one click.
+  - **Search** in the toolbar (File › Find a Package…, ⌘F): filters installed packages and lists the ones not installed, to install in one click.
     The search looks in names and descriptions (`brew search --desc`), to find a package by what it does.
     Long results end with "25 of 38" and Show More; installing or removing a package updates the search shown.
-  - **Uninstall** one or several packages: the confirmation shows their size and warns, by name, when other installed packages need them.
+  - **Uninstall** one or several packages: the confirmation shows their size and warns, by name, when other installed packages need them. When Nifto could not check whether other packages need one, the confirmation says so instead of calling it safe.
   - **Maintenance:** one Clean Up removes old versions, the cache and unused dependencies, after a confirmation that lists them, where you can also choose to delete every downloaded file in the cache.
   - **Health:** `brew doctor`, with its result in a sentence.
   - Live command output, with clear messages for known failures (password needed, package required by others).
@@ -30,6 +30,9 @@ Work in progress towards v0.1 (Homebrew module).
   - **Pin** a package to keep its version: a checkbox in its details, or Pin / Unpin on a right click and for several selected packages. A pinned package is skipped by Upgrade All, and its details say which version it skips; for an app that updates itself, they say the pin only stops Homebrew.
   - Installed packages that Homebrew refuses to read (e.g. from an untrusted tap, or renamed to a name that is not trusted) are listed in the Homebrew overview with Homebrew's reason, instead of missing silently.
   - Settings › Homebrew: **send anonymous statistics to Homebrew** on or off (`brew analytics`), Homebrew's own setting, shared with brew in Terminal. When a `HOMEBREW_NO_ANALYTICS` variable keeps them off, the switch says so.
+- Menu bar commands for the main window: File › Find a Package… (⌘F), View › Hide Sidebar (⌃⌘S) and Show / Hide Output.
+- The Homebrew line works from the keyboard: ↑ from the first package selects it, ↓ goes back to the list.
+- Quitting while a Homebrew command runs asks first when stopping it may leave something half done, then stops it like Ctrl+C and quits once Homebrew has cleaned up. Before, Homebrew kept running alone after Nifto quit and failed partway.
 - Permissions panel, showing which module needs which macOS permission.
 - English and French.
 

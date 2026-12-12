@@ -22,18 +22,47 @@ struct HomebrewPackageColumn: View {
     /// changes: their details stay in place instead of jumping to the Homebrew line.
     @State private var keptInView: Set<HomebrewRow.ID> = []
     @FocusState private var listFocused: Bool
+    /// The Homebrew line has the keyboard: ↑ from the first package reaches it, ↓ goes back.
+    @FocusState private var overviewFocused: Bool
+
+    /// Arrows with these keep their own meaning; arrow keys always carry `.function` and
+    /// `.numericPad`, which do not count.
+    private static let movingModifiers: EventModifiers = [.shift, .command, .option, .control]
 
     private var isSearching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
         let rows = model.rows(query: query, filter: filter, keeping: keptInView)
         let available = rows.filter { !$0.isInstalled }
+        // The first line shown: installed packages come before those a search can install.
+        let firstShown = (rows.first(where: \.isInstalled) ?? available.first)?.id
 
         VStack(spacing: 0) {
             // Outside the list, so it never scrolls away: it carries the running command and
             // Stop (HIG › Progress indicators: progress "in a consistent location").
-            HomebrewOverviewRow(model: model, isSelected: selection.packageIDs.isEmpty) {
+            HomebrewOverviewRow(
+                model: model, isSelected: selection.packageIDs.isEmpty, hasFocus: overviewFocused
+            ) {
                 selection = [.overview]
+                overviewFocused = true
+            }
+            // Part of the list for the keyboard, though outside it: drawn as a selected row in
+            // a focused list, without the focus ring the list does not draw either.
+            .focusable()
+            .focused($overviewFocused)
+            .focusEffectDisabled()
+            // Reached with Tab too: it takes the selection, as a row of a list does, so the
+            // keyboard focus always shows.
+            .onChange(of: overviewFocused) { _, focused in
+                if focused { selection = [.overview] }
+            }
+            .onKeyPress(keys: [.downArrow]) { press in
+                guard press.modifiers.isDisjoint(with: Self.movingModifiers),
+                    let below = HomebrewItem.lineBelow(selection, firstShown: firstShown)
+                else { return .ignored }
+                selection = [below]
+                listFocused = true
+                return .handled
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
@@ -68,6 +97,15 @@ struct HomebrewPackageColumn: View {
                 // too). A click in the list now focuses it.
                 .focused($listFocused)
                 .simultaneousGesture(TapGesture().onEnded { listFocused = true })
+                // ↑ alone: with a modifier (⇧↑ extends the selection), the list keeps the key.
+                .onKeyPress(keys: [.upArrow]) { press in
+                    guard press.modifiers.isDisjoint(with: Self.movingModifiers),
+                        let above = HomebrewItem.lineAbove(selection, firstShown: firstShown)
+                    else { return .ignored }
+                    selection = [above]
+                    overviewFocused = true
+                    return .handled
+                }
                 .contextMenu(forSelectionType: HomebrewItem.self) { items in
                     contextMenu(rows.filter { items.packageIDs.contains($0.id) })
                 }

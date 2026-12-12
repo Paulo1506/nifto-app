@@ -141,6 +141,9 @@ struct HomebrewPackageListTests {
         #expect(plan.needed.map(\.package.name) == ["libuv"])
         #expect(plan.safe.map(\.package.name) == ["jq"])
         #expect(plan.dependents["formula:libuv"] == ["node"])
+        #expect(plan.unchecked.isEmpty)
+        #expect(plan.checkedSafe.map(\.package.name) == ["jq"])
+        #expect(plan.safetyClaim == .allChecked)
         // Nothing removed yet: only reads so far.
         #expect(!brew.calls.contains { $0.hasPrefix("uninstall") })
         withExtendedLifetime(brew) {}
@@ -191,6 +194,10 @@ struct HomebrewPackageListTests {
         module.prepareUninstall(["formula:libuv", "formula:wget"])
         await module.waitUntilIdle()
         #expect(module.uninstallPlan?.safe.map(\.package.name) == ["wget"])
+        // The confirmation says the check failed, rather than "nothing else needs it".
+        #expect(module.uninstallPlan?.unchecked.map(\.package.name) == ["wget"])
+        #expect(module.uninstallPlan?.checkedSafe.isEmpty == true)
+        #expect(module.uninstallPlan?.safetyClaim == .noneChecked)
 
         module.confirmUninstall(includingNeeded: true)
         await module.waitUntilIdle()
@@ -379,6 +386,32 @@ struct HomebrewPackageListTests {
         #expect(brew.calls.contains("pin --cask firefox"))
         #expect(module.session.errorMessage == nil)
         withExtendedLifetime(brew) {}
+    }
+
+    /// When some checks failed, only the packages that were checked are called safe.
+    @Test func onlyCheckedPackagesAreCalledSafe() {
+        let jq = UninstallPlan.Item(package: Self.package("jq"), size: nil)
+        let wget = UninstallPlan.Item(package: Self.package("wget"), size: nil)
+        let plan = UninstallPlan(items: [jq, wget], dependents: [:], unchecked: [wget.id])
+        #expect(plan.safetyClaim == .someChecked)
+        #expect(plan.checkedSafe.map(\.package.name) == ["jq"])
+        #expect(plan.unchecked.map(\.package.name) == ["wget"])
+    }
+
+    /// ↑ from the first line of the list reaches the Homebrew line above it, and ↓ comes back;
+    /// anywhere else the list moves by itself.
+    @Test func theArrowKeysCrossBetweenTheHomebrewLineAndTheList() {
+        let first = Self.package("a").id
+        let second = Self.package("b").id
+
+        #expect(HomebrewItem.lineAbove([.package(first)], firstShown: first) == .overview)
+        #expect(HomebrewItem.lineAbove([.package(second)], firstShown: first) == nil)
+        #expect(HomebrewItem.lineAbove([.package(first), .package(second)], firstShown: first) == nil)
+        #expect(HomebrewItem.lineAbove([.overview], firstShown: first) == nil)
+
+        #expect(HomebrewItem.lineBelow([.overview], firstShown: first) == .package(first))
+        #expect(HomebrewItem.lineBelow([.overview], firstShown: nil) == nil)
+        #expect(HomebrewItem.lineBelow([.package(first)], firstShown: first) == nil)
     }
 
     private static func package(_ name: String) -> BrewPackage {
