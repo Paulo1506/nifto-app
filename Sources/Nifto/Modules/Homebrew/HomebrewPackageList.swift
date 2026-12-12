@@ -199,7 +199,7 @@ extension BrewPackage {
     fileprivate var uninstalled: BrewPackage {
         BrewPackage(
             kind: kind, name: name, displayName: displayName, summary: summary, installedVersion: "",
-            latestVersion: latestVersion, isOutdated: false, isPinned: false, installedOnRequest: false,
+            latestVersion: latestVersion, isPinned: false, installedOnRequest: false,
             homepage: homepage, appPaths: appPaths, details: details)
     }
 

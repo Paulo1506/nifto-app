@@ -187,6 +187,28 @@ struct BrewSessionTests {
         withExtendedLifetime(brew) {}
     }
 
+    /// The module turned off then on again gets a new session while the old brew may still be
+    /// cleaning up after the interrupt: the new session refuses a command until that brew ends.
+    @Test func aNewSessionWaitsForTheBrewAnOldOneIsStopping() async throws {
+        let brew = try FakeBrew(
+            #"if [ "$1" = update ]; then trap 'echo cleaning; sleep 1; exit 130' INT; echo ready; sleep 30; fi"#)
+        let old = makeSession(brew)
+        let caller = Task { await old.run(.update) }
+        try #require(try await waitUntil { old.output.text.contains("ready") })
+        caller.cancel()
+        try #require(try await waitUntil { old.output.text.contains("cleaning") })
+
+        let new = makeSession(brew)
+        let whileStopping = await new.run(.doctor)
+
+        #expect(!whileStopping.didRun)
+        #expect(new.errorMessage?.contains("Another Homebrew command") == true)
+        #expect(await caller.value.cancelled)
+        #expect(await new.run(.doctor).succeeded)
+        #expect(brew.calls == ["update", "doctor"])
+        withExtendedLifetime(brew) {}
+    }
+
     @Test func cancelWithNothingRunningDoesNothing() async throws {
         let brew = try FakeBrew("")
         let session = makeSession(brew)

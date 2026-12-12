@@ -265,9 +265,9 @@ struct FakeBrewTests {
             echo 'Error: No formulae or casks found for "zzz".' >&2; exit 1
             """#)
         let results = try await BrewClient(executable: brew.url).search("zzz")
-        #expect(results.byName.isEmpty)
         // The header alone is not a package.
-        #expect(results.byDescription.isEmpty)
+        #expect(results.all(.formula).isEmpty)
+        #expect(results.all(.cask).isEmpty)
         withExtendedLifetime(brew) {}
     }
 

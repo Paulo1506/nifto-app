@@ -28,6 +28,11 @@ let package = Package(
     ],
     targets: [
         // Pure logic, no UI: parsing, command running. Fully unit-tested.
+        // No `appSettings` on purpose: without a default isolation and without
+        // `NonisolatedNonsendingByDefault`, its async functions run off the main actor
+        // (SE-0338), so reading and parsing brew's output never blocks the interface.
+        // Adding either setting would run that work on the main actor when the app calls it
+        // (SE-0466 for the default isolation, SE-0461 for `nonisolated(nonsending)`).
         .target(name: "NiftoCore", swiftSettings: strictSettings),
         // The menu bar app itself (SwiftUI + AppKit).
         .executableTarget(

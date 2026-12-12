@@ -162,7 +162,7 @@ struct BrewPackageDetailsTests {
 
         let renamed = BrewPackage(
             kind: .formula, name: "ada-url", displayName: "ada-url", summary: nil, installedVersion: "3.4.0",
-            latestVersion: nil, isOutdated: false, isPinned: false, installedOnRequest: true, homepage: nil,
+            latestVersion: nil, isPinned: false, installedOnRequest: true, homepage: nil,
             details: BrewPackageDetails(formerNames: ["ada"]))
         #expect(client.diskUsage(of: renamed) >= 10_000)
         #expect(client.diskUsage(of: package("ada-url")) == 0)
@@ -209,7 +209,7 @@ struct BrewPackageDetailsTests {
     private func package(_ name: String, dependencies: [String] = []) -> BrewPackage {
         BrewPackage(
             kind: .formula, name: name, displayName: name, summary: nil, installedVersion: "1",
-            latestVersion: "1", isOutdated: false, isPinned: false, installedOnRequest: true, homepage: nil,
+            latestVersion: "1", isPinned: false, installedOnRequest: true, homepage: nil,
             details: BrewPackageDetails(dependencies: dependencies))
     }
 }

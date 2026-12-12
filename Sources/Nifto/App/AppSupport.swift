@@ -14,10 +14,10 @@ enum AppInfo {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
     }
 
-    static let repositoryURL = URL(string: "https://github.com/Paulo1506/nifto-app")!
+    static let repositoryURL = URL(string: "https://github.com/Paulo1506/nifto-app")
 
     /// System Settings › General › Language & Region, where macOS sets a language per app.
-    static let languageSettingsURL = URL(string: "x-apple.systempreferences:com.apple.Localization-Settings.extension")!
+    static let languageSettingsURL = URL(string: "x-apple.systempreferences:com.apple.Localization-Settings.extension")
 }
 
 extension String {

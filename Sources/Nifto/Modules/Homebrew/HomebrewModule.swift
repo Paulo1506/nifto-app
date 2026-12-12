@@ -110,12 +110,11 @@ final class HomebrewModule: NiftoModule {
         reload()
     }
 
-    /// Cancels every running action. Each task removes itself from `tasks` once it has
-    /// actually ended (its brew process terminated), not before.
+    /// Cancels every running action, the reload included (`performReload` passes the
+    /// cancellation on). Each task removes itself from `tasks` once it has actually ended (its
+    /// brew process terminated), not before.
     func stop() {
         for task in tasks.values { task.cancel() }
-        reloadTask?.cancel()
-        reloadTask = nil
         searchTask = nil
     }
 
@@ -384,7 +383,7 @@ extension HomebrewModule {
     }
 
     /// Secondary: the list is shown even when this check fails, and then shows no hidden package.
-    nonisolated private static func hiddenPackages(
+    private static func hiddenPackages(
         client: BrewClient, listed: [BrewPackageKind: [String]]?, loaded: [BrewPackage]
     ) async -> [BrewHiddenPackage] {
         guard let listed else { return [] }

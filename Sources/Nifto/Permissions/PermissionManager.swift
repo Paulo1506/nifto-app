@@ -5,7 +5,6 @@ import ApplicationServices
 import CoreGraphics
 import NiftoCore
 import Observation
-import SwiftUI
 
 enum PermissionStatus: Equatable {
     case granted
