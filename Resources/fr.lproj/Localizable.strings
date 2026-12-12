@@ -97,7 +97,7 @@
 
 /* Homebrew: errors */
 "This package needs your administrator password. Run the command shown below in Terminal." = "Ce paquet demande votre mot de passe administrateur. Lancez la commande affichée ci-dessous dans le Terminal.";
-"Other installed packages depend on this one, so it was not removed." = "D’autres paquets installés en dépendent : il n’a pas été supprimé.";
+"Packages that other installed packages depend on were not removed. The output below names them." = "Les paquets dont dépendent d’autres paquets installés n’ont pas été supprimés. La sortie ci-dessous les nomme.";
 "No package with this name was found." = "Aucun paquet ne porte ce nom.";
 "The command failed (code %d). Details are in the output below." = "La commande a échoué (code %d). Les détails sont dans la sortie ci-dessous.";
 "This name contains characters Homebrew does not accept." = "Ce nom contient des caractères refusés par Homebrew.";

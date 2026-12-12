@@ -195,19 +195,11 @@ final class HomebrewModule: NiftoModule {
 
     /// Keeps the packages at their installed version, formulae and casks in one command each.
     func pin(_ packages: [BrewPackageRef]) {
-        runPackageCommand { try Self.byKind(packages).map { try BrewWrite.pin($0.names, kind: $0.kind) } }
+        runPackageCommand { try packages.byKind().map { try BrewWrite.pin($0.names, kind: $0.kind) } }
     }
 
     func unpin(_ packages: [BrewPackageRef]) {
-        runPackageCommand { try Self.byKind(packages).map { try BrewWrite.unpin($0.names, kind: $0.kind) } }
-    }
-
-    /// brew takes one kind per command (`--formula` or `--cask`).
-    private static func byKind(_ packages: [BrewPackageRef]) -> [(kind: BrewPackageKind, names: [String])] {
-        BrewPackageKind.allCases.compactMap { kind in
-            let names = packages.filter { $0.kind == kind }.map(\.name)
-            return names.isEmpty ? nil : (kind, names)
-        }
+        runPackageCommand { try packages.byKind().map { try BrewWrite.unpin($0.names, kind: $0.kind) } }
     }
 
     func install(_ package: BrewPackageRef) {
@@ -231,18 +223,7 @@ final class HomebrewModule: NiftoModule {
     func confirmUninstall(includingNeeded: Bool) {
         guard let plan = uninstallPlan else { return }
         uninstallPlan = nil
-        let items = includingNeeded ? plan.items : plan.safe
-        let force = includingNeeded && !plan.needed.isEmpty
-        runPackageCommand {
-            // brew refuses a pinned package ("You must unpin it to uninstall") and still exits
-            // with 0, so it would look done: unpin first, as the confirmation said.
-            let pinned = items.filter(\.package.isPinned).map(\.package.ref)
-            let unpin = try Self.byKind(pinned).map { try BrewWrite.unpin($0.names, kind: $0.kind) }
-            let uninstall = try Self.byKind(items.map(\.package.ref)).map {
-                try BrewWrite.uninstall($0.names, kind: $0.kind, ignoringDependencies: force && $0.kind == .formula)
-            }
-            return unpin + uninstall
-        }
+        runPackageCommand { try plan.writes(includingNeeded: includingNeeded) }
     }
 
     /// Removes old versions and the cache, then the unused dependencies the last analysis
@@ -462,7 +443,8 @@ extension HomebrewModule {
         // What `brew uses` says, which may differ from the details' `dependents`.
         var brewDependents: [BrewPackage.ID: [String]] = [:]
         for package in packages where package.kind == .formula {
-            // Unknown is not "needed by nothing": brew itself still refuses to break others.
+            // A failed check counts as "needed by nothing" here, so the package is never forced
+            // (`UninstallPlan.writes`): brew's own check still refuses it if others need it.
             // Short names ("sentry-wizard", not "getsentry/tools/sentry-wizard"), as in the list.
             brewDependents[package.id] = ((try? await client.dependents(of: package.name)) ?? [])
                 .map(BrewPackageRef.shortName)

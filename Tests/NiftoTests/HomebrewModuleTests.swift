@@ -91,7 +91,7 @@ struct HomebrewModuleTests {
 
         await uninstallWget(module)
 
-        #expect(module.session.errorMessage?.contains("depend on this one") == true)
+        #expect(module.session.errorMessage?.contains("depend on were not removed") == true)
         #expect(module.session.runningCommand == nil)
         withExtendedLifetime(brew) {}
     }
