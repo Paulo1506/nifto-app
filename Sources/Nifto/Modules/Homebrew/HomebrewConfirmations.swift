@@ -6,8 +6,10 @@ import SwiftUI
 /// Asks before uninstalling, and names what will go: each package with its size, and, when
 /// other installed packages need one of them, which ones could stop working.
 ///
-/// HIG (Alerts): the title says what happens, the buttons name the action ("Uninstall",
-/// "Keep abseil") rather than "OK", and the safe choice is the default when there is a risk.
+/// HIG (Alerts › Buttons): the buttons name the action ("Uninstall", "Keep abseil") rather
+/// than "OK". No button is the default, so Return removes nothing: "If you want to encourage
+/// people to read an alert and not just automatically press Return to dismiss it, avoid
+/// making any button the default button." Escape and Cancel back out.
 struct UninstallConfirmation: View {
     let model: HomebrewModule
     let plan: UninstallPlan
@@ -20,28 +22,22 @@ struct UninstallConfirmation: View {
                 riskyContent
             }
         } buttons: {
-            // With a risk and nothing safe to keep, Cancel is the safe default.
-            if !plan.needed.isEmpty, plan.safe.isEmpty {
-                Button("Cancel", role: .cancel) { model.cancelUninstall() }
-                    .keyboardShortcut(.defaultAction)
-            } else {
-                Button("Cancel", role: .cancel) { model.cancelUninstall() }
-                    .keyboardShortcut(.cancelAction)
-            }
+            // HIG: "you don't want to make a Cancel button the default button".
+            Button("Cancel", role: .cancel) { model.cancelUninstall() }
+                .keyboardShortcut(.cancelAction)
             if plan.needed.isEmpty {
-                Button("Uninstall", role: .destructive) { model.confirmUninstall(includingNeeded: true) }
-                    .keyboardShortcut(.defaultAction)
+                // The user chose to uninstall: not the destructive style, which HIG keeps for
+                // "a destructive action people didn't deliberately choose".
+                Button("Uninstall") { model.confirmUninstall(includingNeeded: true) }
             } else {
+                // Breaking the packages listed above is what they did not choose.
                 Button("Uninstall All", role: .destructive) { model.confirmUninstall(includingNeeded: true) }
                     .foregroundStyle(.red)
                 if !plan.safe.isEmpty {
                     Button(keepTitle) { model.confirmUninstall(includingNeeded: false) }
-                        .keyboardShortcut(.defaultAction)
                 }
             }
         }
-        // Escape always cancels, whichever button is the default.
-        .onExitCommand(perform: model.cancelUninstall)
     }
 
     // MARK: Nothing else needs them
@@ -145,9 +141,21 @@ struct UninstallConfirmation: View {
 /// the unused dependencies, named one by one since those are real packages being removed.
 struct CleanupConfirmation: View {
     let model: HomebrewModule
-    let preview: BrewCleanupPreview
+    /// What `brew cleanup` would remove, and the same with every downloaded file.
+    let standard: BrewCleanupPreview
+    let full: BrewCleanupPreview?
     let unused: [String]
     let onDismiss: () -> Void
+
+    /// Unticked each time: the heaviest option applies only when chosen on the spot.
+    @State private var pruneAllCache = false
+
+    private var choice: CleanupChoice {
+        CleanupChoice(standard: standard, full: full, unused: unused, pruneAll: pruneAllCache)
+    }
+
+    /// The analysis that matches the box, so the list shows what will go.
+    private var preview: BrewCleanupPreview { choice.preview }
 
     var body: some View {
         ConfirmationSheet {
@@ -156,9 +164,7 @@ struct CleanupConfirmation: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             if !preview.items.isEmpty {
-                blockTitle(
-                    Text("Old versions and cache"),
-                    detail: preview.freedSpace.map { Text("about \($0)") })
+                blockTitle(filesTitle, detail: preview.freedSpace.map { Text("about \($0)") })
                 PackageBox {
                     ForEach(preview.oldVersions, id: \.path) { item in
                         if let old = item.oldVersion {
@@ -184,36 +190,53 @@ struct CleanupConfirmation: View {
                     }
                 }
             }
+
+            // Here rather than in Settings: the choice is made where it applies, and the
+            // message above follows it.
+            Toggle("Also delete all downloaded files in the cache", isOn: $pruneAllCache)
+                .toggleStyle(.checkbox)
+                .padding(.top, 4)
         } buttons: {
+            // No default button: Return deletes nothing (HIG › Alerts › Buttons).
             Button("Cancel", role: .cancel, action: onDismiss)
                 .keyboardShortcut(.cancelAction)
             Button("Clean Up") {
                 onDismiss()
-                model.cleanup()
+                model.cleanup(pruneAllCache: pruneAllCache)
             }
-            .keyboardShortcut(.defaultAction)
+            // Only downloaded files to delete: nothing goes until the box is ticked.
+            .disabled(!choice.canCleanUp)
         }
     }
 
+    /// One sentence per part that goes, so the message never names what is not there.
     private var message: Text {
-        switch (model.pruneAllCache, unused.isEmpty) {
-        case (true, true):
-            Text("Old versions and all downloaded files will be deleted. No package you use is affected.")
-        case (true, false):
-            // A trailing backslash joins the lines: the key stays one sentence.
-            Text(
-                """
-                Old versions and all downloaded files will be deleted. \
-                Unused dependencies will be uninstalled. No package you use is affected.
-                """)
-        case (false, true):
-            Text("Old versions and the cache will be deleted. No package you use is affected.")
-        case (false, false):
-            Text(
-                """
-                Old versions and the cache will be deleted. \
-                Unused dependencies will be uninstalled. No package you use is affected.
-                """)
+        guard choice.canCleanUp else {
+            // Only downloaded files are left: the box below is the one way to delete them.
+            if let freed = full?.freedSpace {
+                return Text("The cache holds about \(freed) of downloaded files.")
+            }
+            return Text("The cache holds downloaded files.")
+        }
+        let sentences = choice.parts.map(sentence) + [Text("No package you use is affected.")]
+        return sentences.dropFirst().reduce(sentences[0]) { Text("\($0) \($1)") }
+    }
+
+    /// Names only what the list holds.
+    private var filesTitle: Text {
+        switch (preview.oldVersions.isEmpty, preview.cachedFiles.isEmpty) {
+        case (false, false): Text("Old versions and cache")
+        case (false, true): Text("Old versions")
+        case (true, _): Text("Cache")
+        }
+    }
+
+    private func sentence(_ part: CleanupChoice.Part) -> Text {
+        switch part {
+        case .oldVersions: Text("Old versions will be deleted.")
+        case .cachedFiles: Text("Old downloads in the cache will be deleted.")
+        case .allDownloads: Text("All downloaded files in the cache will be deleted.")
+        case .unusedDependencies: Text("Unused dependencies will be uninstalled.")
         }
     }
 

@@ -8,6 +8,13 @@ extension HomebrewModule {
     /// Outdated packages `brew upgrade` will upgrade: pinned ones are skipped.
     var upgradable: [BrewOutdatedPackage] { outdated.filter { !$0.isPinned } }
 
+    /// Something to clean up, with or without every downloaded file: "Clean Up…" opens the
+    /// confirmation, where the user picks.
+    var hasCleanupWork: Bool {
+        let files = [cleanupPreview, fullCleanupPreview].contains { $0.map(CleanupChoice.hasWork) == true }
+        return files || !(autoremovePreview ?? []).isEmpty
+    }
+
     var statusBadge: String? {
         upgradable.isEmpty ? nil : String(inflecting: "^[\(upgradable.count) update](inflect: true) available")
     }

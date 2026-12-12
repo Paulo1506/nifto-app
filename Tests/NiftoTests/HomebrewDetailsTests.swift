@@ -40,14 +40,8 @@ struct HomebrewDetailsTests {
         esac
         """#
 
-    private let store: TemporaryDefaults
-
-    init() throws {
-        store = try TemporaryDefaults()
-    }
-
     private func loadedModule(_ brew: FakeBrew) async -> HomebrewModule {
-        let module = HomebrewModule(client: BrewClient(executable: brew.url), defaults: store.defaults)
+        let module = HomebrewModule(client: BrewClient(executable: brew.url))
         module.reload()
         await module.waitUntilIdle()
         return module

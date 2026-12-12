@@ -27,15 +27,8 @@ struct HomebrewModuleTests {
             """# + extra + "\nesac"
     }
 
-    /// A fresh, empty defaults domain per test, deleted after it.
-    private let store: TemporaryDefaults
-
-    init() throws {
-        store = try TemporaryDefaults()
-    }
-
     private func makeModule(_ brew: FakeBrew) -> HomebrewModule {
-        HomebrewModule(client: BrewClient(executable: brew.url), defaults: store.defaults)
+        HomebrewModule(client: BrewClient(executable: brew.url))
     }
 
     @Test func reloadLoadsInstalledAndOutdatedPackages() async throws {
@@ -119,18 +112,6 @@ struct HomebrewModuleTests {
 
         #expect(module.session.errorMessage?.contains("Another Homebrew command") == true)
         withExtendedLifetime(brew) {}
-    }
-
-    /// Turning the module back on creates a new instance: it must read the settings saved
-    /// by the previous one.
-    @Test func settingsSurviveTurningTheModuleOffAndOn() {
-        let defaults = store.defaults
-        let first = HomebrewModule(client: BrewClient(executable: URL(filePath: "/nonexistent")), defaults: defaults)
-        first.pruneAllCache = true
-        first.stop()
-
-        let second = HomebrewModule(client: BrewClient(executable: URL(filePath: "/nonexistent")), defaults: defaults)
-        #expect(second.pruneAllCache == true)
     }
 
     @Test func turningTheModuleOffCancelsWithoutAnError() async throws {
@@ -221,19 +202,70 @@ struct HomebrewModuleTests {
     func cleanupPrunesTheWholeCacheOnlyWhenAsked(_ pruneAll: Bool) async throws {
         let brew = try FakeBrew(Self.brewScript())
         let module = makeModule(brew)
-        module.pruneAllCache = pruneAll
         module.previewCleanup()  // the user sees the analysis before cleaning up
         await module.waitUntilIdle()
         let start = brew.calls.count
 
-        module.cleanup()
+        module.cleanup(pruneAllCache: pruneAll)
         await module.waitUntilIdle()
 
         let calls = brew.calls[start...]
         #expect(calls.first == (pruneAll ? "cleanup --prune=all" : "cleanup"))
         #expect(!calls.contains("autoremove"))  // the analysis listed no unused dependency
         #expect(calls.contains("cleanup --dry-run"))  // the analysis on screen is refreshed after it
+        #expect(calls.contains("cleanup --dry-run --prune=all"))  // both of them
         #expect(!calls.contains("info --json=v2 --installed"))  // no package changed
+        withExtendedLifetime(brew) {}
+    }
+
+    /// Nothing old to remove, but a full cache: "Clean Up…" still opens, since the
+    /// confirmation offers to delete every downloaded file.
+    @Test func onlyDownloadedFilesStillLeaveSomethingToCleanUp() async throws {
+        let brew = try FakeBrew(
+            Self.brewScript(
+                #"""
+                cleanup) if [ "$3" = --prune=all ]; then
+                  echo 'Would remove: /cache/wget--1.24.tar.gz (2MB)'
+                  echo '==> This operation would free approximately 2MB of disk space.'; fi ;;
+                """#))
+        let module = makeModule(brew)
+
+        module.previewCleanup()
+        await module.waitUntilIdle()
+
+        #expect(module.cleanupPreview?.items.isEmpty == true)
+        #expect(module.fullCleanupPreview?.freedSpace == "2MB")
+        #expect(module.hasCleanupWork)
+        withExtendedLifetime(brew) {}
+    }
+
+    /// One of the three reads fails: the error shows, and no half-read analysis replaces the
+    /// one on screen.
+    @Test func aFailedReadLeavesNoHalfAnalysis() async throws {
+        let brew = try FakeBrew(
+            Self.brewScript(#"cleanup) if [ "$3" = --prune=all ]; then echo 'Error: boom' >&2; exit 1; fi ;;"#))
+        let module = makeModule(brew)
+
+        module.previewCleanup()
+        await module.waitUntilIdle()
+
+        #expect(module.session.errorMessage != nil)
+        #expect(module.cleanupPreview == nil)
+        #expect(module.fullCleanupPreview == nil)
+        #expect(module.autoremovePreview == nil)
+        withExtendedLifetime(brew) {}
+    }
+
+    /// Nothing at all: the button stays off.
+    @Test func anEmptyCacheLeavesNothingToCleanUp() async throws {
+        let brew = try FakeBrew(Self.brewScript())
+        let module = makeModule(brew)
+
+        module.previewCleanup()
+        await module.waitUntilIdle()
+
+        #expect(module.fullCleanupPreview != nil)
+        #expect(!module.hasCleanupWork)
         withExtendedLifetime(brew) {}
     }
 

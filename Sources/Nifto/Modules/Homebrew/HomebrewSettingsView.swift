@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Homebrew page of the Settings window.
 struct HomebrewSettingsView: View {
-    @Bindable var model: HomebrewModule
+    let model: HomebrewModule
 
     var body: some View {
         Form {
@@ -20,10 +20,6 @@ struct HomebrewSettingsView: View {
             }
 
             AnalyticsSection(model: model)
-
-            Section("Maintenance") {
-                Toggle("Also delete all downloaded files in the cache", isOn: $model.pruneAllCache)
-            }
         }
         .formStyle(.grouped)
         .onAppear { model.loadAnalytics() }

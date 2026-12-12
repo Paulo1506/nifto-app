@@ -12,15 +12,8 @@ import Testing
 @Suite("Homebrew search Show More", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewShowMoreTests {
 
-    /// A fresh, empty defaults domain per test, deleted after it.
-    private let store: TemporaryDefaults
-
-    init() throws {
-        store = try TemporaryDefaults()
-    }
-
     private func makeModule(_ brew: FakeBrew) -> HomebrewModule {
-        HomebrewModule(client: BrewClient(executable: brew.url), defaults: store.defaults)
+        HomebrewModule(client: BrewClient(executable: brew.url))
     }
 
     private static func formula(_ name: String, installed: Bool) -> String {
