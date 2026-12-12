@@ -73,11 +73,14 @@ jobs:
       - name: Formatting (swift-format)
         run: swift format lint --strict --recursive Sources Tests Package.swift
 
-      # The SwiftLint pinned in Package.swift, the same as the pre-commit hook.
+      # The SwiftLint pinned in BuildTools/, the same as the pre-commit hook.
       - name: Lint (SwiftLint, warnings fail the build)
         run: |
           scripts/swiftlint.sh version
           scripts/swiftlint.sh lint --strict --reporter github-actions-logging
+
+      - name: SwiftLint script tests
+        run: scripts/test-swiftlint.sh
 
       - name: Build (warnings are errors)
         run: swift build --build-tests

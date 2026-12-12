@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Keeps up to date the GitHub Actions used by CI (checkout, …) and the one Swift
-# package, SwiftLintPlugins (the pinned SwiftLint).
-# Dependabot's pull requests use the commit convention: "ci: bump …" and "build: bump …".
+# Keeps up to date the GitHub Actions used by CI (checkout, …) and the development
+# tools pinned in BuildTools/ (SwiftLint). The app's own package has no dependency.
+# Dependabot's pull requests use the commit convention: "ci: bump …". Its subject names
+# a Swift package by its URL ("ci: bump github.com/simplydanny/swiftlintplugins from …"),
+# which fits the 72-character limit with "ci", not with a longer type.
 
 version: 2
 updates:
@@ -16,8 +18,8 @@ updates:
       github-actions:
         patterns: ["*"]
   - package-ecosystem: swift
-    directory: /
+    directory: /BuildTools
     schedule:
       interval: weekly
     commit-message:
-      prefix: build
+      prefix: ci

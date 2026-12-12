@@ -81,7 +81,7 @@ The same checks run on every commit (Git hook) and on GitHub (CI):
 ```sh
 git config core.hooksPath .githooks                      # enable the Git hooks (checks, commit messages), once per clone
 swift format format --in-place --recursive Sources Tests Package.swift   # fix formatting
-scripts/swiftlint.sh lint                                # code quality and project rules (pinned SwiftLint)
+scripts/swiftlint.sh lint                                # code quality and project rules (pinned SwiftLint, fetched on first run)
 swift test                                               # unit tests
 ./scripts/make-icons.sh                                  # after editing Resources/Icons/*.svg
 ```
