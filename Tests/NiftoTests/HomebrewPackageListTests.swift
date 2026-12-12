@@ -180,7 +180,30 @@ struct HomebrewPackageListTests {
 
         #expect(
             brew.calls.filter { $0.hasPrefix("uninstall") }
-                == ["uninstall --formula jq libuv --ignore-dependencies"])
+                == ["uninstall --formula libuv --ignore-dependencies", "uninstall --formula jq"])
+        withExtendedLifetime(brew) {}
+    }
+
+    /// "Uninstall All" forces only the packages the user saw at risk. One whose check failed
+    /// was shown as safe: it goes without the override, so brew still refuses it if others
+    /// need it.
+    @Test func uninstallingAllNeverForcesAnUncheckedPackage() async throws {
+        let script = Self.script.replacingOccurrences(
+            of: "uses) if [ \"$4\" = libuv ]; then echo 'node'; fi ;;",
+            with: "uses) if [ \"$4\" = libuv ]; then echo 'node'; elif [ \"$4\" = wget ]; then exit 1; fi ;;")
+        #expect(script != Self.script)
+        let brew = try FakeBrew(script)
+        let module = await loadedModule(brew)
+        module.prepareUninstall(["formula:libuv", "formula:wget"])
+        await module.waitUntilIdle()
+        #expect(module.uninstallPlan?.safe.map(\.package.name) == ["wget"])
+
+        module.confirmUninstall(includingNeeded: true)
+        await module.waitUntilIdle()
+
+        #expect(
+            brew.calls.filter { $0.hasPrefix("uninstall") }
+                == ["uninstall --formula libuv --ignore-dependencies", "uninstall --formula wget"])
         withExtendedLifetime(brew) {}
     }
 
@@ -209,6 +232,30 @@ struct HomebrewPackageListTests {
             dependents: [lib.id: ["tool"]])
 
         #expect(plan.needed.isEmpty)
+    }
+
+    /// Casks go first: brew counts a cask still installed as a dependent of a formula, even
+    /// one the same selection removes, and no formula can need a cask.
+    @Test func uninstallingRemovesTheCasksBeforeTheFormulae() throws {
+        let needed = Self.package("libuv")
+        let safe = Self.package("jq")
+        let cask = BrewPackage(
+            kind: .cask, name: "app", displayName: "App", summary: nil, installedVersion: "1",
+            latestVersion: nil, isOutdated: false, isPinned: false, installedOnRequest: true, homepage: nil)
+        let plan = UninstallPlan(
+            items: [needed, safe, cask].map { .init(package: $0, size: nil) },
+            dependents: [needed.id: ["node"]])
+
+        #expect(
+            try plan.writes(includingNeeded: true).map(\.arguments) == [
+                ["uninstall", "--cask", "app"],
+                ["uninstall", "--formula", "libuv", "--ignore-dependencies"],
+                ["uninstall", "--formula", "jq"],
+            ])
+        #expect(
+            try plan.writes(includingNeeded: false).map(\.arguments) == [
+                ["uninstall", "--cask", "app"], ["uninstall", "--formula", "jq"],
+            ])
     }
 
     /// The space freed is announced only when every package could be measured.

@@ -34,6 +34,19 @@ public struct BrewPackageRef: Sendable, Hashable {
     }
 }
 
+extension Sequence<BrewPackageRef> {
+    /// brew takes one kind per command (`--formula` or `--cask`): the names of each kind, in
+    /// the order given, kinds with no package left out.
+    public func byKind(
+        _ order: [BrewPackageKind] = BrewPackageKind.allCases
+    ) -> [(kind: BrewPackageKind, names: [String])] {
+        order.compactMap { kind in
+            let names = filter { $0.kind == kind }.map(\.name)
+            return names.isEmpty ? nil : (kind, names)
+        }
+    }
+}
+
 /// A package as reported by `brew info --json=v2` (installed, or found by a search).
 public struct BrewPackage: Sendable, Hashable, Identifiable {
     public var id: String { "\(kind.rawValue):\(name)" }

@@ -86,4 +86,16 @@ struct BrewWriteTests {
         #expect(try BrewWrite.unpin(["wget"], kind: .formula).action == .unpin)
         #expect(BrewWrite.analytics(enabled: true).action == .setAnalytics)
     }
+
+    /// One command per kind: formulae then casks by default, in the order asked otherwise.
+    @Test func packagesAreGroupedByKind() {
+        let refs = [
+            BrewPackageRef(name: "app", kind: .cask), BrewPackageRef(name: "jq", kind: .formula),
+            BrewPackageRef(name: "wget", kind: .formula),
+        ]
+        #expect(refs.byKind().map(\.kind) == [.formula, .cask])
+        #expect(refs.byKind().first?.names == ["jq", "wget"])
+        #expect(refs.byKind([.cask]).map(\.names) == [["app"]])
+        #expect([BrewPackageRef]().byKind().isEmpty)
+    }
 }

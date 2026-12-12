@@ -52,7 +52,7 @@ struct BrewSessionTests {
 
         #expect(outcome.failed)
         #expect(outcome.didRun)
-        #expect(session.errorMessage?.contains("depend on this one") == true)
+        #expect(session.errorMessage?.contains("depend on were not removed") == true)
         #expect(!session.isRunning)
         withExtendedLifetime(brew) {}
     }

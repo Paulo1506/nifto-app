@@ -147,7 +147,9 @@ final class BrewSession {
             String(
                 localized: "This package needs your administrator password. Run the command shown below in Terminal.")
         case BrewError.commandFailed(_, _, .requiredByOtherPackages?):
-            String(localized: "Other installed packages depend on this one, so it was not removed.")
+            String(
+                localized:
+                    "Packages that other installed packages depend on were not removed. The output below names them.")
         case BrewError.commandFailed(_, _, .notFound?):
             String(localized: "No package with this name was found.")
         case BrewError.commandFailed(let code, _, nil):
