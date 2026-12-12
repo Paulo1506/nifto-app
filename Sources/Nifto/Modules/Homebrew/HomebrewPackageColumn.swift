@@ -312,7 +312,7 @@ private struct HomebrewPackageRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
-            StateLabel(row: row)
+            StateLabel(row: row, placement: .list)
                 .font(.caption)
                 .lineLimit(1)
                 .fixedSize()
@@ -324,14 +324,33 @@ private struct HomebrewPackageRow: View {
 /// A package's state. Orange only for an update: it is the one that asks for action (HIG: use
 /// color to convey meaning, not as decoration).
 struct StateLabel: View {
+    /// Where the state shows. The list is dense: a pinned package says "Pinned", and an update
+    /// is its icon alone, so the version beside it has room. Its shape says it too, not only its
+    /// color (HIG › Color); the title stays for VoiceOver and shows on hover. The details say
+    /// "pinned" with their checkbox, and keep the words of an update, which teach the icon.
+    enum Placement {
+        case list
+        case details
+    }
+
     let row: HomebrewRow
-    /// The details say it with their checkbox: they keep the state under the pin.
-    var showsPin = true
+    let placement: Placement
+
+    /// On a selected row of a focused list, the row's own text color: orange may not read on
+    /// the accent color (it is orange itself when the user picked orange).
+    @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
         switch row.state {
-        case .installed where showsPin && row.package.isPinned, .dependency where showsPin && row.package.isPinned:
+        case .installed where placement == .list && row.package.isPinned,
+            .dependency where placement == .list && row.package.isPinned:
             Text("Pinned").foregroundStyle(.secondary)
+        case .updateAvailable where placement == .list:
+            Label("Update available", systemImage: "arrow.up.circle.fill")
+                .labelStyle(.iconOnly)
+                .font(.body)
+                .foregroundStyle(prominence == .increased ? Color.primary : Color.orange)
+                .help(Text("Update available"))
         case .updateAvailable:
             Label("Update available", systemImage: "arrow.up.circle.fill")
                 .foregroundStyle(.orange)

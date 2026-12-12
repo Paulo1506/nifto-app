@@ -116,7 +116,7 @@ private struct PackageDetails: View {
 
     @ViewBuilder
     private var stateRows: some View {
-        LabeledContent("State") { StateLabel(row: row, showsPin: false) }
+        LabeledContent("State") { StateLabel(row: row, placement: .details) }
         if row.isInstalled { PinToggle(model: model, row: row) }
     }
 

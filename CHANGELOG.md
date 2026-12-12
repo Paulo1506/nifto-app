@@ -16,7 +16,7 @@ Work in progress towards v0.1 (Homebrew module).
 - A module that needs a missing tool shows as unavailable, with a link to get it (Homebrew), and starts once the tool is installed.
 - Homebrew module, on one scrolling screen:
   - Homebrew's version, when it was last updated, and one **Update Homebrew** button (`brew update`, then the list of updates).
-  - **Packages:** installed formulae and casks with their state, updates first; filter All / Updates; upgrade one, a selection or all (with confirmation).
+  - **Packages:** installed formulae and casks with their state, updates first; filter All / Updates; upgrade one, a selection or all (with confirmation). In the list, an update is an orange arrow (its name on hover), so the version has more room.
   - **Search** in the toolbar (File › Find a Package…, ⌘F): filters installed packages and lists the ones not installed, to install in one click.
     The search looks in names and descriptions (`brew search --desc`), to find a package by what it does.
     Long results end with "25 of 38" and Show More; installing or removing a package updates the search shown.
