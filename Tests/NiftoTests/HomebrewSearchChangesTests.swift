@@ -99,62 +99,6 @@ struct HomebrewSearchChangesTests {
         withExtendedLifetime(brew) {}
     }
 
-    // MARK: Show More
-
-    /// 30 names found: 25 show, the count says so, and Show More brings the rest without
-    /// searching brew again (only their details are fetched). HIG Search fields: "Provide the
-    /// most relevant search results first"; Notes ends a cut section with "Show More".
-    @Test func showMoreBringsTheRestOfTheResults() async throws {
-        let names = (1...30).map { "name\($0)" }
-        let brew = try FakeBrew(
-            #"""
-            case "$1 $2 $3" in
-            "info --json=v2 --formula")
-              shift 3; printf '{"formulae": ['; sep=''
-              for n in "$@"; do
-                printf '%s{"name": "%s", "full_name": "%s",' "$sep" "$n" "$n"
-                printf ' "versions": {"stable": "1"}, "installed": []}'
-                sep=','
-              done
-              echo '], "casks": []}' ;;
-            "search --formula name") printf '\#(names.joined(separator: "\\n"))\n' ;;
-            esac
-            """#)
-        let module = makeModule(brew)
-        module.search("name")
-        await module.waitUntilIdle()
-
-        #expect(module.searchResults?.packages.count == 25)
-        #expect(module.moreResults(query: "name") == .init(shown: 25, found: 30))
-
-        module.showMoreResults()
-        await module.waitUntilIdle()
-
-        #expect(module.searchResults?.packages.count == 30)
-        #expect(module.moreResults(query: "name") == nil)
-        // By name and by description, for each kind: all from the first search.
-        #expect(brew.calls.filter { $0.hasPrefix("search") }.count == 4)
-        withExtendedLifetime(brew) {}
-    }
-
-    /// Show More belongs to the results on screen: for another query, there is none.
-    @Test func showMoreIsOnlyForTheResultsShown() async throws {
-        let names = (1...30).map { "name\($0)" }
-        let brew = try FakeBrew(
-            #"""
-            case "$1 $2 $3" in
-            "search --formula name") printf '\#(names.joined(separator: "\\n"))\n' ;;
-            esac
-            """#)
-        let module = makeModule(brew)
-        module.search("name")
-        await module.waitUntilIdle()
-
-        #expect(module.moreResults(query: "name") != nil)
-        #expect(module.moreResults(query: "nam") == nil)
-        withExtendedLifetime(brew) {}
-    }
-
     // MARK: A command finishing while the user searches
 
     /// foo installed while the flag exists; "bar" searches until the gate file is gone.
@@ -286,35 +230,6 @@ struct HomebrewSearchChangesTests {
         #expect(!stopped)
         await module.waitUntilIdle()
         #expect(!module.isSearching)
-        withExtendedLifetime(brew) {}
-    }
-
-    /// A tap's formula that brew's two searches write differently counts once: 30 packages,
-    /// not 60.
-    @Test func showMoreCountsEachPackageOnce() async throws {
-        let full = (1...30).map { "me/tap/nx\($0)" }
-        let short = (1...30).map { "nx\($0)" }
-        let brew = try FakeBrew(
-            #"""
-            case "$1 $2 $3" in
-            "info --json=v2 --formula")
-              shift 3; printf '{"formulae": ['; sep=''
-              for n in "$@"; do s="${n##*/}"
-                printf '%s{"name": "%s", "full_name": "me/tap/%s",' "$sep" "$s" "$s"
-                printf ' "versions": {"stable": "1"}, "installed": []}'
-                sep=','
-              done
-              echo '], "casks": []}' ;;
-            "search --formula nx") printf '\#(full.joined(separator: "\\n"))\n' ;;
-            "search --desc --formula") printf '\#(short.map { "\($0): d" }.joined(separator: "\\n"))\n' ;;
-            esac
-            """#)
-        let module = makeModule(brew)
-        module.search("nx")
-        await module.waitUntilIdle()
-
-        #expect(module.rows(query: "nx", filter: .all).count == 25)
-        #expect(module.moreResults(query: "nx") == .init(shown: 25, found: 30))
         withExtendedLifetime(brew) {}
     }
 

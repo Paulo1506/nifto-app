@@ -307,6 +307,8 @@ struct BrewValidationTests {
 
     @Test(arguments: [
         "", "--force", "-v", "rm -rf", "a;b", "name$(x)", "ü", "./local", "../up", "a/../b", "formula.rb",
+        // Refused only by the leading-dot rule.
+        ".x", "./a/b",
         "cask.json", "/opt/x", "user/tap", "a/b/c/d", "user//name", "name/", String(repeating: "a", count: 201),
     ])
     func refusesUnsafePackageNames(_ name: String) {

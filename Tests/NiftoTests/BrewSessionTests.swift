@@ -57,6 +57,32 @@ struct BrewSessionTests {
         withExtendedLifetime(brew) {}
     }
 
+    /// Each known failure gets its own explanation; an unknown one gets the generic message
+    /// with its exit code.
+    @Test(arguments: [
+        ("Error: sudo: a terminal is required to read the password", "administrator password"),
+        ("Error: No available formula with the name \"wgett\".", "No package with this name"),
+        ("Error: something else went wrong", "code 1"),
+    ])
+    func eachKnownFailureHasItsExplanation(errorOutput: String, explanation: String) async throws {
+        let brew = try FakeBrew("echo '\(errorOutput)' >&2; exit 1")
+        let session = makeSession(brew)
+
+        _ = await session.run(try .install("wget", kind: .formula))
+
+        #expect(session.errorMessage?.contains(explanation) == true)
+        withExtendedLifetime(brew) {}
+    }
+
+    /// An answer brew should not give is not shown raw: the banner says what to do.
+    @Test func anUnexpectedAnswerIsExplained() {
+        // Never runs: the error is reported directly, as the module does for its reads.
+        let session = BrewSession(client: BrewClient(executable: URL(filePath: "/nonexistent")))
+        session.report(BrewParser.ParseError.invalidJSON(details: "formulae"))
+
+        #expect(session.errorMessage?.contains("unexpected answer") == true)
+    }
+
     /// `brew doctor` with warnings exits with 1: a result, not an error.
     @Test func anAcceptedExitCodeIsASuccess() async throws {
         let brew = try FakeBrew("echo 'Warning: deprecated formulae'; exit 1")

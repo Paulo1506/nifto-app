@@ -49,4 +49,12 @@ struct BrewStopQuestionTests {
         #expect(cask.contains("missing"))
         #expect(all.contains("missing"))
     }
+
+    /// A cask install stopped halfway is not rolled back either: part of it may stay.
+    @Test func aCaskInstallWarnsThatPartOfItMayStay() {
+        let formula = BrewStopQuestion(.install("wget", .formula))?.message ?? ""
+        let cask = BrewStopQuestion(.install("firefox", .cask))?.message ?? ""
+        #expect(cask.contains("Part of firefox"))
+        #expect(!formula.contains("Part of"))
+    }
 }

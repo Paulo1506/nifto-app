@@ -196,6 +196,21 @@ struct HomebrewPackageListTests {
         #expect(plan.totalSize == 30)
     }
 
+    /// The dependents are short names (the module shortens the full names `brew uses` prints):
+    /// a tap's formula in the selection is found by its short name too, so the package it
+    /// needs is not reported at risk.
+    @Test func aTapFormulaInTheSelectionDoesNotCountByItsShortName() {
+        let lib = Self.package("lib")
+        let tool = BrewPackage(
+            kind: .formula, name: "me/tap/tool", displayName: "tool", summary: nil, installedVersion: "1",
+            latestVersion: nil, isOutdated: false, isPinned: false, installedOnRequest: true, homepage: nil)
+        let plan = UninstallPlan(
+            items: [.init(package: lib, size: 10), .init(package: tool, size: 20)],
+            dependents: [lib.id: ["tool"]])
+
+        #expect(plan.needed.isEmpty)
+    }
+
     /// The space freed is announced only when every package could be measured.
     @Test func theTotalSizeIsUnknownIfOneSizeIs() {
         let plan = UninstallPlan(
