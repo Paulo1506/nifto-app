@@ -26,6 +26,11 @@ let package = Package(
     products: [
         .executable(name: "Nifto", targets: ["Nifto"])
     ],
+    dependencies: [
+        // SwiftLint only, for scripts/swiftlint.sh: no target uses it, nothing ships in the app.
+        // Pinned exactly so every run lints with the same rules; Dependabot proposes updates.
+        .package(url: "https://github.com/SimplyDanny/SwiftLintPlugins", exact: "0.65.1")
+    ],
     targets: [
         // Pure logic, no UI: parsing, command running. Fully unit-tested.
         .target(name: "NiftoCore", swiftSettings: strictSettings),

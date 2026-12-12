@@ -70,29 +70,14 @@ jobs:
           xcodebuild -version
           swift --version
 
-      # SwiftLint is pinned too: a new release can add or change rules, and an unpinned
-      # install can fail the build on a commit that changed nothing. The archive is
-      # checked against its SHA-256 (the digest GitHub lists for the release asset).
-      # Dependabot does not see this pin: bump the version and the digest together.
-      - name: Install SwiftLint
-        env:
-          SWIFTLINT_VERSION: 0.65.1
-          SWIFTLINT_SHA256: c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0
-        run: |
-          dir="$RUNNER_TEMP/swiftlint"
-          mkdir -p "$dir"
-          curl -fsSL --retry 3 -o "$dir/swiftlint.zip" \
-            "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/portable_swiftlint.zip"
-          echo "$SWIFTLINT_SHA256  $dir/swiftlint.zip" | shasum -a 256 -c -
-          unzip -q "$dir/swiftlint.zip" swiftlint -d "$dir"
-          echo "$dir" >> "$GITHUB_PATH"
-          "$dir/swiftlint" version
-
       - name: Formatting (swift-format)
         run: swift format lint --strict --recursive Sources Tests Package.swift
 
+      # The SwiftLint pinned in Package.swift, the same as the pre-commit hook.
       - name: Lint (SwiftLint, warnings fail the build)
-        run: swiftlint lint --strict --reporter github-actions-logging
+        run: |
+          scripts/swiftlint.sh version
+          scripts/swiftlint.sh lint --strict --reporter github-actions-logging
 
       - name: Build (warnings are errors)
         run: swift build --build-tests

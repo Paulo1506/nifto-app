@@ -79,10 +79,9 @@ English (primary) and French.
 The same checks run on every commit (Git hook) and on GitHub (CI):
 
 ```sh
-brew install swiftlint                                   # linter (swift-format comes with Swift)
 git config core.hooksPath .githooks                      # enable the Git hooks (checks, commit messages), once per clone
 swift format format --in-place --recursive Sources Tests Package.swift   # fix formatting
-swiftlint lint                                           # code quality and project rules
+scripts/swiftlint.sh lint                                # code quality and project rules (pinned SwiftLint)
 swift test                                               # unit tests
 ./scripts/make-icons.sh                                  # after editing Resources/Icons/*.svg
 ```

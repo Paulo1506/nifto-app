@@ -8,7 +8,6 @@ This page describes how the history is written, for the maintainer today and for
 ## Setup, once per clone
 
 ```sh
-brew install swiftlint                      # linter (swift-format comes with Swift)
 git config core.hooksPath .githooks         # pre-commit checks and commit message check
 git config commit.template .gitmessage      # optional: format reminder in the editor
 ```

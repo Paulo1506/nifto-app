@@ -31,11 +31,7 @@ if ((${#files[@]} > 0)); then
     fi
 
     step "SwiftLint"
-    if ! command -v swiftlint >/dev/null; then
-        red "SwiftLint is not installed: brew install swiftlint"
-        exit 1
-    fi
-    if ! swiftlint lint --quiet --force-exclude "${files[@]}"; then
+    if ! scripts/swiftlint.sh lint --quiet --force-exclude "${files[@]}"; then
         red "SwiftLint found errors (see above)."
         exit 1
     fi
