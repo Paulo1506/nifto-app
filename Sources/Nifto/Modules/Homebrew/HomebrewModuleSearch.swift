@@ -54,7 +54,7 @@ extension HomebrewModule {
             return names.map {
                 BrewPackage(
                     kind: kind, name: $0, displayName: $0, summary: nil, installedVersion: "?",
-                    latestVersion: nil, isOutdated: false, isPinned: false, installedOnRequest: true, homepage: nil)
+                    latestVersion: nil, isPinned: false, installedOnRequest: true, homepage: nil)
             }
         }
     }

@@ -10,6 +10,10 @@ public enum BrewError: Error, Sendable {
 }
 
 /// Talks to the `brew` command-line tool. Uses JSON output when brew offers it.
+///
+/// Its async functions run off the main actor, even when the app calls them from it: this
+/// target sets no default isolation (see `Package.swift`). The app relies on it to parse
+/// brew's answers without blocking the interface.
 public struct BrewClient: Sendable {
 
     /// Where Homebrew installs itself: Apple Silicon first, then Intel.

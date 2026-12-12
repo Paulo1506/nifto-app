@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import NiftoCore
 import SwiftUI
 
 /// The Homebrew screen: the list on the leading side, the details of what it selects on the

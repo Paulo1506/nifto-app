@@ -33,6 +33,11 @@ final class BrewSession {
 
     private let client: BrewClient
 
+    /// The brew installations running a command, across every session. Turning the module off
+    /// and on again gives a new session while the old one's brew may still be cleaning up after
+    /// the interrupt (up to 30 s): the new session must not start a command meanwhile.
+    private static var busyInstallations: Set<URL> = []
+
     enum State {
         case idle
         case running(BrewWrite)
@@ -74,10 +79,11 @@ final class BrewSession {
         self.client = client
     }
 
-    /// Runs the command, streaming its output, unless another one is running: then it is
-    /// refused, not queued (a destructive action firing minutes later would be a trap).
+    /// Runs the command, streaming its output, unless another one is running on the same brew,
+    /// from any session: then it is refused, not queued (a destructive action firing minutes
+    /// later would be a trap).
     func run(_ write: BrewWrite) async -> Outcome {
-        guard current == nil else {
+        guard !Self.busyInstallations.contains(client.executable) else {
             errorMessage = String(localized: "Another Homebrew command is running. Wait for it to finish.")
             return .refused
         }
@@ -94,10 +100,13 @@ final class BrewSession {
         }
         current = task
         state = .running(write)
+        Self.busyInstallations.insert(client.executable)
         defer {
             outputCoalescer.flush()
             current = nil
             state = .idle
+            // `task.value` returns once brew has ended, cancelled or not.
+            Self.busyInstallations.remove(client.executable)
         }
 
         do {

@@ -32,7 +32,6 @@ public enum BrewParser {
                 summary: formula.desc,
                 installedVersion: installed?.version ?? "?",
                 latestVersion: formula.versions?.stable,
-                isOutdated: formula.outdated ?? false,
                 isPinned: formula.pinned ?? false,
                 installedOnRequest: installed?.installedOnRequest ?? true,
                 homepage: webURL(formula.homepage),
@@ -54,7 +53,6 @@ public enum BrewParser {
                 summary: cask.desc,
                 installedVersion: cask.installed ?? cask.version ?? "?",
                 latestVersion: cask.version,
-                isOutdated: cask.outdated ?? false,
                 isPinned: cask.pinned?.value ?? false,
                 installedOnRequest: true,
                 homepage: webURL(cask.homepage),
@@ -99,7 +97,6 @@ public enum BrewParser {
             BrewOutdatedPackage(
                 kind: .formula,
                 name: $0.name,
-                installedVersions: $0.installedVersions,
                 currentVersion: $0.currentVersion,
                 isPinned: $0.pinned ?? false
             )
@@ -108,7 +105,6 @@ public enum BrewParser {
             BrewOutdatedPackage(
                 kind: .cask,
                 name: $0.name,
-                installedVersions: $0.installedVersions,
                 currentVersion: $0.currentVersion,
                 isPinned: $0.pinned ?? false
             )
@@ -255,7 +251,6 @@ public enum BrewParser {
         let oldnames: Lenient<[String]>?
         let versions: Versions?
         let installed: [Installed]
-        let outdated: Bool?
         let pinned: Bool?
     }
 
@@ -267,7 +262,6 @@ public enum BrewParser {
         let homepage: String?
         let version: String?
         let installed: String?
-        let outdated: Bool?
         let pinned: Lenient<Bool>?
         let caveats: Lenient<String>?
         let autoUpdates: Lenient<Bool>?
@@ -334,13 +328,11 @@ public enum BrewParser {
     private struct OutdatedDTO: Decodable {
         struct Formula: Decodable {
             let name: String
-            let installedVersions: [String]
             let currentVersion: String
             let pinned: Bool?
         }
         struct Cask: Decodable {
             let name: String
-            let installedVersions: [String]
             let currentVersion: String
             let pinned: Bool?
         }

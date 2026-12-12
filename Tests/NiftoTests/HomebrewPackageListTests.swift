@@ -220,7 +220,7 @@ struct HomebrewPackageListTests {
         let lib = Self.package("lib")
         let tool = BrewPackage(
             kind: .formula, name: "me/tap/tool", displayName: "tool", summary: nil, installedVersion: "1",
-            latestVersion: nil, isOutdated: false, isPinned: false, installedOnRequest: true, homepage: nil)
+            latestVersion: nil, isPinned: false, installedOnRequest: true, homepage: nil)
         let plan = UninstallPlan(
             items: [.init(package: lib, size: 10), .init(package: tool, size: 20)],
             dependents: [lib.id: ["tool"]])
@@ -235,7 +235,7 @@ struct HomebrewPackageListTests {
         let safe = Self.package("jq")
         let cask = BrewPackage(
             kind: .cask, name: "app", displayName: "App", summary: nil, installedVersion: "1",
-            latestVersion: nil, isOutdated: false, isPinned: false, installedOnRequest: true, homepage: nil)
+            latestVersion: nil, isPinned: false, installedOnRequest: true, homepage: nil)
         let plan = UninstallPlan(
             items: [needed, safe, cask].map { .init(package: $0, size: nil) },
             dependents: [needed.id: ["node"]])
@@ -384,6 +384,6 @@ struct HomebrewPackageListTests {
     private static func package(_ name: String) -> BrewPackage {
         BrewPackage(
             kind: .formula, name: name, displayName: name, summary: nil, installedVersion: "1",
-            latestVersion: nil, isOutdated: false, isPinned: false, installedOnRequest: true, homepage: nil)
+            latestVersion: nil, isPinned: false, installedOnRequest: true, homepage: nil)
     }
 }

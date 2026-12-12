@@ -139,9 +139,9 @@ private struct GeneralSettingsView: View {
             }
 
             Section {
-                LabeledContent("Language") {
-                    Button("Change in System Settings…") {
-                        NSWorkspace.shared.open(AppInfo.languageSettingsURL)
+                if let url = AppInfo.languageSettingsURL {
+                    LabeledContent("Language") {
+                        Button("Change in System Settings…") { NSWorkspace.shared.open(url) }
                     }
                 }
             } footer: {
@@ -159,9 +159,9 @@ private struct GeneralSettingsView: View {
             Section("About") {
                 LabeledContent("Version") { Text(verbatim: AppInfo.version) }
                 LabeledContent("License") { Text(verbatim: "GPL-3.0-or-later") }
-                LabeledContent("Source code") {
-                    Link(destination: AppInfo.repositoryURL) {
-                        Text(verbatim: "GitHub")
+                if let url = AppInfo.repositoryURL {
+                    LabeledContent("Source code") {
+                        Link(destination: url) { Text(verbatim: "GitHub") }
                     }
                 }
             }

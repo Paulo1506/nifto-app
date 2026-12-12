@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import Foundation
 import Testing
 
 @testable import Nifto
@@ -26,5 +27,15 @@ struct SettingsPageTests {
         #expect(SettingsView.Page.module("homebrew").resolved { _ in false } == .general)
         #expect(SettingsView.Page.module("homebrew").resolved { _ in true } == .module("homebrew"))
         #expect(SettingsView.Page.modules.resolved { _ in false } == .modules)
+    }
+}
+
+/// Settings › General shows the language button and the source code link only when their
+/// address is valid: both must be, or a row disappears without a word.
+@Suite("Settings links")
+struct SettingsLinksTests {
+    @Test func bothAddressesAreValid() {
+        #expect(AppInfo.languageSettingsURL?.scheme == "x-apple.systempreferences")
+        #expect(AppInfo.repositoryURL?.host() == "github.com")
     }
 }

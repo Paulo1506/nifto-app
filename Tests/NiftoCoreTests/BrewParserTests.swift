@@ -43,7 +43,6 @@ struct BrewParserTests {
         #expect(zstd.kind == .formula)
         #expect(zstd.installedVersion == "1.5.7")
         #expect(zstd.latestVersion == "1.6.0")
-        #expect(zstd.isOutdated)
         #expect(!zstd.installedOnRequest)
 
         let deno = try #require(packages.first { $0.name == "deno" })
@@ -205,7 +204,7 @@ struct BrewParserTests {
             ==> This operation would free approximately 100MB of disk space.
             """
         let preview = BrewParser.cleanupPreview(from: text)
-        #expect(preview.itemCount == 2)
+        #expect(preview.items.count == 2)
         #expect(preview.freedSpace == "100MB")
         // The confirmation names each old version with its size, and counts the downloads.
         #expect(preview.oldVersions.map(\.path) == ["/opt/homebrew/Cellar/node/24.0.0"])
@@ -242,7 +241,7 @@ struct BrewParserTests {
 
     @Test func parsesEmptyCleanupPreview() {
         let preview = BrewParser.cleanupPreview(from: "")
-        #expect(preview.itemCount == 0)
+        #expect(preview.items.isEmpty)
         #expect(preview.freedSpace == nil)
     }
 
@@ -391,7 +390,7 @@ struct BrewClientTests {
         try Data(count: 300_000).write(to: app.appending(path: "binary"))
         let package = BrewPackage(
             kind: .cask, name: "tool", displayName: "Tool", summary: nil, installedVersion: "1.0",
-            latestVersion: nil, isOutdated: false, isPinned: false, installedOnRequest: true, homepage: nil,
+            latestVersion: nil, isPinned: false, installedOnRequest: true, homepage: nil,
             appPaths: [prefix.appending(path: "Apps/Tool.app").path])
         let client = BrewClient(executable: prefix.appending(path: "bin/brew"))
 

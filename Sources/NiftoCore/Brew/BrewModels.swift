@@ -60,7 +60,6 @@ public struct BrewPackage: Sendable, Hashable, Identifiable {
     public let summary: String?
     public let installedVersion: String
     public let latestVersion: String?
-    public let isOutdated: Bool
     public let isPinned: Bool
     /// `false` for formulae installed only as a dependency of another one.
     public let installedOnRequest: Bool
@@ -85,7 +84,6 @@ public struct BrewPackage: Sendable, Hashable, Identifiable {
         summary: String?,
         installedVersion: String,
         latestVersion: String?,
-        isOutdated: Bool,
         isPinned: Bool,
         installedOnRequest: Bool,
         homepage: URL?,
@@ -98,7 +96,6 @@ public struct BrewPackage: Sendable, Hashable, Identifiable {
         self.summary = summary
         self.installedVersion = installedVersion
         self.latestVersion = latestVersion
-        self.isOutdated = isOutdated
         self.isPinned = isPinned
         self.installedOnRequest = installedOnRequest
         self.homepage = homepage
@@ -202,16 +199,14 @@ public struct BrewOutdatedPackage: Sendable, Hashable, Identifiable {
 
     public let kind: BrewPackageKind
     public let name: String
-    public let installedVersions: [String]
     public let currentVersion: String
     public let isPinned: Bool
 
     public init(
-        kind: BrewPackageKind, name: String, installedVersions: [String], currentVersion: String, isPinned: Bool
+        kind: BrewPackageKind, name: String, currentVersion: String, isPinned: Bool
     ) {
         self.kind = kind
         self.name = name
-        self.installedVersions = installedVersions
         self.currentVersion = currentVersion
         self.isPinned = isPinned
     }
@@ -250,7 +245,6 @@ public struct BrewCleanupPreview: Sendable, Hashable {
         self.freedSpace = freedSpace
     }
 
-    public var itemCount: Int { items.count }
     public var oldVersions: [BrewCleanupItem] { items.filter { $0.oldVersion != nil } }
     public var cachedFiles: [BrewCleanupItem] { items.filter { $0.oldVersion == nil } }
 }
@@ -265,8 +259,6 @@ public struct BrewSearchResults: Sendable, Hashable {
         self.casks = casks
     }
 
-    public var isEmpty: Bool { formulae.isEmpty && casks.isEmpty }
-
     public func names(_ kind: BrewPackageKind) -> [String] {
         switch kind {
         case .formula: formulae
@@ -278,8 +270,8 @@ public struct BrewSearchResults: Sendable, Hashable {
 /// What each of brew's two searches found. Kept apart, so a common word that matches many
 /// names does not crowd out what only the descriptions find.
 public struct BrewSearchMatches: Sendable, Hashable {
-    public let byName: BrewSearchResults
-    public let byDescription: BrewSearchResults
+    private let byName: BrewSearchResults
+    private let byDescription: BrewSearchResults
 
     public init(
         byName: BrewSearchResults, byDescription: BrewSearchResults
