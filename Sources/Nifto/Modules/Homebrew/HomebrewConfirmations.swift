@@ -120,7 +120,11 @@ struct UninstallConfirmation: View {
         let others = ListFormatter.localizedString(byJoining: dependents)
         let risk = Text("Uninstalling \(needed) may stop \(others) from working.")
         guard !plan.safe.isEmpty else { return risk }
-        let safe = Text("\(names(plan.safe)) can be uninstalled safely.")
+        // French makes the verb agree with the list: one key for one name, one for several.
+        let safe =
+            plan.safe.count == 1
+            ? Text("\(names(plan.safe)) can be uninstalled safely.")
+            : Text("\(names(plan.safe)) can all be uninstalled safely.")
         return Text("\(risk) \(safe)")
     }
 
@@ -192,12 +196,25 @@ struct CleanupConfirmation: View {
     }
 
     private var message: Text {
-        let cache =
-            model.pruneAllCache
-            ? Text("Old versions and all downloaded files will be deleted.")
-            : Text("Old versions and the cache will be deleted.")
-        let unusedText = unused.isEmpty ? Text(verbatim: "") : Text(" Unused dependencies will be uninstalled.")
-        return Text("\(cache)\(unusedText) No package you use is affected.")
+        switch (model.pruneAllCache, unused.isEmpty) {
+        case (true, true):
+            Text("Old versions and all downloaded files will be deleted. No package you use is affected.")
+        case (true, false):
+            // A trailing backslash joins the lines: the key stays one sentence.
+            Text(
+                """
+                Old versions and all downloaded files will be deleted. \
+                Unused dependencies will be uninstalled. No package you use is affected.
+                """)
+        case (false, true):
+            Text("Old versions and the cache will be deleted. No package you use is affected.")
+        case (false, false):
+            Text(
+                """
+                Old versions and the cache will be deleted. \
+                Unused dependencies will be uninstalled. No package you use is affected.
+                """)
+        }
     }
 
     private func blockTitle(_ title: Text, detail: Text?) -> some View {

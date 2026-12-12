@@ -9,7 +9,7 @@ extension HomebrewModule {
     var upgradable: [BrewOutdatedPackage] { outdated.filter { !$0.isPinned } }
 
     var statusBadge: String? {
-        upgradable.isEmpty ? nil : String(localized: "Updates available: \(upgradable.count)")
+        upgradable.isEmpty ? nil : String(inflecting: "^[\(upgradable.count) update](inflect: true) available")
     }
 
     var sidebarBadge: Int { upgradable.count }

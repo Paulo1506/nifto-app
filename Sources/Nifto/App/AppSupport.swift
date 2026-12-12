@@ -20,6 +20,15 @@ enum AppInfo {
     static let languageSettingsURL = URL(string: "x-apple.systempreferences:com.apple.Localization-Settings.extension")!
 }
 
+extension String {
+    /// The localized text with its grammar agreement applied (`^[3 file](inflect: true)` →
+    /// "3 files"). `String(localized:)` returns that markup as written; the attributed form
+    /// applies it.
+    init(inflecting resource: LocalizedStringResource) {
+        self = String(AttributedString(localized: resource).characters)
+    }
+}
+
 /// Nifto lives in the menu bar (no Dock icon). While one of its windows is open,
 /// it becomes a regular app so the window can be found with ⌘Tab and the Dock.
 ///

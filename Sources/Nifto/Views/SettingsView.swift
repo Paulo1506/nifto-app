@@ -37,7 +37,7 @@ struct SettingsView: View {
                     }
                 }
             }
-            .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
+            .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 240)
             .toolbar(removing: .sidebarToggle)
         } detail: {
             detail

@@ -39,7 +39,7 @@
 "Set the volume of each app" = "Régler le volume de chaque app";
 "Dock & windows" = "Dock et fenêtres";
 "Window previews and actions from the Dock" = "Aperçus des fenêtres et actions depuis le Dock";
-"Updates available: %lld" = "Mises à jour disponibles : %lld";
+"^[%lld update](inflect: true) available" = "^[%lld mise à jour disponible](inflect: true)";
 
 /* Permissions */
 "Accessibility" = "Accessibilité";
@@ -144,7 +144,7 @@
 
 /* Homebrew: messages and confirmations */
 "Upgrade all packages?" = "Mettre à jour tous les paquets ?";
-"Packages to upgrade: %lld. This can take several minutes." = "Paquets à mettre à jour : %lld. Cela peut prendre plusieurs minutes.";
+"^[%lld package](inflect: true) to upgrade. This can take several minutes." = "^[%lld paquet](inflect: true) à mettre à jour. Cela peut prendre plusieurs minutes.";
 "Clean Up…" = "Nettoyer…";
 "Clean up Homebrew?" = "Nettoyer Homebrew ?";
 "No problem found." = "Aucun problème trouvé.";
@@ -173,8 +173,10 @@
 "Looks for problems in the Homebrew setup (brew doctor)." = "Cherche des problèmes dans l’installation de Homebrew (brew doctor).";
 "Run Again" = "Relancer le diagnostic";
 "Old versions, cache and unused dependencies." = "Anciennes versions, cache et dépendances inutilisées.";
-"About %@ can be freed" = "Environ %@ peuvent être libérés";
-"^[%lld unused dependency](inflect: true)" = "^[%lld dépendance inutilisée](inflect: true)";
+"About %@ can be freed." = "Environ %@ à libérer.";
+"About %@ can be freed · ^[%lld unused dependency](inflect: true)." = "Environ %@ à libérer · ^[%lld dépendance inutilisée](inflect: true).";
+"^[%lld unused dependency](inflect: true)." = "^[%lld dépendance inutilisée](inflect: true).";
+"Old versions and the cache can be deleted." = "Les anciennes versions et le cache peuvent être supprimés.";
 
 /* Homebrew: confirmations */
 "Uninstall ^[%lld package](inflect: true)?" = "Désinstaller ^[%lld paquet](inflect: true) ?";
@@ -187,16 +189,18 @@
 "^[%lld package](inflect: true) are used by other packages" = "^[%lld paquet](inflect: true) sont utilisés par d’autres paquets";
 "Uninstalling %@ may stop %@ from working." = "Désinstaller %@ peut empêcher %@ de fonctionner.";
 "%@ can be uninstalled safely." = "%@ peut être désinstallé sans risque.";
+"%@ can all be uninstalled safely." = "%@ peuvent tous être désinstallés sans risque.";
 "Uninstall All" = "Tout désinstaller";
 "Keep %@" = "Garder %@";
 "about %@" = "environ %@";
 "Old version · %@" = "Ancienne version · %@";
 "Cached downloads" = "Téléchargements en cache";
 "^[%lld file](inflect: true)" = "^[%lld fichier](inflect: true)";
-"Old versions and all downloaded files will be deleted." = "Les anciennes versions et tous les fichiers téléchargés seront supprimés.";
-"Old versions and the cache will be deleted." = "Les anciennes versions et le cache seront supprimés.";
-" Unused dependencies will be uninstalled." = " Les dépendances inutilisées seront désinstallées.";
-"%@%@ No package you use is affected." = "%@%@ Aucun paquet que vous utilisez n’est touché.";
+
+"Old versions and all downloaded files will be deleted. No package you use is affected." = "Les anciennes versions et tous les fichiers téléchargés seront supprimés. Aucun paquet que vous utilisez n’est touché.";
+"Old versions and all downloaded files will be deleted. Unused dependencies will be uninstalled. No package you use is affected." = "Les anciennes versions et tous les fichiers téléchargés seront supprimés. Les dépendances inutilisées seront désinstallées. Aucun paquet que vous utilisez n’est touché.";
+"Old versions and the cache will be deleted. No package you use is affected." = "Les anciennes versions et le cache seront supprimés. Aucun paquet que vous utilisez n’est touché.";
+"Old versions and the cache will be deleted. Unused dependencies will be uninstalled. No package you use is affected." = "Les anciennes versions et le cache seront supprimés. Les dépendances inutilisées seront désinstallées. Aucun paquet que vous utilisez n’est touché.";
 
 /* Package details */
 "^[%lld package](inflect: true) selected" = "^[%lld paquet sélectionné](inflect: true)";

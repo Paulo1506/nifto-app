@@ -124,8 +124,18 @@ private struct ErrorBanner: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Dismiss"))
+            .help(Text("Dismiss"))
         }
         .padding(10)
         .background(.orange.opacity(0.12))
+        // The banner appears without moving the focus: VoiceOver says it, or the user would
+        // not know the command failed. Coming back to the screen says it again, as the banner
+        // shows again.
+        .onAppear { announce() }
+        .onChange(of: message) { announce() }
+    }
+
+    private func announce() {
+        AccessibilityNotification.Announcement(message).post()
     }
 }
