@@ -18,9 +18,13 @@ struct UninstallPlan: Identifiable {
     /// For each selected package that others need: the names of those others.
     /// Packages that are part of the selection do not count: they go too.
     let dependents: [BrewPackage.ID: [String]]
+    /// Selected formulae whose check (`brew uses`) failed: nobody knows whether others need
+    /// them. They are not forced, so brew's own check still refuses them if one does.
+    private let uncheckedIDs: Set<BrewPackage.ID>
 
-    init(items: [Item], dependents: [BrewPackage.ID: [String]]) {
+    init(items: [Item], dependents: [BrewPackage.ID: [String]], unchecked: Set<BrewPackage.ID> = []) {
         self.items = items
+        self.uncheckedIDs = unchecked
         let selected = Set(items.flatMap { [$0.package.name, $0.package.displayName] })
         self.dependents = dependents.compactMapValues { names in
             let others = names.filter { !selected.contains($0) }
@@ -30,8 +34,28 @@ struct UninstallPlan: Identifiable {
 
     /// Selected packages that others still need: removing them could break those.
     var needed: [Item] { items.filter { dependents[$0.id] != nil } }
-    /// Selected packages nothing else needs.
+    /// Selected packages not known to be needed: uninstalled without forcing.
     var safe: [Item] { items.filter { dependents[$0.id] == nil } }
+    /// Selected packages whose check failed: the confirmation says so.
+    var unchecked: [Item] { items.filter { uncheckedIDs.contains($0.id) } }
+    /// Selected packages checked and needed by nothing else: the confirmation says so.
+    var checkedSafe: [Item] { safe.filter { !uncheckedIDs.contains($0.id) } }
+
+    /// What the confirmation may say about the packages nothing is known to need: only those
+    /// whose check succeeded are called safe.
+    enum SafetyClaim: Equatable {
+        /// Every check succeeded: nothing else needs them.
+        case allChecked
+        /// Some checks failed: only the checked packages are named as safe.
+        case someChecked
+        /// No check succeeded: none is called safe.
+        case noneChecked
+    }
+
+    var safetyClaim: SafetyClaim {
+        guard !unchecked.isEmpty else { return .allChecked }
+        return checkedSafe.isEmpty ? .noneChecked : .someChecked
+    }
 
     /// Selected packages that are pinned: brew refuses to uninstall them, so they are unpinned
     /// first, and the confirmation says so.

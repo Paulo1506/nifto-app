@@ -47,6 +47,9 @@ struct MenuBarContentView: View {
                     AppActivation.open(WindowID.settings, with: openWindow)
                 }
                 MenuActionButton(title: "Quit Nifto", symbol: "power") {
+                    // Closed first: the panel floats above windows, and stayed over the question
+                    // Nifto may ask before quitting.
+                    dismiss()
                     NSApp.terminate(nil)
                 }
             }

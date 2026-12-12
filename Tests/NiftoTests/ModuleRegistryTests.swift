@@ -26,6 +26,8 @@ private final class FakeModule: NiftoModule {
         Self.created += 1
     }
 
+    var quitQuestion: QuitQuestion?
+
     func start() { isRunning = true }
     func stop() { isRunning = false }
     func makeMainView() -> AnyView { AnyView(EmptyView()) }
@@ -69,6 +71,20 @@ struct ModuleRegistryTests {
     private func entry(_ id: String, requirement: Requirement) -> ModuleEntry {
         ModuleEntry(
             descriptor: FakeModule.descriptor(id: id), requirement: requirement.check, make: { FakeModule(id: id) })
+    }
+
+    /// Before quitting, the registry asks the question of a module that would leave something
+    /// half done, then stops every module and waits for them.
+    @Test func quittingAsksTheRunningModulesThenStopsThem() async throws {
+        let registry = ModuleRegistry(entries: entries, defaults: store.defaults)
+        let module = try #require(registry.module("a") as? FakeModule)
+        #expect(registry.quitQuestion == nil)
+
+        module.quitQuestion = QuitQuestion(title: "Stop?", message: "Something stays half done.")
+        #expect(registry.quitQuestion?.title == "Stop?")
+
+        await registry.stopForQuit()
+        #expect(!module.isRunning)
     }
 
     @Test func firstLaunchFollowsEachModulesDefault() throws {

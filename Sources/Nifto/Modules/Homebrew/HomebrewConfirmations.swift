@@ -52,6 +52,7 @@ struct UninstallConfirmation: View {
         safeMessage
             .fixedSize(horizontal: false, vertical: true)
         pinnedNote
+        uncheckedNote
         PackageBox {
             ForEach(plan.items) { item in
                 PackageLine(
@@ -66,12 +67,37 @@ struct UninstallConfirmation: View {
         let one = plan.items.count == 1
         let removed = one ? Text("It will be removed from this Mac.") : Text("They will be removed from this Mac.")
         let freed = plan.totalSize.map { Text("This frees about \($0.formatted(.byteCount(style: .file))).") }
-        let rest =
-            one
-            ? Text("No other package needs it. You can reinstall it from the search.")
-            : Text("No other package needs them. You can reinstall them from the search.")
+        let reinstall =
+            one ? Text("You can reinstall it from the search.") : Text("You can reinstall them from the search.")
+        // Only what was checked is said to be safe; the note below names the others.
+        let rest: Text =
+            switch plan.safetyClaim {
+            case .allChecked where one:
+                Text("No other package needs it. You can reinstall it from the search.")
+            case .allChecked:
+                Text("No other package needs them. You can reinstall them from the search.")
+            case .someChecked:
+                Text("\(Text("No other package needs \(names(plan.checkedSafe)).")) \(reinstall)")
+            case .noneChecked:
+                reinstall
+            }
         guard let freed else { return Text("\(removed) \(rest)") }
         return Text("\(removed) \(freed) \(rest)")
+    }
+
+    /// `brew uses` failed for these: the sheet does not claim they are safe (HIG › Alerts: do
+    /// not hide how serious a situation is). They are not forced, so brew refuses them if
+    /// another installed package needs them (`brew uninstall` checks its dependents).
+    @ViewBuilder
+    private var uncheckedNote: some View {
+        if !plan.unchecked.isEmpty {
+            Label {
+                Text(verbatim: uncheckedMessage)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     /// brew refuses to uninstall a pinned package: Nifto unpins it first, and says so here, so
@@ -99,6 +125,7 @@ struct UninstallConfirmation: View {
         riskyMessage
             .fixedSize(horizontal: false, vertical: true)
         pinnedNote
+        uncheckedNote
         PackageBox {
             ForEach(dependents, id: \.self) { name in
                 PackageLine(name: name, detail: Text("Installed"))
@@ -115,17 +142,27 @@ struct UninstallConfirmation: View {
         let needed = names(plan.needed)
         let others = ListFormatter.localizedString(byJoining: dependents)
         let risk = Text("Uninstalling \(needed) may stop \(others) from working.")
-        guard !plan.safe.isEmpty else { return risk }
+        guard !plan.checkedSafe.isEmpty else { return risk }
         // French makes the verb agree with the list: one key for one name, one for several.
         let safe =
-            plan.safe.count == 1
-            ? Text("\(names(plan.safe)) can be uninstalled safely.")
-            : Text("\(names(plan.safe)) can all be uninstalled safely.")
+            plan.checkedSafe.count == 1
+            ? Text("\(names(plan.checkedSafe)) can be uninstalled safely.")
+            : Text("\(names(plan.checkedSafe)) can all be uninstalled safely.")
         return Text("\(risk) \(safe)")
     }
 
     private var keepTitle: LocalizedStringKey {
         "Keep \(names(plan.needed))"
+    }
+
+    /// Two sentences, each translated: one line of code each.
+    private var uncheckedMessage: String {
+        let unchecked = String(localized: "Nifto could not check whether other packages use \(names(plan.unchecked)).")
+        let refusal =
+            plan.unchecked.count == 1
+            ? String(localized: "Homebrew refuses to uninstall it if one of them needs it.")
+            : String(localized: "Homebrew refuses to uninstall them if one of them needs them.")
+        return unchecked + " " + refusal
     }
 
     private func names(_ items: [UninstallPlan.Item]) -> String {
