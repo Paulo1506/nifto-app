@@ -37,13 +37,16 @@ printf 'one\n' >"$repo/file.txt"
 git -C "$repo" add -A
 git -C "$repo" -c core.hooksPath=/dev/null commit -qm "initial"
 
+# change <checkout>: a change to commit.
+change() { printf 'change\n' >>"$1/file.txt"; }
+
 # expect_commit <description> <checkout> <git commit arguments...>
-# The commit must succeed, from a hook that fetched SwiftLint into an empty .build.
+# The commit must succeed and leave nothing behind, from a hook that fetched SwiftLint
+# into an empty .build.
 expect_commit() {
     local description=$1 checkout=$2
     shift 2
     rm -rf "$checkout/BuildTools/.build"
-    printf 'change %s\n' "$description" >>"$checkout/file.txt"
     if git -C "$checkout" commit -q "$@" -m "$description" >"$work/output" 2>&1 &&
         [[ -z $(git -C "$checkout" status --porcelain) ]]; then
         passed=$((passed + 1))
@@ -55,10 +58,16 @@ expect_commit() {
 }
 
 step "Commit from the hook, first run of the script"
+change "$repo"
 expect_commit "git commit -a in a clone" "$repo" -a
 git -C "$repo" worktree add -q "$work/linked" -b linked
+change "$work/linked"
 expect_commit "git commit -a in a linked worktree" "$work/linked" -a
+change "$work/linked"
 expect_commit "git commit <path> in a linked worktree" "$work/linked" file.txt
+change "$work/linked"
+git -C "$work/linked" add file.txt
+expect_commit "git add, then git commit in a linked worktree" "$work/linked"
 
 printf '%d passed, %d failed\n' "$passed" "$failed"
 ((failed == 0))

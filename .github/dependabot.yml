@@ -2,9 +2,10 @@
 #
 # Keeps up to date the GitHub Actions used by CI (checkout, …) and the development
 # tools pinned in BuildTools/ (SwiftLint). The app's own package has no dependency.
-# Dependabot's pull requests use the commit convention: "ci: bump …". Its subject names
-# a Swift package by its URL ("ci: bump github.com/simplydanny/swiftlintplugins from …"),
-# which fits the 72-character limit with "ci", not with a longer type.
+# Dependabot's pull requests use the commit convention: "ci: bump …". A Swift package is
+# named by its URL and its folder is added, so the pull request title is over 72 characters
+# ("… from 0.65.1 to 0.66.0 in /BuildTools"): Dependabot then drops the versions from the
+# commit subject. Squash-merge such a pull request with that subject, not the title.
 
 version: 2
 updates:

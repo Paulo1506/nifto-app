@@ -19,12 +19,14 @@ cd "$(dirname "$0")/.."
 # Fetches the pinned version on a new clone or after Package.resolved changed;
 # a fraction of a second when nothing changed. Its progress is shown only when it fails.
 # From a Git hook, Git exports GIT_DIR, GIT_INDEX_FILE and others: the git that SwiftPM
-# runs to check out the package would use Nifto's repository and fail. Clearing them is
-# what `git help githooks` advises before running Git on another repository.
+# runs to check out the package would read and write Nifto's repository and index, and the
+# checkout or the commit fails. Clearing them is what `git help githooks` advises before
+# running Git on another repository.
 # shellcheck disable=SC2046 # one word per variable name
 if ! log=$(unset $(git rev-parse --local-env-vars) &&
     swift package --package-path BuildTools resolve 2>&1); then
     printf '%s\n' "$log" >&2
+    printf 'Could not fetch the pinned SwiftLint (BuildTools): see above.\n' >&2
     exit 1
 fi
 

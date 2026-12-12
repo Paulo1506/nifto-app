@@ -6,7 +6,7 @@
 
 ## How it was checked
 
-- [ ] `swift format lint --strict --recursive Sources Tests Package.swift`
+- [ ] `swift format lint --strict --recursive Sources Tests Package.swift BuildTools/Package.swift`
 - [ ] `scripts/swiftlint.sh lint --strict`
 - [ ] `swift build --build-tests` (no warnings) and `swift test`
 - [ ] A test reproduces the bug before the fix (for a fix)
