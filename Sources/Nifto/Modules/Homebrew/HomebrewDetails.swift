@@ -114,14 +114,25 @@ private struct PackageDetails: View {
 
     private var package: BrewPackage { row.package }
 
+    @ViewBuilder
+    private var stateRows: some View {
+        LabeledContent("State") { StateLabel(row: row, showsPin: false) }
+        if row.isInstalled { PinToggle(model: model, row: row) }
+    }
+
     var body: some View {
         Form {
             Section { header }
-            Section {
-                LabeledContent("State") { StateLabel(row: row, showsPin: false) }
-                if row.isInstalled { PinToggle(model: model, row: row) }
-            } footer: {
-                PinNote(row: row, isUsedByOthers: !(model.dependents[package.name] ?? []).isEmpty)
+            // A footer with nothing in it still takes its space: only one with a note gets one.
+            let note = PinNote(row: row, isUsedByOthers: !(model.dependents[package.name] ?? []).isEmpty)
+            if note.isEmpty {
+                Section { stateRows }
+            } else {
+                Section {
+                    stateRows
+                } footer: {
+                    note
+                }
             }
             Section { facts }
             dependencies
@@ -277,16 +288,23 @@ private struct PinNote: View {
     let row: HomebrewRow
     let isUsedByOthers: Bool
 
+    private var skipsAVersion: Bool { row.skippedVersion != nil }
+    private var updatesItself: Bool { row.isInstalled && row.package.details.updatesItself }
+    private var warnsUsers: Bool { row.isInstalled && isUsedByOthers }
+
+    /// Nothing to say: the details then give the section no footer.
+    var isEmpty: Bool { !skipsAVersion && !updatesItself && !warnsUsers }
+
     var body: some View {
         let name = row.package.displayName
         VStack(alignment: .leading, spacing: 4) {
             if let skipped = row.skippedVersion {
                 Text("Version \(skipped) is available. Homebrew will not upgrade \(name) while this is checked.")
             }
-            if row.isInstalled, row.package.details.updatesItself {
+            if updatesItself {
                 Text("This app updates itself: pinning it only stops Homebrew from upgrading it.")
             }
-            if row.isInstalled, isUsedByOthers {
+            if warnsUsers {
                 Text("Packages that use it may fail to install or upgrade if they need a newer version.")
             }
         }

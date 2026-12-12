@@ -138,7 +138,7 @@ private struct HomebrewUpdatesSection: View {
                         Text("Everything is up to date").foregroundStyle(.secondary)
                     } else {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Updates available: \(model.upgradable.count)")
+                            Text("^[\(model.upgradable.count) update](inflect: true) available")
                             Text(verbatim: model.upgradable.map(\.name).joined(separator: ", "))
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
@@ -157,7 +157,7 @@ private struct HomebrewUpdatesSection: View {
             Button("Upgrade All") { model.upgrade() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Packages to upgrade: \(model.upgradable.count). This can take several minutes.")
+            Text("^[\(model.upgradable.count) package](inflect: true) to upgrade. This can take several minutes.")
         }
     }
 }

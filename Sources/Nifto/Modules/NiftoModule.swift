@@ -73,7 +73,7 @@ protocol NiftoModule: AnyObject {
     /// Page shown in the Settings window, if the module has settings.
     func makeSettingsView() -> AnyView?
     /// Short live status shown under the module name in the menu bar panel
-    /// (e.g. "Updates available: 3"), or `nil`.
+    /// (e.g. "3 updates available"), or `nil`.
     var statusBadge: String? { get }
     /// Count shown next to the module in the sidebar (like unread mail), 0 for none.
     var sidebarBadge: Int { get }

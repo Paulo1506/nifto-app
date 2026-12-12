@@ -48,7 +48,7 @@ struct HomebrewModuleTests {
         #expect(module.brewVersion == "4.6.0")
         #expect(module.installed.map(\.name) == ["wget"])
         #expect(module.outdated.map(\.name) == ["wget"])
-        #expect(module.statusBadge != nil)
+        #expect(module.statusBadge == "1 update available")
         #expect(module.sidebarBadge == 1)
         #expect(!module.isBusy)
         #expect(module.session.errorMessage == nil)

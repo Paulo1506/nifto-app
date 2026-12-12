@@ -50,15 +50,20 @@ struct HomebrewMaintenanceSection: View {
         }
     }
 
+    /// One whole sentence per case, so each language writes it its own way.
     private func summaryText(_ preview: BrewCleanupPreview) -> String {
-        var parts: [String] = []
-        if let freed = preview.freedSpace {
-            parts.append(String(localized: "About \(freed) can be freed"))
+        let count = unused.count
+        return switch (preview.freedSpace, unused.isEmpty) {
+        case (let freed?, true):
+            String(localized: "About \(freed) can be freed.")
+        case (let freed?, false):
+            String(inflecting: "About \(freed) can be freed · ^[\(count) unused dependency](inflect: true).")
+        case (nil, false):
+            String(inflecting: "^[\(count) unused dependency](inflect: true).")
+        case (nil, true):
+            // brew prints no total when what it would remove adds up to zero bytes.
+            String(localized: "Old versions and the cache can be deleted.")
         }
-        if !unused.isEmpty {
-            parts.append(String(localized: "^[\(unused.count) unused dependency](inflect: true)"))
-        }
-        return parts.joined(separator: " · ") + "."
     }
 }
 
