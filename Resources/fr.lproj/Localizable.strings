@@ -84,6 +84,8 @@
 "Analyze" = "Analyser";
 "Clean Up" = "Nettoyer";
 "Old versions and cache" = "Anciennes versions et cache";
+"Old versions" = "Anciennes versions";
+"Cache" = "Cache";
 "Unused dependencies" = "Dépendances inutilisées";
 "Run Diagnosis" = "Lancer le diagnostic";
 
@@ -176,6 +178,13 @@
 "About %@ can be freed." = "Environ %@ à libérer.";
 "About %@ can be freed · ^[%lld unused dependency](inflect: true)." = "Environ %@ à libérer · ^[%lld dépendance inutilisée](inflect: true).";
 "^[%lld unused dependency](inflect: true)." = "^[%lld dépendance inutilisée](inflect: true).";
+"The cache holds downloaded files." = "Le cache contient des fichiers téléchargés.";
+"Old versions will be deleted." = "Les anciennes versions seront supprimées.";
+"Old downloads in the cache will be deleted." = "Les anciens téléchargements du cache seront supprimés.";
+"All downloaded files in the cache will be deleted." = "Tous les fichiers téléchargés du cache seront supprimés.";
+"Unused dependencies will be uninstalled." = "Les dépendances inutilisées seront désinstallées.";
+"No package you use is affected." = "Aucun paquet que vous utilisez n’est touché.";
+"The cache holds about %@ of downloaded files." = "Le cache contient environ %@ de fichiers téléchargés.";
 "Old versions and the cache can be deleted." = "Les anciennes versions et le cache peuvent être supprimés.";
 
 /* Homebrew: confirmations */
@@ -197,10 +206,6 @@
 "Cached downloads" = "Téléchargements en cache";
 "^[%lld file](inflect: true)" = "^[%lld fichier](inflect: true)";
 
-"Old versions and all downloaded files will be deleted. No package you use is affected." = "Les anciennes versions et tous les fichiers téléchargés seront supprimés. Aucun paquet que vous utilisez n’est touché.";
-"Old versions and all downloaded files will be deleted. Unused dependencies will be uninstalled. No package you use is affected." = "Les anciennes versions et tous les fichiers téléchargés seront supprimés. Les dépendances inutilisées seront désinstallées. Aucun paquet que vous utilisez n’est touché.";
-"Old versions and the cache will be deleted. No package you use is affected." = "Les anciennes versions et le cache seront supprimés. Aucun paquet que vous utilisez n’est touché.";
-"Old versions and the cache will be deleted. Unused dependencies will be uninstalled. No package you use is affected." = "Les anciennes versions et le cache seront supprimés. Les dépendances inutilisées seront désinstallées. Aucun paquet que vous utilisez n’est touché.";
 
 /* Package details */
 "^[%lld package](inflect: true) selected" = "^[%lld paquet sélectionné](inflect: true)";

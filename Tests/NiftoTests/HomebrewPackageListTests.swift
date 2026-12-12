@@ -41,14 +41,8 @@ struct HomebrewPackageListTests {
         esac
         """#
 
-    private let store: TemporaryDefaults
-
-    init() throws {
-        store = try TemporaryDefaults()
-    }
-
     private func loadedModule(_ brew: FakeBrew) async -> HomebrewModule {
-        let module = HomebrewModule(client: BrewClient(executable: brew.url), defaults: store.defaults)
+        let module = HomebrewModule(client: BrewClient(executable: brew.url))
         module.reload()
         await module.waitUntilIdle()
         return module
@@ -277,7 +271,7 @@ struct HomebrewPackageListTests {
         await module.waitUntilIdle()
         try #require(module.autoremovePreview == ["c-ares"])
 
-        module.cleanup()
+        module.cleanup(pruneAllCache: false)
         await module.waitUntilIdle()
 
         let cleanup = try #require(brew.calls.firstIndex(of: "cleanup"))

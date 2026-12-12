@@ -22,12 +22,10 @@ struct HomebrewAnalyticsTests {
         case fails
     }
 
-    private let store: TemporaryDefaults
     /// Holds the state the fake brew reports, as brew keeps it in its own settings.
     private let state: URL
 
     init() throws {
-        store = try TemporaryDefaults()
         state = FileManager.default.temporaryDirectory.appending(path: "analytics-\(UUID().uuidString)")
     }
 
@@ -55,7 +53,7 @@ struct HomebrewAnalyticsTests {
     }
 
     private func makeModule(_ brew: FakeBrew) -> HomebrewModule {
-        HomebrewModule(client: BrewClient(executable: brew.url), defaults: store.defaults)
+        HomebrewModule(client: BrewClient(executable: brew.url))
     }
 
     private func loadedModule(_ brew: FakeBrew) async -> HomebrewModule {

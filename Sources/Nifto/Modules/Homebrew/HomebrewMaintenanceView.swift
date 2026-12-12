@@ -11,7 +11,6 @@ struct HomebrewMaintenanceSection: View {
     @State private var confirmsCleanup = false
 
     private var unused: [String] { model.autoremovePreview ?? [] }
-    private var hasWork: Bool { !(model.cleanupPreview?.items.isEmpty ?? true) || !unused.isEmpty }
 
     var body: some View {
         HomebrewSection("Maintenance") {
@@ -20,14 +19,16 @@ struct HomebrewMaintenanceSection: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Analyze", action: model.previewCleanup)
                 Button("Clean Up…") { confirmsCleanup = true }
-                    .disabled(!hasWork)
+                    .disabled(!model.hasCleanupWork)
             }
             .disabled(model.isBusy)
             .homebrewBox()
         }
         .sheet(isPresented: $confirmsCleanup) {
             if let preview = model.cleanupPreview {
-                CleanupConfirmation(model: model, preview: preview, unused: unused) {
+                CleanupConfirmation(
+                    model: model, standard: preview, full: model.fullCleanupPreview, unused: unused
+                ) {
                     confirmsCleanup = false
                 }
             }
@@ -40,10 +41,12 @@ struct HomebrewMaintenanceSection: View {
     @ViewBuilder
     private var summary: some View {
         if let preview = model.cleanupPreview {
-            if hasWork {
-                Text(verbatim: summaryText(preview))
-            } else {
+            let choice = CleanupChoice(
+                standard: preview, full: model.fullCleanupPreview, unused: unused, pruneAll: false)
+            if choice.summary == .nothing {
                 Text("Nothing to clean up.").foregroundStyle(.secondary)
+            } else {
+                Text(verbatim: summaryText(choice.summary))
             }
         } else {
             Text("Old versions, cache and unused dependencies.").foregroundStyle(.secondary)
@@ -51,18 +54,24 @@ struct HomebrewMaintenanceSection: View {
     }
 
     /// One whole sentence per case, so each language writes it its own way.
-    private func summaryText(_ preview: BrewCleanupPreview) -> String {
-        let count = unused.count
-        return switch (preview.freedSpace, unused.isEmpty) {
-        case (let freed?, true):
+    private func summaryText(_ summary: CleanupChoice.Summary) -> String {
+        switch summary {
+        case .freed(let freed, unused: 0):
             String(localized: "About \(freed) can be freed.")
-        case (let freed?, false):
+        case .freed(let freed, let count):
             String(inflecting: "About \(freed) can be freed · ^[\(count) unused dependency](inflect: true).")
-        case (nil, false):
+        case .unusedOnly(let count):
             String(inflecting: "^[\(count) unused dependency](inflect: true).")
-        case (nil, true):
+        case .noTotal:
             // brew prints no total when what it would remove adds up to zero bytes.
             String(localized: "Old versions and the cache can be deleted.")
+        case .downloads(let freed?):
+            // Only downloaded files, which go only when the user ticks the box.
+            String(localized: "The cache holds about \(freed) of downloaded files.")
+        case .downloads(nil):
+            String(localized: "The cache holds downloaded files.")
+        case .nothing:
+            String(localized: "Nothing to clean up.")
         }
     }
 }

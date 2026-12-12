@@ -11,7 +11,7 @@ Work in progress towards v0.1 (Homebrew module).
 ### Added
 
 - App icon and menu bar mark: an N inside a ring of modules, one of them lit.
-- Menu bar app with a main window and a settings window. No Dock icon unless a window is open.
+- Menu bar app with a main window and a settings window, which reopens on the page last viewed. No Dock icon unless a window is open.
 - Modules that can be turned on and off. A module that is off loads nothing and asks for no permission. Upcoming modules are listed as Soon or Later.
 - A module that needs a missing tool shows as unavailable, with a link to get it (Homebrew), and starts once the tool is installed.
 - Homebrew module, on one scrolling screen:
@@ -21,7 +21,7 @@ Work in progress towards v0.1 (Homebrew module).
     The search looks in names and descriptions (`brew search --desc`), to find a package by what it does.
     Long results end with "25 of 38" and Show More; installing or removing a package updates the search shown.
   - **Uninstall** one or several packages: the confirmation shows their size and warns, by name, when other installed packages need them.
-  - **Maintenance:** one Clean Up removes old versions, the cache and unused dependencies, after a confirmation that lists them.
+  - **Maintenance:** one Clean Up removes old versions, the cache and unused dependencies, after a confirmation that lists them, where you can also choose to delete every downloaded file in the cache.
   - **Health:** `brew doctor`, with its result in a sentence.
   - Live command output, with clear messages for known failures (password needed, package required by others).
   - **Stop** the running command, like Ctrl+C in Terminal, after a question that says what may be left half done (an app being replaced may be missing until the next upgrade).

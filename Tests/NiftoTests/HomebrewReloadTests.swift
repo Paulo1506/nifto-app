@@ -17,14 +17,8 @@ struct HomebrewReloadTests {
         HomebrewModuleTests.brewScript(extra)
     }
 
-    private let store: TemporaryDefaults
-
-    init() throws {
-        store = try TemporaryDefaults()
-    }
-
     private func makeModule(_ brew: FakeBrew) -> HomebrewModule {
-        HomebrewModule(client: BrewClient(executable: brew.url), defaults: store.defaults)
+        HomebrewModule(client: BrewClient(executable: brew.url))
     }
 
     /// A command that fails half way (e.g. "Upgrade All" stopped by one package) has still

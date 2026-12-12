@@ -176,8 +176,9 @@ public struct BrewClient: Sendable {
         return BrewParser.names(from: output)
     }
 
-    public func cleanupPreview() async throws -> BrewCleanupPreview {
-        let output = try await run(["cleanup", "--dry-run"])
+    /// What `brew cleanup` would remove; `pruneAll`: every downloaded file too (`--prune=all`).
+    public func cleanupPreview(pruneAll: Bool = false) async throws -> BrewCleanupPreview {
+        let output = try await run(["cleanup", "--dry-run"] + (pruneAll ? ["--prune=all"] : []))
         return BrewParser.cleanupPreview(from: output.standardOutput + "\n" + output.standardError)
     }
 

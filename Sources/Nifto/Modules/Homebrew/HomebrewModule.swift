@@ -61,6 +61,8 @@ final class HomebrewModule: NiftoModule {
     /// The search asked for, which may still run while `searchResults` shows an older one.
     private var searchRequest: SearchRequest?
     private(set) var cleanupPreview: BrewCleanupPreview?
+    /// The same analysis with every downloaded file (`--prune=all`).
+    private(set) var fullCleanupPreview: BrewCleanupPreview?
     private(set) var autoremovePreview: [String]?
     /// Result of the last `brew doctor`, `nil` until it ran.
     private(set) var doctorResult: DoctorResult?
@@ -83,19 +85,6 @@ final class HomebrewModule: NiftoModule {
     var isSearching: Bool { searchingCount > 0 }
     private(set) var isPreparingUninstall = false
 
-    // MARK: Settings
-
-    @ObservationIgnored private let defaults: UserDefaults
-
-    /// Also delete every downloaded file in the cache when cleaning up.
-    var pruneAllCache: Bool {
-        didSet { defaults.set(pruneAllCache, forKey: Key.pruneAllCache) }
-    }
-
-    private enum Key {
-        static let pruneAllCache = "homebrew.pruneAllCache"
-    }
-
     // MARK: Task bookkeeping
 
     @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
@@ -110,13 +99,9 @@ final class HomebrewModule: NiftoModule {
         self.init(client: BrewClient.locate() ?? fallback)
     }
 
-    init(client: BrewClient, defaults: UserDefaults = .standard) {
+    init(client: BrewClient) {
         self.client = client
         self.session = BrewSession(client: client)
-        self.defaults = defaults
-        // Value used until the user changes it (never written to disk).
-        defaults.register(defaults: [Key.pruneAllCache: false])
-        pruneAllCache = defaults.bool(forKey: Key.pruneAllCache)
     }
 
     // MARK: NiftoModule
@@ -227,8 +212,9 @@ final class HomebrewModule: NiftoModule {
     }
 
     /// Removes old versions and the cache, then the unused dependencies the last analysis
-    /// listed (the user saw them, by name, before confirming).
-    func cleanup() {
+    /// listed (the user saw them, by name, before confirming). `pruneAllCache`: every
+    /// downloaded file too, chosen in the confirmation each time.
+    func cleanup(pruneAllCache: Bool) {
         let unused = autoremovePreview ?? []
         let writes = [BrewWrite.cleanup(pruneAllCache: pruneAllCache)] + (unused.isEmpty ? [] : [.autoremove])
         launch { await $0.perform(writes) }
@@ -292,7 +278,7 @@ final class HomebrewModule: NiftoModule {
 
     /// Reloads what changed. Packages and updates come from one load. The cleanup analysis is
     /// refreshed only once it has been loaded (the Maintenance section loads it when the window
-    /// first shows): it runs brew twice.
+    /// first shows): it runs brew three times, in parallel.
     private func refresh(_ areas: BrewArea) async {
         if areas.contains(.homebrew) { brewVersion = nil }
         if !areas.isDisjoint(with: [.packages, .outdated, .homebrew]) { await performReload() }
@@ -469,8 +455,12 @@ extension HomebrewModule {
 
     private func performPreviewCleanup() async {
         await whileLoading {
-            cleanupPreview = try await client.cleanupPreview()
-            autoremovePreview = try await client.autoremovePreview()
+            // All three at once (about a second for each cleanup read): the confirmation shows
+            // what goes with or without every downloaded file.
+            async let standard = client.cleanupPreview()
+            async let pruneAll = client.cleanupPreview(pruneAll: true)
+            async let unused = client.autoremovePreview()
+            (cleanupPreview, fullCleanupPreview, autoremovePreview) = try await (standard, pruneAll, unused)
         }
     }
 }

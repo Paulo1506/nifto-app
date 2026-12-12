@@ -8,16 +8,47 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(ModuleRegistry.self) private var registry
 
-    enum Page: Hashable {
+    enum Page: Hashable, RawRepresentable {
         case general, modules, permissions
         case module(String)
+
+        init?(rawValue: String) {
+            switch rawValue {
+            case "general": self = .general
+            case "modules": self = .modules
+            case "permissions": self = .permissions
+            default:
+                guard rawValue.hasPrefix("module:"), rawValue.count > "module:".count else { return nil }
+                self = .module(String(rawValue.dropFirst("module:".count)))
+            }
+        }
+
+        /// This page, or General when it names a module that is off or has no settings.
+        func resolved(hasSettings: (String) -> Bool) -> Self {
+            guard case .module(let id) = self else { return self }
+            return hasSettings(id) ? self : .general
+        }
+
+        var rawValue: String {
+            switch self {
+            case .general: "general"
+            case .modules: "modules"
+            case .permissions: "permissions"
+            case .module(let id): "module:\(id)"
+            }
+        }
     }
 
-    @State private var page: Page? = .general
+    /// HIG › Settings: "Restore the most recently viewed pane."
+    @AppStorage("settings.page") private var page: Page = .general
+
+    private var shown: Page {
+        page.resolved { registry.module($0)?.makeSettingsView() != nil }
+    }
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $page) {
+            List(selection: Binding(get: { shown }, set: { page = $0 ?? shown })) {
                 Section {
                     Label("General", systemImage: "gearshape").tag(Page.general)
                     Label("Modules", systemImage: "square.stack.3d.up").tag(Page.modules)
@@ -47,11 +78,17 @@ struct SettingsView: View {
                 .toolbarBackground(.hidden, for: .windowToolbar)
         }
         .frame(minWidth: 680, minHeight: 460)
+        // HIG › Settings: "Dim a settings window's minimize and maximize buttons." It opens
+        // with Command-Comma; the pages scroll in a window of fixed size.
+        .windowMinimizeBehavior(.disabled)
+        // With resizing and full screen both off, the zoom button is dimmed.
+        .windowResizeBehavior(.disabled)
+        .windowFullScreenBehavior(.disabled)
     }
 
     @ViewBuilder
     private var detail: some View {
-        switch page ?? .general {
+        switch shown {
         case .general:
             GeneralSettingsView()
         case .modules:
@@ -59,16 +96,13 @@ struct SettingsView: View {
         case .permissions:
             PermissionsSettingsView()
         case .module(let id):
-            if let view = registry.module(id)?.makeSettingsView() {
-                view
-            } else {
-                GeneralSettingsView()
-            }
+            // `shown` is a module page only when the module has settings.
+            registry.module(id)?.makeSettingsView()
         }
     }
 
     private var title: Text {
-        switch page ?? .general {
+        switch shown {
         case .general: Text("General")
         case .modules: Text("Modules")
         case .permissions: Text("Permissions")

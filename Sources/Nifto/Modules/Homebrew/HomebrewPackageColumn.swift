@@ -305,7 +305,8 @@ struct StateLabel: View {
         case .dependency:
             Text("Dependency").foregroundStyle(.secondary)
         case .notInstalled:
-            Text("Not installed").foregroundStyle(.tertiary)
+            // Secondary, as the other states: tertiary was hard to read (HIG › Color, contrast).
+            Text("Not installed").foregroundStyle(.secondary)
         }
     }
 }

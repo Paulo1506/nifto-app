@@ -12,14 +12,8 @@ import Testing
 @Suite("Homebrew hidden packages", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewHiddenPackagesTests {
 
-    private let store: TemporaryDefaults
-
-    init() throws {
-        store = try TemporaryDefaults()
-    }
-
     private func makeModule(_ brew: FakeBrew) -> HomebrewModule {
-        HomebrewModule(client: BrewClient(executable: brew.url), defaults: store.defaults)
+        HomebrewModule(client: BrewClient(executable: brew.url))
     }
 
     /// brew leaves sentry-cli out of `brew info --installed` without a word (its new name is in
