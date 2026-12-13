@@ -26,8 +26,16 @@ struct HomebrewRow: Identifiable, Hashable {
 
     /// "1.24", or "1.24 → 1.25" when an update is available.
     var versionText: String { newVersion.map { "\(version) → \($0)" } ?? version }
+}
 
-    var kindName: LocalizedStringResource { package.kind == .formula ? "Formula" : "Cask" }
+extension BrewPackageKind {
+    /// "Formula" or "Cask", as the list, the details and the confirmations show it.
+    var label: LocalizedStringResource {
+        switch self {
+        case .formula: "Formula"
+        case .cask: "Cask"
+        }
+    }
 }
 
 /// Which packages the list shows.
@@ -98,7 +106,7 @@ extension HomebrewModule {
     ) -> [HomebrewRow] {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         let versions = updateVersions
-        let results = searchResults.flatMap { $0.query == trimmed ? $0 : nil }
+        let results = shownResults(for: trimmed)
 
         let foundIDs = results?.foundIDs ?? []
         var rows = installed.filter { $0.matches(trimmed) || foundIDs.contains($0.id) }

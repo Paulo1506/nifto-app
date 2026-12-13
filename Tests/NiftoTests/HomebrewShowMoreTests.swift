@@ -12,14 +12,6 @@ import Testing
 @Suite("Homebrew search Show More", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewShowMoreTests {
 
-    private func makeModule(_ brew: FakeBrew) -> HomebrewModule {
-        HomebrewModule(client: BrewClient(executable: brew.url))
-    }
-
-    private static func formula(_ name: String, installed: Bool) -> String {
-        HomebrewSearchTests.formula(name, installed: installed)
-    }
-
     /// 30 names found: 25 show, the count says so, and Show More brings the rest without
     /// searching brew again (only their details are fetched). HIG Search fields: "Provide the
     /// most relevant search results first"; Notes ends a cut section with "Show More".
@@ -60,7 +52,7 @@ struct HomebrewShowMoreTests {
     /// counts only the others (32 found, 2 installed).
     @Test func showMoreCountsOnlyPackagesNotInstalled() async throws {
         let names = (1...32).map { "name\($0)" }
-        let installed = ["name1", "name2"].map { Self.formula($0, installed: true) }.joined(separator: ", ")
+        let installed = ["name1", "name2"].map { BrewScript.formula($0, installed: true) }.joined(separator: ", ")
         let brew = try FakeBrew(
             #"""
             case "$1 $2 $3" in
@@ -77,9 +69,7 @@ struct HomebrewShowMoreTests {
             "search --formula name") printf '\#(names.joined(separator: "\\n"))\n' ;;
             esac
             """#)
-        let module = makeModule(brew)
-        module.reload()
-        await module.waitUntilIdle()
+        let module = await loadedModule(brew)
         try #require(module.installed.count == 2)
         module.search("name")
         await module.waitUntilIdle()

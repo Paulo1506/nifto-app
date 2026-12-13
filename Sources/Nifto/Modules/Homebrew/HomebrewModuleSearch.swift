@@ -19,7 +19,7 @@ extension HomebrewModule {
         var installedFound: [BrewPackage] = []
         for kind in BrewPackageKind.allCases {
             installedFound += matches.all(kind).compactMap { installedPackage(named: $0, kind: kind) }
-            let missing = matches.first(limit, of: kind) { !isInstalled($0, kind: kind) }
+            let missing = matches.first(limit, of: kind, where: notInstalled(kind: kind))
             found += try await details(of: missing, kind: kind)
         }
         return SearchResults(
@@ -31,16 +31,27 @@ extension HomebrewModule {
     /// of it (or no search for them is on screen). Counts the names brew found, a tap's formula
     /// once; an alias and its formula count twice, and show as one row.
     func moreResults(query: String) -> MoreResults? {
-        let trimmed = query.trimmingCharacters(in: .whitespaces)
-        guard let results = searchResults, results.query == trimmed else { return nil }
+        guard let results = shownResults(for: query) else { return nil }
         var shown = 0
         var found = 0
         for kind in BrewPackageKind.allCases {
-            let notInstalled = { (name: String) in !self.isInstalled(name, kind: kind) }
-            shown += results.matches.first(results.limit, of: kind, where: notInstalled).count
-            found += results.matches.count(of: kind, where: notInstalled)
+            shown += results.matches.first(results.limit, of: kind, where: notInstalled(kind: kind)).count
+            found += results.matches.count(of: kind, where: notInstalled(kind: kind))
         }
         return shown < found ? MoreResults(shown: shown, found: found) : nil
+    }
+
+    /// The results on screen when they answer `query` as typed (spaces around it do not
+    /// count), or `nil` when they answer another search.
+    func shownResults(for query: String) -> SearchResults? {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        return searchResults?.query == trimmed ? searchResults : nil
+    }
+
+    /// Whether a name brew found for `kind` is not installed: the results show only those,
+    /// installed ones are already in the list above them.
+    private func notInstalled(kind: BrewPackageKind) -> (String) -> Bool {
+        { !self.isInstalled($0, kind: kind) }
     }
 
     /// Details of packages that are not installed. A name brew cannot describe (e.g. from a

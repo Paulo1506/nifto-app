@@ -41,7 +41,7 @@ struct HomebrewAnalyticsTests {
             case .fails: "on|off) echo 'Error: could not lock config file' >&2; exit 1 ;;"
             }
         return try FakeBrew(
-            HomebrewModuleTests.brewScript(
+            BrewScript.wgetOutdated(
                 #"""
                 analytics)
                   case "$2" in
@@ -52,11 +52,7 @@ struct HomebrewAnalyticsTests {
                 """#))
     }
 
-    private func makeModule(_ brew: FakeBrew) -> HomebrewModule {
-        HomebrewModule(client: BrewClient(executable: brew.url))
-    }
-
-    private func loadedModule(_ brew: FakeBrew) async -> HomebrewModule {
+    private func moduleWithAnalyticsRead(_ brew: FakeBrew) async -> HomebrewModule {
         let module = makeModule(brew)
         module.loadAnalytics()
         await module.waitUntilIdle()
@@ -80,7 +76,7 @@ struct HomebrewAnalyticsTests {
 
     @Test func turningAnalyticsOffRunsBrewThenReadsItBack() async throws {
         let brew = try fakeBrew(enabled: true)
-        let module = await loadedModule(brew)
+        let module = await moduleWithAnalyticsRead(brew)
 
         module.setAnalytics(false)
         // Shown at once, before brew answers.
@@ -99,7 +95,7 @@ struct HomebrewAnalyticsTests {
     @Test(arguments: [Write.ignores, .fails])
     func aChangeBrewDidNotMakeIsUndoneAndSaid(write: Write) async throws {
         let brew = try fakeBrew(enabled: true, write: write)
-        let module = await loadedModule(brew)
+        let module = await moduleWithAnalyticsRead(brew)
 
         module.setAnalytics(false)
         await module.waitUntilIdle()
@@ -114,7 +110,7 @@ struct HomebrewAnalyticsTests {
     /// The variable wins over `brew analytics on`: the switch stays off and nothing runs.
     @Test func aVariableThatKeepsAnalyticsOffIsNotFought() async throws {
         let brew = try fakeBrew(enabled: false, keptOff: true)
-        let module = await loadedModule(brew)
+        let module = await moduleWithAnalyticsRead(brew)
         #expect(module.analytics == .loaded(.keptOffByVariable))
         #expect(!module.canChangeAnalytics)
 
@@ -131,8 +127,8 @@ struct HomebrewAnalyticsTests {
     /// rest of the module works.
     @Test func anUnreadableAnswerIsSaidQuietly() async throws {
         let brew = try FakeBrew(
-            HomebrewModuleTests.brewScript("analytics) echo 'Analytics: maybe' ;;\nconfig) echo ok ;;"))
-        let module = await loadedModule(brew)
+            BrewScript.wgetOutdated("analytics) echo 'Analytics: maybe' ;;\nconfig) echo ok ;;"))
+        let module = await moduleWithAnalyticsRead(brew)
 
         #expect(module.analytics == .unreadable)
         #expect(!module.canChangeAnalytics)

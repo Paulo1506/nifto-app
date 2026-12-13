@@ -12,15 +12,11 @@ import Testing
 @Suite("Homebrew hidden packages", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewHiddenPackagesTests {
 
-    private func makeModule(_ brew: FakeBrew) -> HomebrewModule {
-        HomebrewModule(client: BrewClient(executable: brew.url))
-    }
-
     /// brew leaves sentry-cli out of `brew info --installed` without a word (its new name is in
     /// an untrusted tap); `brew list` still has it. jq is listed too, but brew can describe it.
     @Test func reloadFindsPackagesBrewHides() async throws {
         let brew = try FakeBrew(
-            HomebrewModuleTests.brewScript(
+            BrewScript.wgetOutdated(
                 #"list) if [ "$2" = --formula ]; then printf 'wget\ngetsentry/tools/sentry-cli\njq\n'; fi ;;"#,
                 before: #"""
                     if [ "$1 $3 $4" = "info --formula getsentry/tools/sentry-cli" ]; then
@@ -51,7 +47,7 @@ struct HomebrewHiddenPackagesTests {
         let gate = FileManager.default.temporaryDirectory.appending(path: "nifto-gate-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: gate) }
         let brew = try FakeBrew(
-            HomebrewModuleTests.brewScript(
+            BrewScript.wgetOutdated(
                 #"list) if [ "$2" = --formula ]; then printf 'wget\nsentry-cli\n'; fi ;;"#,
                 before: """
                     if [ "$1 $3 $4" = "info --formula sentry-cli" ]; then
@@ -59,9 +55,7 @@ struct HomebrewHiddenPackagesTests {
                       echo 'Error: Refusing to load formula sentry.' >&2; exit 1
                     fi
                     """))
-        let module = makeModule(brew)
-        module.reload()
-        await module.waitUntilIdle()
+        let module = await loadedModule(brew)
         #expect(module.hidden.map(\.ref.name) == ["sentry-cli"])
 
         // The second reload waits in its check for sentry-cli; turning the module off cancels it.
@@ -79,7 +73,7 @@ struct HomebrewHiddenPackagesTests {
 
     /// The list is still shown when the check for hidden packages fails.
     @Test func aFailedHiddenCheckKeepsTheList() async throws {
-        let brew = try FakeBrew(HomebrewModuleTests.brewScript("list) echo 'Error: boom' >&2; exit 1 ;;"))
+        let brew = try FakeBrew(BrewScript.wgetOutdated("list) echo 'Error: boom' >&2; exit 1 ;;"))
         let module = makeModule(brew)
 
         module.reload()
