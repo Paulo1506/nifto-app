@@ -9,7 +9,8 @@ import NiftoCore
 /// HIG (Alerts): ask only before an uncommon action that cannot be undone, with a title that
 /// "clearly and succinctly describes the situation". A health check changes nothing, and a pin
 /// or the analytics setting takes a fraction of a second (measured): stopped halfway, a pin
-/// leaves some packages pinned, which the list shows. None of them needs a question.
+/// leaves some packages pinned, which the list shows. None of them needs a question, nor does
+/// a service command (see below).
 ///
 /// The messages follow what brew does when interrupted: a formula gets its old version back,
 /// but a cask is not rolled back, so its app may be missing or half installed.
@@ -61,8 +62,44 @@ struct BrewStopQuestion {
         case .update:
             title = String(localized: "Stop updating Homebrew?")
             message = String(localized: "Homebrew keeps its current catalogue. You can update it again later.")
-        case .doctor, .pin, .unpin, .setAnalytics:
+        // Stopped halfway, a service command leaves the service in a state its details show once
+        // read again. Quitting still asks (`HomebrewModule.quitQuestion`): `stop` may wait up to
+        // 30 s, and `restart` as long as it takes.
+        case .doctor, .pin, .unpin, .setAnalytics, .service:
             return nil
         }
+    }
+}
+
+/// What quitting asks while a brew command runs: the same question as Stop, said for quitting.
+extension HomebrewModule {
+    /// A command that may leave something half done asks first, as Stop does; one that does
+    /// not (a health check), or one already stopping, is stopped without a question.
+    var quitQuestion: QuitQuestion? {
+        guard !session.isStopping, let write = session.runningWrite else { return nil }
+        if case .service(_, let names) = write.action { return Self.quitQuestion(forServicesOf: names) }
+        guard let question = BrewStopQuestion(write.action) else { return nil }
+        return QuitQuestion(
+            title: question.title,
+            message: String(localized: "Nifto stops the command first, as Control-C does in Terminal, then quits.")
+                + " "
+                + question.message
+        )
+    }
+
+    /// What quitting asks while a service command runs: `stop` may wait up to 30 s, `restart`
+    /// as long as it takes.
+    private static func quitQuestion(forServicesOf names: [String]) -> QuitQuestion {
+        // French makes the verb agree with the list: one key for one name, one for several.
+        let list = ListFormatter.localizedString(byJoining: names)
+        let left =
+            names.count == 1
+            ? String(localized: "The service of \(list) may be left stopped.")
+            : String(localized: "The services of \(list) may be left stopped.")
+        return QuitQuestion(
+            title: String(localized: "Stop the service command?"),
+            message: String(localized: "Nifto stops the command first, as Control-C does in Terminal, then quits.")
+                + " " + left
+        )
     }
 }

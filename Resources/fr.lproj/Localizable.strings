@@ -255,6 +255,50 @@
 "Nifto could not read this setting from Homebrew." = "Nifto n’a pas pu lire ce réglage de Homebrew.";
 "This is Homebrew's own setting: it also applies to brew in Terminal." = "C’est un réglage de Homebrew lui-même : il vaut aussi pour brew dans le Terminal.";
 
+/* Homebrew: services. Words from Apple's French: En cours (Script Monitor), Arrêté (Terminal),
+   Programmé (Maison), Démarrer (Moniteur d’activité), Redémarrer and Afficher l’historique (Éditeur de
+   script), Code d’arrêt (Terminal), pattern of "Ouvrir avec la session", Administrateur, Intervalle,
+   Programme. */
+"Services" = "Services";
+"Service" = "Service";
+"Running" = "En cours";
+"Stopped" = "Arrêté";
+"Error" = "Erreur";
+"Scheduled" = "Programmé";
+"service.state.unknown" = "Inconnu";
+"Administrator" = "Administrateur";
+"Service State" = "État du service";
+"Exit Code" = "Code d’arrêt";
+"Interval" = "Intervalle";
+"Schedule" = "Programme";
+"Start with the session" = "Démarrer avec la session";
+"Changing this option briefly restarts a running service; checking it starts a stopped service." = "Changer cette option redémarre brièvement un service en cours ; la cocher démarre un service arrêté.";
+"Start" = "Démarrer";
+"Restart" = "Redémarrer";
+"Show Log" = "Afficher l’historique";
+"Opens the log of the service" = "Ouvre l’historique du service";
+"The service has not written a log yet." = "Le service n’a pas encore écrit d’historique.";
+"The service still runs the previous version. Restart it to use the new one." = "Le service utilise encore l’ancienne version. Redémarrez-le pour utiliser la nouvelle.";
+"An administrator started this service: Nifto cannot control it. To stop it, run in Terminal:" = "Un administrateur a démarré ce service : Nifto ne peut pas le contrôler. Pour l’arrêter, exécutez dans le Terminal :";
+"Start ^[%lld Service](inflect: true)" = "Démarrer ^[%lld service](inflect: true)";
+"Stop ^[%lld Service](inflect: true)" = "Arrêter ^[%lld service](inflect: true)";
+"Restart Service" = "Redémarrer le service";
+"Show Service Log" = "Afficher l’historique du service";
+"^[%lld service](inflect: true) in error" = "^[%lld service en erreur](inflect: true)";
+"No Services" = "Aucun service";
+"A formula such as a database can run in the background as a service. Its state shows here." = "Une formule comme une base de données peut s’exécuter en arrière-plan sous forme de service. Son état s’affiche ici.";
+"Nifto could not read the services from Homebrew." = "Nifto n’a pas pu lire les services de Homebrew.";
+"The service of %@ did not change." = "Le service de %@ n’a pas changé.";
+"The services of %@ did not change." = "Les services de %@ n’ont pas changé.";
+"Stop the service command?" = "Arrêter la commande du service ?";
+"The service of %@ may be left stopped." = "Le service de %@ peut rester arrêté.";
+"The services of %@ may be left stopped." = "Les services de %@ peuvent rester arrêtés.";
+"Start Services" = "Démarrer les services";
+"Stop Services" = "Arrêter les services";
+"The service of %@ will be stopped, then %@ will be uninstalled." = "Le service de %1$@ sera arrêté, puis %2$@ sera désinstallé.";
+"The services of %@ will be stopped, then these formulae will be uninstalled." = "Les services de %@ seront arrêtés, puis ces formules seront désinstallées.";
+"An administrator started the service of %@: it stays loaded. To stop it, run in Terminal:" = "Un administrateur a démarré le service de %@ : il reste chargé. Pour l’arrêter, exécutez dans le Terminal :";
+
 /* Menu bar */
 "Find a Package…" = "Rechercher un paquet…";
 "Show Output" = "Afficher la sortie";

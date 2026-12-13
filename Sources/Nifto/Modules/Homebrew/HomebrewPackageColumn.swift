@@ -128,7 +128,11 @@ struct HomebrewPackageColumn: View {
                     keptInView.formIntersection(items.packageIDs)
                     follow(items, shown: rows.map(\.id), proxy: proxy)
                 }
-                .onChange(of: filter) { keptInView = [] }
+                .onChange(of: filter) { _, chosen in
+                    keptInView = []
+                    // A service may have stopped or crashed since the last read.
+                    if chosen == .services { model.readServices() }
+                }
                 .onChange(of: query) { keptInView = [] }
             }
         }
@@ -158,7 +162,7 @@ struct HomebrewPackageColumn: View {
     }
 
     private func packageRow(_ row: HomebrewRow) -> some View {
-        HomebrewPackageRow(row: row)
+        HomebrewPackageRow(row: row, showsService: filter == .services)
             .tag(HomebrewItem.package(row.id))
     }
 
@@ -168,6 +172,8 @@ struct HomebrewPackageColumn: View {
             Picker("Show", selection: $filter) {
                 Text("All").tag(HomebrewFilter.all)
                 Text("Updates (\(model.upgradable.count))").tag(HomebrewFilter.updates)
+                // No count: with one, the three segments did not fit the 280 pt list.
+                Text("Services").tag(HomebrewFilter.services)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -191,6 +197,8 @@ struct HomebrewPackageColumn: View {
             ProgressView()
         } else if filter == .updates, !isSearching {
             Text("Everything is up to date").foregroundStyle(.secondary)
+        } else if filter == .services, !isSearching {
+            ServicesEmptyState(content: model.services.content)
         } else if isSearching, model.isSearching {
             ProgressView()
         } else {
@@ -211,6 +219,7 @@ struct HomebrewPackageColumn: View {
                 .disabled(model.isBusy)
         }
         PinMenuItems(model: model, rows: rows)
+        ServiceMenuItems(model: model, rows: rows)
         if rows.count == 1, let homepage = rows.first?.package.homepage {
             Link(destination: homepage) { Text("Open Website") }
         }
@@ -218,6 +227,29 @@ struct HomebrewPackageColumn: View {
             Divider()
             Button("Uninstall…") { model.prepareUninstall(Set(installed.map(\.id))) }
                 .disabled(model.isBusy)
+        }
+    }
+}
+
+/// The Services filter with no row: not read yet, unreadable, or no formula has a service.
+private struct ServicesEmptyState: View {
+    let content: ServicesStore.Content
+
+    var body: some View {
+        switch content {
+        case .notRead:
+            ProgressView()
+        case .unreadable:
+            Text("Nifto could not read the services from Homebrew.").foregroundStyle(.secondary)
+        case .read:
+            VStack(spacing: 4) {
+                Text("No Services").foregroundStyle(.secondary)
+                Text("A formula such as a database can run in the background as a service. Its state shows here.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.vertical, 8)
         }
     }
 }

@@ -52,6 +52,7 @@ struct UninstallConfirmation: View {
         safeMessage
             .fixedSize(horizontal: false, vertical: true)
         pinnedNote
+        serviceNote
         uncheckedNote
         PackageBox {
             ForEach(plan.items) { item in
@@ -113,6 +114,33 @@ struct UninstallConfirmation: View {
         }
     }
 
+    /// brew uninstall leaves a service running and registered, out of sight: Nifto stops it
+    /// first, and says so here. One an administrator started stays loaded: the command
+    /// that stops it, to copy.
+    @ViewBuilder
+    private var serviceNote: some View {
+        let stopped = plan.servicesToStop
+        if stopped.count == 1, let name = stopped.first?.package.displayName {
+            Text("The service of \(name) will be stopped, then \(name) will be uninstalled.")
+                .fixedSize(horizontal: false, vertical: true)
+        } else if !stopped.isEmpty {
+            Text("The services of \(names(stopped)) will be stopped, then these formulae will be uninstalled.")
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        ForEach(plan.administratorServices) { item in
+            VStack(alignment: .leading, spacing: 4) {
+                administratorNote(item.package.displayName)
+                    .fixedSize(horizontal: false, vertical: true)
+                CommandToCopy(
+                    command: BrewService.administratorStopCommand(item.service?.name ?? item.package.displayName))
+            }
+        }
+    }
+
+    private func administratorNote(_ name: String) -> Text {
+        Text("An administrator started the service of \(name): it stays loaded. To stop it, run in Terminal:")
+    }
+
     // MARK: Some are needed by others
 
     @ViewBuilder
@@ -125,6 +153,7 @@ struct UninstallConfirmation: View {
         riskyMessage
             .fixedSize(horizontal: false, vertical: true)
         pinnedNote
+        serviceNote
         uncheckedNote
         PackageBox {
             ForEach(dependents, id: \.self) { name in

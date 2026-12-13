@@ -40,6 +40,8 @@ final class HomebrewModule: NiftoModule {
     let client: BrewClient
     /// Runs the commands shown in the output panel, one at a time, and holds the error banner.
     let session: BrewSession
+    /// The formulae's services, read with the packages.
+    let services: ServicesStore
     private(set) var brewVersion: String?
     private(set) var installed: [BrewPackage] = [] {
         didSet {
@@ -102,6 +104,7 @@ final class HomebrewModule: NiftoModule {
     init(client: BrewClient) {
         self.client = client
         self.session = BrewSession(client: client)
+        self.services = ServicesStore(client: client, session: session)
     }
 
     // MARK: NiftoModule
@@ -116,20 +119,6 @@ final class HomebrewModule: NiftoModule {
     func stop() {
         for task in tasks.values { task.cancel() }
         searchTask = nil
-    }
-
-    /// A command that may leave something half done asks first, as Stop does; one that does
-    /// not (a health check), or one already stopping, is stopped without a question.
-    var quitQuestion: QuitQuestion? {
-        guard !session.isStopping, let write = session.runningWrite,
-            let question = BrewStopQuestion(write.action)
-        else { return nil }
-        return QuitQuestion(
-            title: question.title,
-            message: String(localized: "Nifto stops the command first, as Control-C does in Terminal, then quits.")
-                + " "
-                + question.message
-        )
     }
 
     /// brew gets the interrupt, as with Control-C, and Nifto waits until it has cleaned up and
@@ -196,6 +185,7 @@ final class HomebrewModule: NiftoModule {
     /// Upgrades the given packages, or every outdated one when `packages` is empty.
     func upgrade(_ packages: [BrewPackageRef] = []) {
         let kinds = Set(packages.map(\.kind))
+        services.noteUpgrade(of: installedPackages(upgradedBy: packages))
         runPackageCommand {
             [try BrewWrite.upgrade(packages.map(\.name), kind: kinds.count == 1 ? kinds.first : nil)]
         }
@@ -231,7 +221,10 @@ final class HomebrewModule: NiftoModule {
     func confirmUninstall(includingNeeded: Bool) {
         guard let plan = uninstallPlan else { return }
         uninstallPlan = nil
-        runPackageCommand { try plan.writes(includingNeeded: includingNeeded) }
+        let toStop = plan.servicesToStop(includingNeeded: includingNeeded)
+        runPackageCommand(
+            onlyIf: { await $0.services.stopBeforeUninstall(toStop) },
+            { try plan.writes(includingNeeded: includingNeeded) })
     }
 
     /// Removes old versions and the cache, then the unused dependencies the last analysis
@@ -304,7 +297,11 @@ final class HomebrewModule: NiftoModule {
     /// first shows): it runs brew three times, in parallel.
     private func refresh(_ areas: BrewArea) async {
         if areas.contains(.homebrew) { brewVersion = nil }
-        if !areas.isDisjoint(with: [.packages, .outdated, .homebrew]) { await performReload() }
+        if !areas.isDisjoint(with: [.packages, .outdated, .homebrew]) {
+            await performReload()  // which reads the services too
+        } else if areas.contains(.services) {
+            await services.read()
+        }
         if areas.contains(.maintenance), cleanupPreview != nil { await performPreviewCleanup() }
         if areas.contains(.analytics) { await performLoadAnalytics() }
         // The search asked for runs again once the installed packages are read again, so the
@@ -336,8 +333,12 @@ final class HomebrewModule: NiftoModule {
         }
     }
 
-    /// Builds the commands (refusing an invalid name without running brew), then runs them.
-    private func runPackageCommand(_ commands: @escaping () throws -> [BrewWrite]) {
+    /// Builds the commands (refusing an invalid name without running brew), then runs them,
+    /// once `ready` said they can.
+    private func runPackageCommand(
+        onlyIf ready: @escaping (HomebrewModule) async -> Bool = { _ in true },
+        _ commands: @escaping () throws -> [BrewWrite]
+    ) {
         launch { module in
             let writes: [BrewWrite]
             do {
@@ -346,13 +347,15 @@ final class HomebrewModule: NiftoModule {
                 module.session.report(error)
                 return
             }
+            guard await ready(module) else { return }
             await module.perform(writes)
         }
     }
 
-    /// Starts a task the module keeps until it ends, or until `stop()` cancels it.
+    /// Starts a task the module keeps until it ends, or until `stop()` cancels it (also used by
+    /// the module's extensions in other files).
     @discardableResult
-    private func launch(_ work: @escaping (HomebrewModule) async -> Void) -> Task<Void, Never> {
+    func launch(_ work: @escaping (HomebrewModule) async -> Void) -> Task<Void, Never> {
         let id = UUID()
         let task = Task { [weak self] in
             guard let self else { return }
@@ -393,7 +396,8 @@ extension HomebrewModule {
             }
             async let packages = client.installedPackages()
             async let updates = client.outdatedPackages()
-            // The check for hidden packages runs while `outdated` (the slowest read) is awaited.
+            // Services (0.35 s) and hidden packages are read while `outdated`, the slowest, is awaited.
+            async let servicesRead: Void = services.read()
             async let listed = try? client.listedPackages()
             installed = try await packages
             let listedNames = await listed
@@ -401,6 +405,7 @@ extension HomebrewModule {
             outdated = try await updates
             lastUpdate = client.lastUpdate
             let hiddenFound = await found
+            await servicesRead
             // A reload replaced by a newer one leaves the note as it is.
             if !Task.isCancelled { hidden = hiddenFound }
         }
@@ -467,7 +472,7 @@ extension HomebrewModule {
         guard !Task.isCancelled else { return }
         uninstallPlan = UninstallPlan(
             items: packages.map {
-                UninstallPlan.Item(package: $0, size: measured[$0.id])
+                UninstallPlan.Item(package: $0, size: measured[$0.id], service: services.service(for: $0))
             },
             dependents: brewDependents,
             unchecked: unchecked

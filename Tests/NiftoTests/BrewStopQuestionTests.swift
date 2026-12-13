@@ -15,6 +15,8 @@ struct BrewStopQuestionTests {
         #expect(BrewStopQuestion(.pin) == nil)
         #expect(BrewStopQuestion(.unpin) == nil)
         #expect(BrewStopQuestion(.setAnalytics) == nil)
+        // A service is left in a state its details show once read again.
+        #expect(BrewStopQuestion(.service(.stop, ["colima"])) == nil)
     }
 
     /// Every command that changes something asks first.

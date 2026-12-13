@@ -43,10 +43,12 @@ struct BrewWriteTests {
         // Installing or removing changes what a search shows as installed or to install, and
         // what cleanup would free (old versions, dependencies nothing uses any more).
         let packagesChanged = packagesAndUpdates.union([.maintenance, .search])
+        // A formula installed, upgraded or removed may bring or take away a service.
+        let formulaChanged = packagesChanged.union(.services)
         // An upgrade leaves the old version behind, and may install a new dependency.
-        #expect(try BrewWrite.upgrade(["wget"], kind: .formula).changes == packagesChanged)
-        #expect(try BrewWrite.install("wget", kind: .formula).changes == packagesChanged)
-        #expect(try BrewWrite.uninstall(["wget"], kind: .formula).changes == packagesChanged)
+        #expect(try BrewWrite.upgrade(["wget"], kind: .formula).changes == formulaChanged)
+        #expect(try BrewWrite.install("wget", kind: .formula).changes == formulaChanged)
+        #expect(try BrewWrite.uninstall(["wget"], kind: .formula).changes == formulaChanged)
         #expect(BrewWrite.cleanup(pruneAllCache: false).changes == .maintenance)
         #expect(BrewWrite.autoremove.changes == packagesChanged)
         // A new catalogue changes which packages are outdated, brew's own version, and what a
@@ -58,6 +60,7 @@ struct BrewWriteTests {
         #expect(try BrewWrite.unpin(["wget"], kind: .formula).changes == packagesAndUpdates)
         // Homebrew's analytics setting, and nothing else.
         #expect(BrewWrite.analytics(enabled: false).changes == .analytics)
+        #expect(try BrewWrite.service(.restart, ["colima"]).changes == .services)
     }
 
     /// `brew doctor` exits with 1 when it only has warnings: a result, not a failure.

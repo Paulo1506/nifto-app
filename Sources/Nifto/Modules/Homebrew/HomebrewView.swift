@@ -16,6 +16,9 @@ struct HomebrewView: View {
     @FocusState private var searchFocused: Bool
     @State private var filter: HomebrewFilter = .all
     @State private var selection: Set<HomebrewItem> = [.overview]
+    /// The window is in front: coming back to it reads the services again (one may have
+    /// stopped or crashed outside Nifto).
+    @Environment(\.appearsActive) private var appearsActive
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,8 +36,12 @@ struct HomebrewView: View {
                 Divider()
 
                 VStack(spacing: 0) {
-                    HomebrewDetailColumn(model: model, selection: $selection)
-                        .frame(maxHeight: .infinity)
+                    HomebrewDetailColumn(model: model, selection: $selection) { shown in
+                        filter = .services
+                        let ids = model.packageIDs(of: shown)
+                        selection = ids.isEmpty ? [.overview] : Set(ids.map(HomebrewItem.package))
+                    }
+                    .frame(maxHeight: .infinity)
                     if showsOutput {
                         Divider()
                         BrewOutputPanel(session: model.session)
@@ -51,6 +58,9 @@ struct HomebrewView: View {
         .searchFocused($searchFocused)
         // Another module or a closed window: no field shows the search, no command reruns it.
         .onDisappear { model.clearSearch() }
+        .onChange(of: appearsActive) { _, active in
+            if active { model.readServices() }
+        }
         // Searching brew takes a moment: wait until typing pauses, and restart on each change.
         .task(id: query) {
             guard !query.trimmingCharacters(in: .whitespaces).isEmpty else {
