@@ -78,6 +78,9 @@ struct UninstallPlan: Identifiable {
         return servicesToStop.filter { confirmed.contains($0.id) }.compactMap(\.service)
     }
 
+    /// Unlike the service controls (`BrewServiceControl.controls`), an unknown state is stopped
+    /// too: brew stops a loaded service whatever its status (`Cli.stop` reads `loaded?`, not the
+    /// status), and the confirmation says it will be stopped.
     private static func canStop(_ service: BrewService) -> Bool { service.status != .administrator }
 
     /// Selected packages that are pinned: brew refuses to uninstall them, so they are unpinned

@@ -150,9 +150,10 @@ public enum BrewServiceControl: Sendable {
 
     /// The brew commands for several services at once: those that need the same commands share
     /// them (`brew services stop a b`), in the order the services come. The services it does not
-    /// apply to are left out. `restart` names one service each: once one target was stopped,
-    /// brew runs every target with `run` (`restart.rb`, `Cli.run(targets, …) if ran.present?`),
-    /// which would unregister a registered one named beside it.
+    /// apply to are left out. `restart` names one service each: when one target is loaded
+    /// without its file (started with `run`, `ran` in `restart.rb`), brew runs every target with
+    /// `run` (`Cli.run(targets, …) if ran.present?`), which would unregister a registered one
+    /// named beside it.
     public func writes(for services: [BrewService]) throws -> [BrewWrite] {
         var groups: [(commands: [BrewServiceCommand], names: [String])] = []
         for service in services {

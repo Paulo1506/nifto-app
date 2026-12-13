@@ -154,9 +154,15 @@ struct ServiceLogButton: View {
     let service: BrewService
     let title: LocalizedStringResource
 
+    /// The service, if it has written the log shown: the context menu hides the item otherwise.
+    static func existingLog(of service: BrewService) -> BrewService? {
+        guard let path = service.shownLogPath, FileManager.default.fileExists(atPath: path) else { return nil }
+        return service
+    }
+
     var body: some View {
         let url = service.shownLogPath.map { URL(filePath: $0) }
-        let exists = url.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+        let exists = Self.existingLog(of: service) != nil
         Button {
             if let url { NSWorkspace.shared.open(url) }
         } label: {
@@ -234,8 +240,8 @@ struct ServiceMenuItems: View {
         let toStart = services.filter(BrewServiceControl.start.applies)
         let toStop = services.filter(BrewServiceControl.stop.applies)
         let toRestart = services.filter(BrewServiceControl.restart.applies)
-        // The log alone, for one service Nifto does not control, still needs its divider.
-        if !controlled.isEmpty || services.count == 1 {
+        let log = services.count == 1 ? services.first.flatMap(ServiceLogButton.existingLog(of:)) : nil
+        if !controlled.isEmpty || log != nil {
             Divider()
         }
         if !toStart.isEmpty {
@@ -250,9 +256,7 @@ struct ServiceMenuItems: View {
             Button("Restart Service") { model.control(.restart, [service]) }
                 .disabled(model.isBusy)
         }
-        if services.count == 1, let service = services.first,
-            let path = service.shownLogPath, FileManager.default.fileExists(atPath: path)
-        {
+        if let service = log {
             ServiceLogButton(service: service, title: "Show Service Log")
         }
     }
