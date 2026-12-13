@@ -282,6 +282,8 @@
 "An administrator started this service: Nifto cannot control it. To stop it, run in Terminal:" = "Un administrateur a démarré ce service : Nifto ne peut pas le contrôler. Pour l’arrêter, exécutez dans le Terminal :";
 "Start ^[%lld Service](inflect: true)" = "Démarrer ^[%lld service](inflect: true)";
 "Stop ^[%lld Service](inflect: true)" = "Arrêter ^[%lld service](inflect: true)";
+"Start Service" = "Démarrer le service";
+"Stop Service" = "Arrêter le service";
 "Restart Service" = "Redémarrer le service";
 "Show Service Log" = "Afficher l’historique du service";
 "^[%lld service](inflect: true) in error" = "^[%lld service en erreur](inflect: true)";

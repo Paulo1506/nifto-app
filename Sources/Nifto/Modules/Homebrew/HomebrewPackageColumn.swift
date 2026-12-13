@@ -219,10 +219,12 @@ struct HomebrewPackageColumn: View {
                 .disabled(model.isBusy)
         }
         PinMenuItems(model: model, rows: rows)
-        ServiceMenuItems(model: model, rows: rows)
         if rows.count == 1, let homepage = rows.first?.package.homepage {
             Link(destination: homepage) { Text("Open Website") }
         }
+        // Last before Uninstall, in a group of its own: the service commands act on the
+        // service, not on the package.
+        ServiceMenuItems(model: model, rows: rows)
         if !installed.isEmpty {
             Divider()
             Button("Uninstall…") { model.prepareUninstall(Set(installed.map(\.id))) }
