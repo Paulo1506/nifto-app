@@ -199,7 +199,7 @@ private struct PackageDetails: View {
     @ViewBuilder
     private var facts: some View {
         LabeledContent("Version") { Text(verbatim: row.versionText).monospacedDigit() }
-        LabeledContent("Type") { Text(row.kindName) }
+        LabeledContent("Type") { Text(row.package.kind.label) }
         if let license = package.details.license {
             LabeledContent("License") { Text(verbatim: license) }
         }

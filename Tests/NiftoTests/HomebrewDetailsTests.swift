@@ -40,13 +40,6 @@ struct HomebrewDetailsTests {
         esac
         """#
 
-    private func loadedModule(_ brew: FakeBrew) async -> HomebrewModule {
-        let module = HomebrewModule(client: BrewClient(executable: brew.url))
-        module.reload()
-        await module.waitUntilIdle()
-        return module
-    }
-
     /// A dependency clicked in the details may be hidden by the search or the Updates filter:
     /// the details still find it, with its state and version.
     @Test func findsTheSelectedRowWhateverTheListShows() async throws {

@@ -41,13 +41,6 @@ struct HomebrewPackageListTests {
         esac
         """#
 
-    private func loadedModule(_ brew: FakeBrew) async -> HomebrewModule {
-        let module = HomebrewModule(client: BrewClient(executable: brew.url))
-        module.reload()
-        await module.waitUntilIdle()
-        return module
-    }
-
     // MARK: The list
 
     /// What needs attention comes first: updates, then what the user installed, then dependencies.

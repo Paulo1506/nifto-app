@@ -12,27 +12,21 @@ import Testing
 @Suite("Homebrew search over time", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewSearchChangesTests {
 
-    private func makeModule(_ brew: FakeBrew) -> HomebrewModule {
-        HomebrewModule(client: BrewClient(executable: brew.url))
-    }
-
-    private static func formula(_ name: String, installed: Bool) -> String {
-        HomebrewSearchTests.formula(name, installed: installed)
-    }
-
     // MARK: A search shown while packages change
 
     /// foo is installed while the flag file exists (pinned if `pinned`); `brew uninstall`
     /// removes it, as brew would.
     private static func changingScript(flag: URL, pinned: Bool = false) -> String {
-        let installed = formula("foo", installed: true).replacing(#""pinned": false"#, with: #""pinned": \#(pinned)"#)
+        let installed = BrewScript.formula("foo", installed: true).replacing(
+            #""pinned": false"#, with: #""pinned": \#(pinned)"#)
+        let notInstalled = BrewScript.formula("foo", installed: false)
         return #"""
             case "$1 $2 $3" in
             "info --json=v2 --installed")
               if [ -e '\#(flag.path)' ]
               then echo '{"formulae": [\#(installed)], "casks": []}'
               else echo '{"formulae": [], "casks": []}'; fi ;;
-            "info --json=v2 --formula") echo '{"formulae": [\#(formula("foo", installed: false))], "casks": []}' ;;
+            "info --json=v2 --formula") echo '{"formulae": [\#(notInstalled)], "casks": []}' ;;
             "outdated --json=v2 "*) echo '{"formulae": [], "casks": []}' ;;
             "search --formula foo") echo 'foo' ;;
             "uninstall --formula foo") rm -f '\#(flag.path)' ;;
@@ -48,9 +42,7 @@ struct HomebrewSearchChangesTests {
         try Data().write(to: flag)
         defer { try? FileManager.default.removeItem(at: flag) }
         let brew = try FakeBrew(Self.changingScript(flag: flag, pinned: true))
-        let module = makeModule(brew)
-        module.reload()
-        await module.waitUntilIdle()
+        let module = await loadedModule(brew)
         module.search("foo")
         await module.waitUntilIdle()
         try #require(module.rows(query: "foo", filter: .all).map(\.state) == [.installed])
@@ -73,9 +65,7 @@ struct HomebrewSearchChangesTests {
         try Data().write(to: flag)
         defer { try? FileManager.default.removeItem(at: flag) }
         let brew = try FakeBrew(Self.changingScript(flag: flag))
-        let module = makeModule(brew)
-        module.reload()
-        await module.waitUntilIdle()
+        let module = await loadedModule(brew)
         module.search("foo")
         await module.waitUntilIdle()
 
@@ -100,7 +90,7 @@ struct HomebrewSearchChangesTests {
         case "$1 $2 $3" in
         "info --json=v2 --installed")
           if [ -e '\#(flag.path)' ]
-          then echo '{"formulae": [\#(formula("foo", installed: true))], "casks": []}'
+          then echo '{"formulae": [\#(BrewScript.formula("foo", installed: true))], "casks": []}'
           else echo '{"formulae": [], "casks": []}'; fi ;;
         "info --json=v2 --formula")
           shift 3; printf '{"formulae": ['; sep=''
@@ -130,9 +120,7 @@ struct HomebrewSearchChangesTests {
             try? FileManager.default.removeItem(at: gate)
         }
         let brew = try FakeBrew(Self.slowScript(flag: flag, gate: gate))
-        let module = makeModule(brew)
-        module.reload()
-        await module.waitUntilIdle()
+        let module = await loadedModule(brew)
         module.search("foo")
         await module.waitUntilIdle()
         module.prepareUninstall(["formula:foo"])
@@ -163,9 +151,7 @@ struct HomebrewSearchChangesTests {
         try Data().write(to: flag)
         defer { try? FileManager.default.removeItem(at: flag) }
         let brew = try FakeBrew(Self.slowScript(flag: flag))
-        let module = makeModule(brew)
-        module.reload()
-        await module.waitUntilIdle()
+        let module = await loadedModule(brew)
         module.search("foo")
         await module.waitUntilIdle()
         module.clearSearch()
@@ -254,13 +240,14 @@ struct HomebrewSearchChangesTests {
     @Test func turningTheModuleOffDuringTheReloadRunsNoSearch() async throws {
         let gate = FileManager.default.temporaryDirectory.appendingPathComponent("nifto-gate-\(UUID())")
         defer { try? FileManager.default.removeItem(at: gate) }
+        let bar = BrewScript.formula("bar", installed: false)
         let brew = try FakeBrew(
             #"""
             case "$1 $2 $3" in
             "info --json=v2 --installed")
               if [ -e '\#(gate.path)' ]; then sleep 30; fi
               echo '{"formulae": [], "casks": []}' ;;
-            "info --json=v2 --formula") echo '{"formulae": [\#(Self.formula("bar", installed: false))], "casks": []}' ;;
+            "info --json=v2 --formula") echo '{"formulae": [\#(bar)], "casks": []}' ;;
             "outdated --json=v2 "*) echo '{"formulae": [], "casks": []}' ;;
             "search --formula bar") echo 'bar' ;;
             esac

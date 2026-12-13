@@ -12,27 +12,8 @@ import Testing
 @Suite("HomebrewModule", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewModuleTests {
 
-    /// Answers the read commands like a real brew with one outdated formula (wget).
-    /// `extra` handles the other subcommands (`case` branches); `before` runs first, to
-    /// answer some calls differently (it must `exit` when it answers).
-    static func brewScript(_ extra: String = "", before: String = "") -> String {
-        before + "\n" + #"""
-            case "$1" in
-            --version) echo 'Homebrew 4.6.0' ;;
-            info) echo '{"formulae": [{"name": "wget", "full_name": "wget", "desc": "Downloader", "homepage": null,
-              "versions": {"stable": "1.25"}, "installed": [{"version": "1.24", "installed_on_request": true}],
-              "outdated": true, "pinned": false}], "casks": []}' ;;
-            outdated) echo '{"formulae": [{"name": "wget", "installed_versions": ["1.24"],
-              "current_version": "1.25", "pinned": false}], "casks": []}' ;;
-            """# + extra + "\nesac"
-    }
-
-    private func makeModule(_ brew: FakeBrew) -> HomebrewModule {
-        HomebrewModule(client: BrewClient(executable: brew.url))
-    }
-
     @Test func reloadLoadsInstalledAndOutdatedPackages() async throws {
-        let brew = try FakeBrew(Self.brewScript())
+        let brew = try FakeBrew(BrewScript.wgetOutdated())
         let module = makeModule(brew)
 
         module.reload()
@@ -50,7 +31,7 @@ struct HomebrewModuleTests {
 
     @Test func doctorWithWarningsIsNotAFailure() async throws {
         let brew = try FakeBrew(
-            Self.brewScript("doctor) echo 'Warning: Some installed formulae are deprecated.'; exit 1 ;;"))
+            BrewScript.wgetOutdated("doctor) echo 'Warning: Some installed formulae are deprecated.'; exit 1 ;;"))
         let module = makeModule(brew)
 
         module.doctor()
@@ -64,7 +45,7 @@ struct HomebrewModuleTests {
     }
 
     @Test func doctorWithNothingToReportSaysSo() async throws {
-        let brew = try FakeBrew(Self.brewScript("doctor) echo 'Your system is ready to brew.' ;;"))
+        let brew = try FakeBrew(BrewScript.wgetOutdated("doctor) echo 'Your system is ready to brew.' ;;"))
         let module = makeModule(brew)
 
         module.doctor()
@@ -77,7 +58,7 @@ struct HomebrewModuleTests {
 
     @Test func aKnownFailureIsExplained() async throws {
         let brew = try FakeBrew(
-            Self.brewScript(
+            BrewScript.wgetOutdated(
                 "uninstall) echo 'Error: Refusing to uninstall because it is required by curl' >&2; exit 1 ;;")
         )
         let module = makeModule(brew)
@@ -103,7 +84,7 @@ struct HomebrewModuleTests {
     }
 
     @Test func onlyOneCommandRunsAtATime() async throws {
-        let brew = try FakeBrew(Self.brewScript("upgrade) sleep 1 ;;"))
+        let brew = try FakeBrew(BrewScript.wgetOutdated("upgrade) sleep 1 ;;"))
         let module = makeModule(brew)
 
         module.upgrade([wget])
@@ -115,7 +96,7 @@ struct HomebrewModuleTests {
     }
 
     @Test func turningTheModuleOffCancelsWithoutAnError() async throws {
-        let brew = try FakeBrew(Self.brewScript("upgrade) sleep 30 ;;"))
+        let brew = try FakeBrew(BrewScript.wgetOutdated("upgrade) sleep 30 ;;"))
         let module = makeModule(brew)
 
         module.upgrade([wget])
@@ -152,7 +133,7 @@ struct HomebrewModuleTests {
 
     /// Quitting during a command that may leave something half done asks first, naming it.
     @Test func quittingDuringAnUpgradeAsksFirst() async throws {
-        let brew = try FakeBrew(Self.brewScript("upgrade) sleep 30 ;;"))
+        let brew = try FakeBrew(BrewScript.wgetOutdated("upgrade) sleep 30 ;;"))
         let module = makeModule(brew)
         #expect(module.quitQuestion == nil)
 
@@ -170,7 +151,7 @@ struct HomebrewModuleTests {
 
     /// A health check changes nothing: Nifto stops it and quits without asking.
     @Test func quittingDuringAHealthCheckDoesNotAsk() async throws {
-        let brew = try FakeBrew(Self.brewScript("doctor) sleep 30 ;;"))
+        let brew = try FakeBrew(BrewScript.wgetOutdated("doctor) sleep 30 ;;"))
         let module = makeModule(brew)
 
         module.doctor()
@@ -187,7 +168,7 @@ struct HomebrewModuleTests {
     /// finishes its cleanup first. Without it, brew ran on alone after Nifto quit.
     @Test func quittingWaitsUntilBrewHasCleanedUp() async throws {
         let brew = try FakeBrew(
-            Self.brewScript("upgrade) trap 'echo cleaning; sleep 0.5; exit 130' INT; echo ready; sleep 30 ;;"))
+            BrewScript.wgetOutdated("upgrade) trap 'echo cleaning; sleep 0.5; exit 130' INT; echo ready; sleep 30 ;;"))
         let module = makeModule(brew)
         module.upgrade([wget])
         try #require(try await waitUntil { module.session.output.text.contains("ready") })
@@ -206,7 +187,7 @@ struct HomebrewModuleTests {
     /// without the user pressing Reload.
     @Test(arguments: PackageAction.allCases)
     func aSuccessfulPackageCommandReloadsTheLists(_ action: PackageAction) async throws {
-        let brew = try FakeBrew(Self.brewScript())
+        let brew = try FakeBrew(BrewScript.wgetOutdated())
         let module = makeModule(brew)
 
         await action.run(on: module)
@@ -222,7 +203,7 @@ struct HomebrewModuleTests {
 
     /// The output panel shows which command produced the lines below it.
     @Test func theOutputStartsWithTheCommandLine() async throws {
-        let brew = try FakeBrew(Self.brewScript("upgrade) echo 'Upgrading wget' ;;"))
+        let brew = try FakeBrew(BrewScript.wgetOutdated("upgrade) echo 'Upgrading wget' ;;"))
         let module = makeModule(brew)
 
         module.upgrade([wget])
@@ -235,7 +216,7 @@ struct HomebrewModuleTests {
     /// An old error must not stay on screen once a new command has worked.
     @Test func aNewCommandClearsThePreviousError() async throws {
         let brew = try FakeBrew(
-            Self.brewScript(
+            BrewScript.wgetOutdated(
                 "uninstall) echo 'Error: Refusing to uninstall because it is required by curl' >&2; exit 1 ;;")
         )
         let module = makeModule(brew)
@@ -252,7 +233,7 @@ struct HomebrewModuleTests {
     /// "Delete every downloaded file" is opt-in: `--prune=all` is passed only when it is on.
     @Test(arguments: [true, false])
     func cleanupPrunesTheWholeCacheOnlyWhenAsked(_ pruneAll: Bool) async throws {
-        let brew = try FakeBrew(Self.brewScript())
+        let brew = try FakeBrew(BrewScript.wgetOutdated())
         let module = makeModule(brew)
         module.previewCleanup()  // the user sees the analysis before cleaning up
         await module.waitUntilIdle()
@@ -274,7 +255,7 @@ struct HomebrewModuleTests {
     /// confirmation offers to delete every downloaded file.
     @Test func onlyDownloadedFilesStillLeaveSomethingToCleanUp() async throws {
         let brew = try FakeBrew(
-            Self.brewScript(
+            BrewScript.wgetOutdated(
                 #"""
                 cleanup) if [ "$3" = --prune=all ]; then
                   echo 'Would remove: /cache/wget--1.24.tar.gz (2MB)'
@@ -295,7 +276,7 @@ struct HomebrewModuleTests {
     /// one on screen.
     @Test func aFailedReadLeavesNoHalfAnalysis() async throws {
         let brew = try FakeBrew(
-            Self.brewScript(#"cleanup) if [ "$3" = --prune=all ]; then echo 'Error: boom' >&2; exit 1; fi ;;"#))
+            BrewScript.wgetOutdated(#"cleanup) if [ "$3" = --prune=all ]; then echo 'Error: boom' >&2; exit 1; fi ;;"#))
         let module = makeModule(brew)
 
         module.previewCleanup()
@@ -310,7 +291,7 @@ struct HomebrewModuleTests {
 
     /// Nothing at all: the button stays off.
     @Test func anEmptyCacheLeavesNothingToCleanUp() async throws {
-        let brew = try FakeBrew(Self.brewScript())
+        let brew = try FakeBrew(BrewScript.wgetOutdated())
         let module = makeModule(brew)
 
         module.previewCleanup()
@@ -326,7 +307,7 @@ struct HomebrewModuleTests {
     /// One button: `brew update` (Homebrew and its catalogue), then the lists are read again,
     /// so the updates shown are measured against the fresh catalogue.
     @Test func updateHomebrewRefreshesTheCatalogueThenTheLists() async throws {
-        let brew = try FakeBrew(Self.brewScript("update) echo 'Already up-to-date.' ;;"))
+        let brew = try FakeBrew(BrewScript.wgetOutdated("update) echo 'Already up-to-date.' ;;"))
         let module = makeModule(brew)
 
         module.updateHomebrew()
@@ -343,7 +324,8 @@ struct HomebrewModuleTests {
     /// A failed `brew update` may still have updated part of Homebrew: the lists are read
     /// again (they show what is really there), and the error stays on screen.
     @Test func aFailedUpdateKeepsItsErrorAndReloads() async throws {
-        let brew = try FakeBrew(Self.brewScript("update) echo 'fatal: unable to access github.com' >&2; exit 1 ;;"))
+        let brew = try FakeBrew(
+            BrewScript.wgetOutdated("update) echo 'fatal: unable to access github.com' >&2; exit 1 ;;"))
         let module = makeModule(brew)
 
         module.updateHomebrew()
@@ -356,8 +338,6 @@ struct HomebrewModuleTests {
         withExtendedLifetime(brew) {}
     }
 }
-
-let wget = BrewPackageRef(name: "wget", kind: .formula)
 
 /// Selects wget, prepares its removal, then confirms it, as the user would.
 @MainActor

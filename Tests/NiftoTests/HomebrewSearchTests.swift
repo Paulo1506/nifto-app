@@ -12,15 +12,11 @@ import Testing
 @Suite("Homebrew search", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewSearchTests {
 
-    private func makeModule(_ brew: FakeBrew) -> HomebrewModule {
-        HomebrewModule(client: BrewClient(executable: brew.url))
-    }
-
     /// A search lists what is not installed, with details fetched for each kind (one call per
     /// kind); what is installed is already in the list.
     @Test func searchFetchesTheDetailsOfWhatIsNotInstalled() async throws {
         let brew = try FakeBrew(
-            HomebrewModuleTests.brewScript(
+            BrewScript.wgetOutdated(
                 #"""
                 search) case "$2" in
                   --formula) printf 'wget\nwget2\n' ;;
@@ -38,9 +34,7 @@ struct HomebrewSearchTests {
                       exit 0
                     fi
                     """#))
-        let module = makeModule(brew)
-        module.reload()
-        await module.waitUntilIdle()
+        let module = await loadedModule(brew)
 
         module.search("wget")
         await module.waitUntilIdle()
@@ -57,7 +51,7 @@ struct HomebrewSearchTests {
     /// A name brew cannot describe (e.g. from a tap it refuses to load) still shows.
     @Test func aResultWithoutDetailsStillShows() async throws {
         let brew = try FakeBrew(
-            HomebrewModuleTests.brewScript(
+            BrewScript.wgetOutdated(
                 #"""
                 search) case "$2" in --formula) echo 'mytap/tools/thing' ;; esac ;;
                 """#,
@@ -79,7 +73,7 @@ struct HomebrewSearchTests {
     /// Results must not stay on screen under a query they do not match (e.g. one character).
     @Test func anInvalidQueryClearsTheResults() async throws {
         let brew = try FakeBrew(
-            HomebrewModuleTests.brewScript(#"search) if [ "$2" = --formula ]; then echo "$3"; fi ;;"#))
+            BrewScript.wgetOutdated(#"search) if [ "$2" = --formula ]; then echo "$3"; fi ;;"#))
         let module = makeModule(brew)
         module.search("wget")
         await module.waitUntilIdle()
@@ -98,7 +92,7 @@ struct HomebrewSearchTests {
     /// name search but by its short name in the description search: one package, listed once.
     @Test func aPackageBothSearchesFindIsListedOnce() async throws {
         let brew = try FakeBrew(
-            HomebrewModuleTests.brewScript(
+            BrewScript.wgetOutdated(
                 #"""
                 search) case "$2 $3" in
                   "--formula pdf") echo 'user/tap/pdftool' ;;
@@ -141,9 +135,7 @@ struct HomebrewSearchTests {
             outdated) echo '{"formulae": [], "casks": []}' ;;
             esac
             """#)
-        let module = makeModule(brew)
-        module.reload()
-        await module.waitUntilIdle()
+        let module = await loadedModule(brew)
         try #require(module.installed.count == 2)
 
         #expect(module.isInstalled("wget", kind: .formula))
@@ -157,34 +149,27 @@ struct HomebrewSearchTests {
 
     // MARK: What brew found stays in the list
 
-    /// A formula record for `info`, installed or not.
-    static func formula(_ name: String, installed: Bool) -> String {
-        let versions = installed ? #"[{"version": "1", "installed_on_request": true}]"# : "[]"
-        return #"{"name": "\#(name)", "full_name": "\#(name)", "desc": "Async I/O lib", "homepage": null, "#
-            + #""versions": {"stable": "1"}, "installed": \#(versions), "outdated": false, "pinned": false}"#
-    }
-
     /// Installed from the results of a description search: the row stays, now installed. Its
     /// description does not contain "async io" as typed, and brew found it when it was not
     /// installed yet.
     @Test func aResultInstalledFromTheListStaysInIt() async throws {
         let flag = FileManager.default.temporaryDirectory.appendingPathComponent("nifto-installed-\(UUID())")
         defer { try? FileManager.default.removeItem(at: flag) }
+        let installed = BrewScript.formula("foo", installed: true)
+        let notInstalled = BrewScript.formula("foo", installed: false)
         let brew = try FakeBrew(
             #"""
             case "$1 $2 $3" in
             "info --json=v2 --installed")
               if [ -e '\#(flag.path)' ]
-              then echo '{"formulae": [\#(Self.formula("foo", installed: true))], "casks": []}'
+              then echo '{"formulae": [\#(installed)], "casks": []}'
               else echo '{"formulae": [], "casks": []}'; fi ;;
-            "info --json=v2 --formula") echo '{"formulae": [\#(Self.formula("foo", installed: false))], "casks": []}' ;;
+            "info --json=v2 --formula") echo '{"formulae": [\#(notInstalled)], "casks": []}' ;;
             "outdated --json=v2 "*) echo '{"formulae": [], "casks": []}' ;;
             "search --desc --formula") printf '==> Formulae\nfoo: Async I/O lib\n' ;;
             esac
             """#)
-        let module = makeModule(brew)
-        module.reload()
-        await module.waitUntilIdle()
+        let module = await loadedModule(brew)
         module.search("async io")
         await module.waitUntilIdle()
         try #require(module.rows(query: "async io", filter: .all).map(\.state) == [.notInstalled])
@@ -206,14 +191,12 @@ struct HomebrewSearchTests {
             #"""
             case "$1 $2 $3" in
             "info --json=v2 --installed"|"info --json=v2 --formula")
-              echo '{"formulae": [\#(Self.formula("python@3.15", installed: true))], "casks": []}' ;;
+              echo '{"formulae": [\#(BrewScript.formula("python@3.15", installed: true))], "casks": []}' ;;
             "outdated --json=v2 "*) echo '{"formulae": [], "casks": []}' ;;
             "search --formula python3") echo 'python3' ;;
             esac
             """#)
-        let module = makeModule(brew)
-        module.reload()
-        await module.waitUntilIdle()
+        let module = await loadedModule(brew)
 
         module.search("python3")
         await module.waitUntilIdle()

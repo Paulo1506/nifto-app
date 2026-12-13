@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Foundation
+import Testing
+
+@testable import NiftoCore
+
+@Suite("BrewClient")
+struct BrewClientTests {
+
+    @Test func locatesAppleSiliconFirst() {
+        let client = BrewClient.locate { _ in true }
+        #expect(client?.executable.path == "/opt/homebrew/bin/brew")
+    }
+
+    @Test func fallsBackToIntelLocation() {
+        let client = BrewClient.locate { $0 == "/usr/local/bin/brew" }
+        #expect(client?.executable.path == "/usr/local/bin/brew")
+    }
+
+    @Test func returnsNilWithoutBrew() {
+        #expect(BrewClient.locate { _ in false } == nil)
+    }
+
+    @Test func environmentDisablesInteractivity() {
+        let env = BrewClient(executable: URL(fileURLWithPath: "/opt/homebrew/bin/brew")).environment
+        #expect(env["PATH"]?.hasPrefix("/opt/homebrew/bin:") == true)
+        #expect(env["HOMEBREW_NO_AUTO_UPDATE"] == "1")
+        #expect(env["NONINTERACTIVE"] == "1")
+    }
+
+    /// `brew update` fetches Homebrew's git repository: its FETCH_HEAD dates the last update.
+    /// The repository is the prefix on Apple Silicon, `<prefix>/Homebrew` on Intel.
+    @Test(arguments: [".git", "Homebrew/.git"])
+    func lastUpdateReadsTheRepositoryFetchDate(_ gitFolder: String) throws {
+        let prefix = FileManager.default.temporaryDirectory.appending(path: "brew-prefix-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: prefix) }
+        let client = BrewClient(executable: prefix.appending(path: "bin/brew"))
+        #expect(client.lastUpdate == nil)
+
+        let git = prefix.appending(path: gitFolder)
+        try FileManager.default.createDirectory(at: git, withIntermediateDirectories: true)
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        try Data().write(to: git.appending(path: "FETCH_HEAD"))
+        try FileManager.default.setAttributes(
+            [.modificationDate: date], ofItemAtPath: git.appending(path: "FETCH_HEAD").path)
+
+        #expect(client.lastUpdate == date)
+    }
+
+    /// The size shown before an uninstall: the package's folder plus a cask's apps.
+    @Test func diskUsageCountsThePackageFolderAndTheApps() throws {
+        let prefix = FileManager.default.temporaryDirectory.appending(path: "brew-prefix-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: prefix) }
+        let cellar = prefix.appending(path: "Caskroom/tool/1.0")
+        let app = prefix.appending(path: "Apps/Tool.app/Contents")
+        for folder in [cellar, app] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try Data(count: 100_000).write(to: cellar.appending(path: "file"))
+        try Data(count: 300_000).write(to: app.appending(path: "binary"))
+        let package = BrewPackage(
+            kind: .cask, name: "tool", displayName: "Tool", summary: nil, installedVersion: "1.0",
+            latestVersion: nil, isPinned: false, installedOnRequest: true, homepage: nil,
+            appPaths: [prefix.appending(path: "Apps/Tool.app").path])
+        let client = BrewClient(executable: prefix.appending(path: "bin/brew"))
+
+        let size = client.diskUsage(of: package)
+
+        // Allocated size: at least the bytes written, rounded up to whole disk blocks.
+        #expect(size >= 400_000 && size < 500_000)
+        #expect(DiskUsage.size(of: prefix.appending(path: "missing")) == 0)
+    }
+}

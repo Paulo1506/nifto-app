@@ -57,7 +57,7 @@ struct UninstallConfirmation: View {
             ForEach(plan.items) { item in
                 PackageLine(
                     name: item.package.displayName,
-                    detail: Text("\(kindName(item.package.kind)) · \(sizeText(item.size))"))
+                    detail: Text("\(item.package.kind.label) · \(sizeText(item.size))"))
             }
         }
     }
@@ -223,7 +223,7 @@ struct CleanupConfirmation: View {
                     Text("Unused dependencies"), detail: Text("^[\(unused.count) package](inflect: true)"))
                 PackageBox {
                     ForEach(unused, id: \.self) { name in
-                        PackageLine(name: name, detail: Text("Formula"))
+                        PackageLine(name: name, detail: Text(BrewPackageKind.formula.label))
                     }
                 }
             }
@@ -341,8 +341,4 @@ private struct PackageLine: View {
         }
         .font(.callout)
     }
-}
-
-func kindName(_ kind: BrewPackageKind) -> LocalizedStringResource {
-    kind == .formula ? "Formula" : "Cask"
 }

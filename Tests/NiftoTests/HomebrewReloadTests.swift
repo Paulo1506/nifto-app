@@ -13,18 +13,10 @@ import Testing
 @Suite("HomebrewModule reloads", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewReloadTests {
 
-    private static func brewScript(_ extra: String = "") -> String {
-        HomebrewModuleTests.brewScript(extra)
-    }
-
-    private func makeModule(_ brew: FakeBrew) -> HomebrewModule {
-        HomebrewModule(client: BrewClient(executable: brew.url))
-    }
-
     /// A command that fails half way (e.g. "Upgrade All" stopped by one package) has still
     /// changed packages: the lists are read again, and the error stays on screen.
     @Test func aFailedPackageCommandStillReloadsTheLists() async throws {
-        let brew = try FakeBrew(Self.brewScript("upgrade) echo 'Error: wget: download failed' >&2; exit 1 ;;"))
+        let brew = try FakeBrew(BrewScript.wgetOutdated("upgrade) echo 'Error: wget: download failed' >&2; exit 1 ;;"))
         let module = makeModule(brew)
 
         module.upgrade([wget])
@@ -39,7 +31,7 @@ struct HomebrewReloadTests {
     /// Stopping the command (the session's cancel, not the module's `stop()`) is the user's
     /// choice: no error, and the lists show what the command had time to change.
     @Test func stoppingTheCommandReloadsWithoutAnError() async throws {
-        let brew = try FakeBrew(Self.brewScript("upgrade) sleep 30 ;;"))
+        let brew = try FakeBrew(BrewScript.wgetOutdated("upgrade) sleep 30 ;;"))
         let module = makeModule(brew)
         let start = ContinuousClock.now
 
@@ -59,7 +51,7 @@ struct HomebrewReloadTests {
 
     /// A command refused because another one runs changed nothing: no reload for it.
     @Test func aRefusedCommandReloadsNothing() async throws {
-        let brew = try FakeBrew(Self.brewScript("upgrade) sleep 1 ;;"))
+        let brew = try FakeBrew(BrewScript.wgetOutdated("upgrade) sleep 1 ;;"))
         let module = makeModule(brew)
 
         module.upgrade([wget])
@@ -77,7 +69,7 @@ struct HomebrewReloadTests {
     /// has been loaded, and not run before (it calls brew twice).
     @Test(arguments: [true, false])
     func anUpgradeRefreshesTheCleanupAnalysisOnceLoaded(_ shown: Bool) async throws {
-        let brew = try FakeBrew(Self.brewScript())
+        let brew = try FakeBrew(BrewScript.wgetOutdated())
         let module = makeModule(brew)
         if shown {
             module.previewCleanup()
@@ -95,10 +87,8 @@ struct HomebrewReloadTests {
     /// Turning the module off during a command leaves the state as it was: no reload starts
     /// (it would only be cancelled), and `brew update` does not clear the version shown.
     @Test func turningTheModuleOffReloadsNothing() async throws {
-        let brew = try FakeBrew(Self.brewScript("update) sleep 30 ;;"))
-        let module = makeModule(brew)
-        module.reload()
-        await module.waitUntilIdle()
+        let brew = try FakeBrew(BrewScript.wgetOutdated("update) sleep 30 ;;"))
+        let module = await loadedModule(brew)
         try #require(module.brewVersion == "4.6.0")
 
         module.updateHomebrew()
