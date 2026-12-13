@@ -228,35 +228,69 @@ struct CommandToCopy: View {
     }
 }
 
-/// Service commands of the selected rows, each counting the services it applies to; shown only
-/// when they apply (HIG Context menus: "Hide unavailable menu items, don't dim them").
+/// What the service group of the context menu offers for the selected rows: only the commands
+/// that apply (HIG Context menus: "Hide unavailable menu items, don't dim them"). For one row the
+/// titles name "the service", as Restart Service does; for several rows, as Pin counts packages,
+/// they count the services each command acts on, since "the service" would name none of them.
+struct ServiceMenuChoices {
+    let toStart: [BrewService]
+    let toStop: [BrewService]
+    /// Restart and the log: for one row only.
+    let toRestart: BrewService?
+    let log: BrewService?
+    private let isSeveral: Bool
+
+    init(rows: [HomebrewRow]) {
+        let services = rows.compactMap(\.service)
+        let one = rows.count == 1 ? services.first : nil
+        isSeveral = rows.count > 1
+        toStart = services.filter(BrewServiceControl.start.applies)
+        toStop = services.filter(BrewServiceControl.stop.applies)
+        toRestart = one.flatMap { BrewServiceControl.restart.applies(to: $0) ? $0 : nil }
+        log = one.flatMap(ServiceLogButton.existingLog(of:))
+    }
+
+    /// Nothing to offer: the group, and its divider, are left out.
+    var isEmpty: Bool { toStart.isEmpty && toStop.isEmpty && toRestart == nil && log == nil }
+
+    var startTitle: String {
+        isSeveral
+            ? String(inflecting: "Start ^[\(toStart.count) Service](inflect: true)")
+            : String(localized: "Start Service")
+    }
+
+    var stopTitle: String {
+        isSeveral
+            ? String(inflecting: "Stop ^[\(toStop.count) Service](inflect: true)")
+            : String(localized: "Stop Service")
+    }
+}
+
+/// The service group of the context menu, after a divider of its own. HIG Context menus: "you
+/// can use separators to group items in a context menu", and "you don't want more than about
+/// three groups": the package's commands, the service's, then Uninstall.
 struct ServiceMenuItems: View {
     let model: HomebrewModule
     let rows: [HomebrewRow]
 
     var body: some View {
-        let services = rows.compactMap(\.service)
-        let controlled = services.filter(BrewServiceControl.controls)
-        let toStart = services.filter(BrewServiceControl.start.applies)
-        let toStop = services.filter(BrewServiceControl.stop.applies)
-        let toRestart = services.filter(BrewServiceControl.restart.applies)
-        let log = services.count == 1 ? services.first.flatMap(ServiceLogButton.existingLog(of:)) : nil
-        if !controlled.isEmpty || log != nil {
+        let choices = ServiceMenuChoices(rows: rows)
+        if !choices.isEmpty {
             Divider()
         }
-        if !toStart.isEmpty {
-            Button("Start ^[\(toStart.count) Service](inflect: true)") { model.control(.start, toStart) }
+        if !choices.toStart.isEmpty {
+            Button(choices.startTitle) { model.control(.start, choices.toStart) }
                 .disabled(model.isBusy)
         }
-        if !toStop.isEmpty {
-            Button("Stop ^[\(toStop.count) Service](inflect: true)") { model.control(.stop, toStop) }
+        if !choices.toStop.isEmpty {
+            Button(choices.stopTitle) { model.control(.stop, choices.toStop) }
                 .disabled(model.isBusy)
         }
-        if services.count == 1, let service = toRestart.first {
+        if let service = choices.toRestart {
             Button("Restart Service") { model.control(.restart, [service]) }
                 .disabled(model.isBusy)
         }
-        if let service = log {
+        if let service = choices.log {
             ServiceLogButton(service: service, title: "Show Service Log")
         }
     }
