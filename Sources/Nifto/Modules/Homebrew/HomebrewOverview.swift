@@ -89,16 +89,18 @@ private struct HomebrewActivity: View {
     }
 }
 
-/// The details of the Homebrew line: Homebrew itself, the updates, maintenance, health, and
-/// the packages brew hides.
+/// The details of the Homebrew line: Homebrew itself, the updates, the services in error,
+/// maintenance, health, and the packages brew hides.
 struct HomebrewOverview: View {
     let model: HomebrewModule
+    let showServices: ([BrewService]) -> Void
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 HomebrewStateSection(model: model)
                 HomebrewUpdatesSection(model: model)
+                HomebrewServicesSection(model: model, show: showServices)
                 HomebrewMaintenanceSection(model: model)
                 HomebrewHealthSection(model: model)
                 if !model.hidden.isEmpty {

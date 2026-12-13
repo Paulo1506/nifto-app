@@ -137,6 +137,11 @@ final class BrewSession {
         output.clear()
     }
 
+    /// Shows a message in the banner: a command that ended well but did not do what was asked.
+    func show(_ message: String) {
+        errorMessage = message
+    }
+
     func dismissError() {
         errorMessage = nil
     }

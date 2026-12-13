@@ -21,6 +21,8 @@ public struct BrewArea: OptionSet, Sendable {
     /// What the search on screen found: which of its packages are installed, and, after a new
     /// catalogue, which packages it finds.
     public static let search = Self(rawValue: 1 << 5)
+    /// The formulae's background services: loaded, registered, running (`brew services`).
+    public static let services = Self(rawValue: 1 << 6)
 }
 
 /// A brew command whose output the user follows live, with what it changes.
@@ -44,6 +46,8 @@ public struct BrewWrite: Sendable, Equatable {
         case doctor
         /// Turns Homebrew's analytics on or off.
         case setAnalytics
+        /// Starts, stops or registers the services of these formulae.
+        case service(BrewServiceCommand, [String])
     }
 
     public let action: Action
@@ -68,14 +72,15 @@ public struct BrewWrite: Sendable, Equatable {
     /// The old versions it leaves behind are then for cleanup to free.
     public static func upgrade(_ names: [String], kind: BrewPackageKind?) throws -> Self {
         let arguments = names.isEmpty ? ["upgrade"] : try packageArguments("upgrade", names, kind)
-        return Self(.upgrade(names, kind), arguments, changes: [.packages, .outdated, .maintenance, .search])
+        return Self(
+            .upgrade(names, kind), arguments, changes: [.packages, .outdated, .maintenance, .search, .services])
     }
 
     /// The new package may need a dependency cleanup listed as unused: it no longer is.
     public static func install(_ name: String, kind: BrewPackageKind) throws -> Self {
         Self(
             .install(name, kind), try packageArguments("install", [name], kind),
-            changes: [.packages, .outdated, .maintenance, .search])
+            changes: [.packages, .outdated, .maintenance, .search, .services])
     }
 
     /// `ignoringDependencies`: remove a formula even though other installed ones need it.
@@ -88,7 +93,7 @@ public struct BrewWrite: Sendable, Equatable {
         return Self(
             .uninstall(names),
             ignoringDependencies ? arguments + ["--ignore-dependencies"] : arguments,
-            changes: [.packages, .outdated, .maintenance, .search])
+            changes: [.packages, .outdated, .maintenance, .search, .services])
     }
 
     /// Keeps the packages at their installed version: `brew upgrade` skips them, so they leave
@@ -121,6 +126,14 @@ public struct BrewWrite: Sendable, Equatable {
     /// Turns Homebrew's anonymous analytics (`BrewAnalytics`) on or off.
     public static func analytics(enabled: Bool) -> Self {
         Self(.setAnalytics, ["analytics", enabled ? "on" : "off"], changes: .analytics)
+    }
+
+    /// A `brew services` command on the services of these formulae (their names, without tap).
+    public static func service(_ command: BrewServiceCommand, _ names: [String]) throws -> Self {
+        if let invalid = try nonEmpty(names).first(where: { !BrewValidation.isValidPackageName($0) }) {
+            throw BrewError.invalidInput(invalid)
+        }
+        return Self(.service(command, names), command.arguments + names, changes: .services)
     }
 
     /// These commands need at least one name: an empty list is refused before brew runs.

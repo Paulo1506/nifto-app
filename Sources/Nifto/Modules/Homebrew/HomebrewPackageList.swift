@@ -20,6 +20,8 @@ struct HomebrewRow: Identifiable, Hashable {
     let newVersion: String?
     /// The newer version brew skips because the package is pinned.
     let skippedVersion: String?
+    /// The formula's background service, if it has one.
+    var service: BrewService?
 
     var id: BrewPackage.ID { package.id }
     var isInstalled: Bool { state != .notInstalled }
@@ -42,6 +44,8 @@ extension BrewPackageKind {
 enum HomebrewFilter: Hashable {
     case all
     case updates
+    /// The formulae that have a service, each with the service's state.
+    case services
 }
 
 /// A line of the list that can be selected: the Homebrew line at the top, or a package.
@@ -114,8 +118,10 @@ extension HomebrewModule {
         if !trimmed.isEmpty, let results {
             rows += results.toInstall(excluding: Set(rows.map(\.id)), isInstalled: isInstalled).map(searchRow)
         }
-        if filter == .updates {
-            rows = rows.filter { $0.state == .updateAvailable || keeping.contains($0.id) }
+        switch filter {
+        case .all: break
+        case .updates: rows = rows.filter { $0.state == .updateAvailable || keeping.contains($0.id) }
+        case .services: rows = rows.filter { $0.service != nil }
         }
         return rows.sorted(by: HomebrewRow.listOrder)
     }
@@ -192,7 +198,7 @@ extension HomebrewModule {
             newVersion != nil ? .updateAvailable : package.installedOnRequest ? .installed : .dependency
         return HomebrewRow(
             package: package, state: state, version: package.shownVersion, newVersion: newVersion,
-            skippedVersion: package.isPinned ? newer : nil)
+            skippedVersion: package.isPinned ? newer : nil, service: services.service(for: package))
     }
 
     private func searchRow(_ package: BrewPackage) -> HomebrewRow {

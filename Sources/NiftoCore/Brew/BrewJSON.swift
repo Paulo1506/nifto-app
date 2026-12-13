@@ -48,6 +48,14 @@ extension BrewParser {
         }
     }
 
+    // MARK: Services
+
+    /// Parses `brew services info --all --json`: one entry per installed formula that has a
+    /// service. `working_dir` and `command` are not kept (the first holds the user's home path).
+    public static func services(from data: Data) throws -> [BrewService] {
+        try decode([ServiceDTO].self, from: data).map(\.service)
+    }
+
     // MARK: Decoding
 
     private static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
@@ -222,6 +230,48 @@ extension BrewParser {
                 appPaths = [target]
             } else {
                 appPaths = names.map { "/Applications/\($0)" }
+            }
+        }
+    }
+
+    /// One entry of `brew services info --json` (`services/formula_wrapper.rb`, `to_hash`).
+    /// Only `name` and `status` are required: the others may be missing for a service whose
+    /// formula gives no command.
+    private struct ServiceDTO: Decodable {
+        let name: String
+        let status: String
+        let loaded: Lenient<Bool>?
+        let registered: Lenient<Bool>?
+        let pid: Lenient<Int>?
+        let exitCode: Lenient<Int>?
+        let user: Lenient<String>?
+        let logPath: Lenient<String>?
+        let errorLogPath: Lenient<String>?
+        let interval: Lenient<Int>?
+        let cron: Lenient<String>?
+
+        var service: BrewService {
+            BrewService(
+                name: name,
+                status: shownStatus,
+                isLoaded: loaded?.value ?? false,
+                isRegistered: registered?.value ?? false,
+                logPath: nonEmpty(logPath?.value),
+                errorLogPath: nonEmpty(errorLogPath?.value),
+                schedule: interval?.value.map { .interval(seconds: $0) } ?? nonEmpty(cron?.value).map { .cron($0) }
+            )
+        }
+
+        private var shownStatus: BrewService.Status {
+            // A service started with sudo belongs to root (`owner`): its state is read in the
+            // user's launchd domains only, without sudo.
+            if user?.value == "root" { return .administrator }
+            switch status {
+            case "started": return .running(pid: pid?.value ?? 0)
+            case "none", "stopped": return .stopped
+            case "error": return .error(exitCode: exitCode?.value ?? 0)
+            case "scheduled": return .scheduled
+            default: return .unknown
             }
         }
     }

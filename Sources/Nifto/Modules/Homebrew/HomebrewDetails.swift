@@ -10,11 +10,13 @@ struct HomebrewDetailColumn: View {
     let model: HomebrewModule
     /// Following a name selects that package; the list then shows it.
     @Binding var selection: Set<HomebrewItem>
+    /// Chooses the Services filter with these services selected (the overview's Show).
+    let showServices: ([BrewService]) -> Void
 
     var body: some View {
         switch model.detail(for: selection) {
         case .overview:
-            HomebrewOverview(model: model)
+            HomebrewOverview(model: model, showServices: showServices)
         case .package(let row):
             PackageDetails(model: model, row: row) { selection = [.package($0.id)] }
                 // Another package starts from the top.
@@ -42,25 +44,36 @@ private struct SeveralPackages: View {
             // The actions view gives each button the same width, which cut "Upgrade" and
             // "Uninstall…" at the default window size. Natural widths on one
             // line when they fit, else on two: the package actions, then the pin.
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    upgrade
-                    pin
-                    unpin
-                    uninstall
-                }
-                .fixedSize()
-                VStack {
+            VStack {
+                ViewThatFits(in: .horizontal) {
                     HStack {
                         upgrade
-                        uninstall
-                    }
-                    HStack {
                         pin
                         unpin
+                        uninstall
                     }
+                    .fixedSize()
+                    VStack {
+                        HStack {
+                            upgrade
+                            uninstall
+                        }
+                        HStack {
+                            pin
+                            unpin
+                        }
+                    }
+                    .fixedSize()
                 }
-                .fixedSize()
+                // Only when a selected formula has a service Nifto controls: the two buttons
+                // would otherwise always be dimmed, with nothing to say why.
+                if rows.contains(where: { $0.service.map(BrewServiceControl.controls) ?? false }) {
+                    HStack {
+                        startServices
+                        stopServices
+                    }
+                    .fixedSize()
+                }
             }
         }
     }
@@ -86,6 +99,18 @@ private struct SeveralPackages: View {
 
     private var uninstall: some View {
         UninstallButton(model: model, ids: Set(rows.filter(\.isInstalled).map(\.id)))
+    }
+
+    private var startServices: some View {
+        let toStart = rows.compactMap(\.service).filter(BrewServiceControl.start.applies)
+        return Button("Start Services") { model.control(.start, toStart) }
+            .disabled(toStart.isEmpty || model.isBusy)
+    }
+
+    private var stopServices: some View {
+        let toStop = rows.compactMap(\.service).filter(BrewServiceControl.stop.applies)
+        return Button("Stop Services") { model.control(.stop, toStop) }
+            .disabled(toStop.isEmpty || model.isBusy)
     }
 }
 
@@ -133,6 +158,9 @@ private struct PackageDetails: View {
                 } footer: {
                     note
                 }
+            }
+            if let service = row.service {
+                ServiceSection(model: model, row: row, service: service)
             }
             Section { facts }
             dependencies

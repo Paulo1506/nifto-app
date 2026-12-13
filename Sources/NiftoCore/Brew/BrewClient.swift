@@ -91,6 +91,13 @@ public struct BrewClient: Sendable {
         return try BrewParser.installedPackages(from: Data(output.utf8))
     }
 
+    /// The services of the installed formulae (`brew services info --all --json`, about 0.35 s).
+    /// `list --json` is not enough: it lacks `registered`, `loaded` and the log paths.
+    public func services() async throws -> [BrewService] {
+        let output = try await run(["services", "info", "--all", "--json"]).standardOutput
+        return try BrewParser.services(from: Data(output.utf8))
+    }
+
     /// Names of the installed packages, by kind, as `brew list` gives them. It reads the
     /// Cellar and the Caskroom, so it also has the packages `installedPackages()` leaves out.
     public func listedPackages() async throws -> [BrewPackageKind: [String]] {

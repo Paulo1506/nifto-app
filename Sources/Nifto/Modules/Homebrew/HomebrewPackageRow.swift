@@ -6,6 +6,9 @@ import SwiftUI
 /// A package on two lines: its name, then its type and version; its state on the trailing side.
 struct HomebrewPackageRow: View {
     let row: HomebrewRow
+    /// Under the Services filter: the service's state instead of the package's, with the update
+    /// arrow when there is one.
+    var showsService = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -29,10 +32,17 @@ struct HomebrewPackageRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
-            StateLabel(row: row, placement: .list)
-                .font(.caption)
-                .lineLimit(1)
-                .fixedSize()
+            HStack(spacing: 6) {
+                if showsService, let service = row.service {
+                    ServiceStateLabel(service: service)
+                    if row.state == .updateAvailable { StateLabel(row: row, placement: .list) }
+                } else {
+                    StateLabel(row: row, placement: .list)
+                }
+            }
+            .font(.caption)
+            .lineLimit(1)
+            .fixedSize()
         }
         .padding(.vertical, 2)
     }

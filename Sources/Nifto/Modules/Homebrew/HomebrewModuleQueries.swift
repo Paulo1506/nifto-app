@@ -21,6 +21,23 @@ extension HomebrewModule {
 
     var sidebarBadge: Int { upgradable.count }
 
+    /// "2 services in error", agreed in every language: the overview shows it.
+    var servicesInErrorTitle: String {
+        String(inflecting: "^[\(services.inError.count) service](inflect: true) in error")
+    }
+
+    /// The installed packages `upgrade(packages)` upgrades: those named, or every upgradable one.
+    func installedPackages(upgradedBy packages: [BrewPackageRef]) -> [BrewPackage] {
+        let refs = packages.isEmpty ? upgradable.map { BrewPackageRef(name: $0.name, kind: $0.kind) } : packages
+        return refs.compactMap { installedPackage(named: $0.name, kind: $0.kind) }
+    }
+
+    /// The installed formulae these services belong to.
+    func packageIDs(of shown: [BrewService]) -> Set<BrewPackage.ID> {
+        let names = Set(shown.map(\.name))
+        return Set(installed.filter { services.service(for: $0).map { names.contains($0.name) } ?? false }.map(\.id))
+    }
+
     func isInstalled(_ name: String, kind: BrewPackageKind) -> Bool {
         installedPackage(named: name, kind: kind) != nil
     }
