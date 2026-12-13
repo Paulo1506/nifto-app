@@ -37,6 +37,8 @@ struct HomebrewView: View {
 
                 VStack(spacing: 0) {
                     HomebrewDetailColumn(model: model, selection: $selection) { shown in
+                        // A search that hides them would send the list back to All.
+                        query = ""
                         filter = .services
                         let ids = model.packageIDs(of: shown)
                         selection = ids.isEmpty ? [.overview] : Set(ids.map(HomebrewItem.package))

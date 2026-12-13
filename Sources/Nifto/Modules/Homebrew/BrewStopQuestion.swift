@@ -77,7 +77,7 @@ extension HomebrewModule {
     /// not (a health check), or one already stopping, is stopped without a question.
     var quitQuestion: QuitQuestion? {
         guard !session.isStopping, let write = session.runningWrite else { return nil }
-        if case .service(_, let names) = write.action { return Self.quitQuestion(forServicesOf: names) }
+        if case .service(let command, let names) = write.action { return Self.quitQuestion(for: command, names) }
         guard let question = BrewStopQuestion(write.action) else { return nil }
         return QuitQuestion(
             title: question.title,
@@ -88,14 +88,25 @@ extension HomebrewModule {
     }
 
     /// What quitting asks while a service command runs: `stop` may wait up to 30 s, `restart`
-    /// as long as it takes.
-    private static func quitQuestion(forServicesOf names: [String]) -> QuitQuestion {
+    /// as long as it takes. A stop cut short may leave the service running: brew sends launchd
+    /// `bootout` and waits for the process to end, and removes its file only after that wait
+    /// (`cli.rb`, `Cli.stop`). Any other command cut short may leave it stopped.
+    private static func quitQuestion(for command: BrewServiceCommand, _ names: [String]) -> QuitQuestion {
         // French makes the verb agree with the list: one key for one name, one for several.
         let list = ListFormatter.localizedString(byJoining: names)
-        let left =
-            names.count == 1
-            ? String(localized: "The service of \(list) may be left stopped.")
-            : String(localized: "The services of \(list) may be left stopped.")
+        let left: String
+        switch command {
+        case .stop, .stopKeepingRegistration:
+            left =
+                names.count == 1
+                ? String(localized: "The service of \(list) may still be running.")
+                : String(localized: "The services of \(list) may still be running.")
+        case .start, .run, .restart:
+            left =
+                names.count == 1
+                ? String(localized: "The service of \(list) may be left stopped.")
+                : String(localized: "The services of \(list) may be left stopped.")
+        }
         return QuitQuestion(
             title: String(localized: "Stop the service command?"),
             message: String(localized: "Nifto stops the command first, as Control-C does in Terminal, then quits.")

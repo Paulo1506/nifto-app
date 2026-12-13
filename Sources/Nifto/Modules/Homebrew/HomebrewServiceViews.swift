@@ -76,9 +76,16 @@ struct ServiceSection: View {
                 Text("The service still runs the previous version. Restart it to use the new one.")
                     .foregroundStyle(.secondary)
             }
-            if service.status == .administrator {
+            switch service.status {
+            case .administrator:
                 AdministratorServiceNote(name: service.name)
-            } else {
+            case .unknown:
+                // Nifto cannot tell what a command would do: only the log.
+                HStack {
+                    Spacer()
+                    ServiceLogButton(service: service, title: "Show Log")
+                }
+            case .running, .stopped, .error, .scheduled:
                 startsWithSession
                 ServiceButtons(model: model, service: service)
             }
@@ -223,10 +230,12 @@ struct ServiceMenuItems: View {
 
     var body: some View {
         let services = rows.compactMap(\.service)
+        let controlled = services.filter(BrewServiceControl.controls)
         let toStart = services.filter(BrewServiceControl.start.applies)
         let toStop = services.filter(BrewServiceControl.stop.applies)
         let toRestart = services.filter(BrewServiceControl.restart.applies)
-        if !services.isEmpty {
+        // The log alone, for one service Nifto does not control, still needs its divider.
+        if !controlled.isEmpty || services.count == 1 {
             Divider()
         }
         if !toStart.isEmpty {
@@ -241,7 +250,9 @@ struct ServiceMenuItems: View {
             Button("Restart Service") { model.control(.restart, [service]) }
                 .disabled(model.isBusy)
         }
-        if services.count == 1, let service = services.first, service.shownLogPath != nil {
+        if services.count == 1, let service = services.first,
+            let path = service.shownLogPath, FileManager.default.fileExists(atPath: path)
+        {
             ServiceLogButton(service: service, title: "Show Service Log")
         }
     }

@@ -7,7 +7,7 @@ import Foundation
 /// Two axes brew keeps apart: whether the service is **loaded** in launchd now (running or
 /// not), and whether it is **registered**, its file in `~/Library/LaunchAgents`, so it starts
 /// with the session. Which command does what depends on both (`BrewServiceControl`).
-public struct BrewService: Sendable, Hashable, Identifiable {
+public struct BrewService: Sendable, Hashable {
     /// What the service is doing, from brew's `status` (`services/formula_wrapper.rb`, `to_hash`).
     public enum Status: Sendable, Hashable {
         /// `started`: it has a process.
@@ -100,7 +100,7 @@ public enum BrewServiceCommand: Sendable, Hashable {
 /// What the user asks of a service, and the brew commands that do it. brew mixes the two axes
 /// (`stop` also unregisters, `start` also registers), so each control is keyed on whether the
 /// service is loaded and registered, not only on whether it runs.
-public enum BrewServiceControl: Sendable, Equatable {
+public enum BrewServiceControl: Sendable {
     case start
     case stop
     case restart
@@ -117,10 +117,7 @@ public enum BrewServiceControl: Sendable, Equatable {
     /// - brew has no command that registers without starting: checking the box starts the
     ///   service, and changing it on a running one stops it for a moment.
     public func commands(for service: BrewService) -> [BrewServiceCommand] {
-        switch service.status {
-        case .administrator, .unknown: return []
-        case .running, .stopped, .error, .scheduled: break
-        }
+        guard Self.controls(service) else { return [] }
         let loaded = service.isLoaded || service.isRunning
         switch self {
         case .start:
@@ -142,15 +139,26 @@ public enum BrewServiceControl: Sendable, Equatable {
 
     public func applies(to service: BrewService) -> Bool { !commands(for: service).isEmpty }
 
+    /// Whether Nifto controls this service at all: not one an administrator started (brew
+    /// refuses without sudo), nor one whose state brew did not say.
+    public static func controls(_ service: BrewService) -> Bool {
+        switch service.status {
+        case .administrator, .unknown: false
+        case .running, .stopped, .error, .scheduled: true
+        }
+    }
+
     /// The brew commands for several services at once: those that need the same commands share
     /// them (`brew services stop a b`), in the order the services come. The services it does not
-    /// apply to are left out.
+    /// apply to are left out. `restart` names one service each: once one target was stopped,
+    /// brew runs every target with `run` (`restart.rb`, `Cli.run(targets, …) if ran.present?`),
+    /// which would unregister a registered one named beside it.
     public func writes(for services: [BrewService]) throws -> [BrewWrite] {
         var groups: [(commands: [BrewServiceCommand], names: [String])] = []
         for service in services {
             let commands = commands(for: service)
             guard !commands.isEmpty else { continue }
-            if let index = groups.firstIndex(where: { $0.commands == commands }) {
+            if !commands.contains(.restart), let index = groups.firstIndex(where: { $0.commands == commands }) {
                 groups[index].names.append(service.name)
             } else {
                 groups.append((commands, [service.name]))

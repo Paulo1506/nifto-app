@@ -9,7 +9,7 @@ import Observation
 /// module starts that work as its own tasks, so turning it off stops it.
 @Observable
 final class ServicesStore {
-    enum Content: Equatable {
+    enum Content {
         /// Not read yet: the Services filter shows a spinner.
         case notRead
         case read([BrewService])
@@ -20,7 +20,7 @@ final class ServicesStore {
     /// A service running when its formula was upgraded: brew does not restart it (no service
     /// call in `upgrade.rb`; its caveat says to run `brew services restart`, `caveats.rb`), so
     /// the same process still runs the version it started with.
-    struct RunningAtUpgrade: Equatable {
+    struct RunningAtUpgrade {
         let pid: Int
         /// The formula's installed version when the upgrade started.
         let version: String
@@ -64,21 +64,28 @@ final class ServicesStore {
         return names.contains(service.name)
     }
 
-    /// Reads the services. Quiet on failure: the Services filter says they could not be read.
-    /// A read that started before another one ended writes nothing: the newer one is fresher.
-    func read() async {
+    /// Reads the services, and returns them (nil: unreadable, or cancelled). Quiet on failure:
+    /// the Services filter says they could not be read. A read that started before another one
+    /// ended does not write what it read: the newer one is fresher. It still returns it.
+    @discardableResult
+    func read() async -> [BrewService]? {
         reads += 1
         let read = reads
         let found = try? await client.services()
         // `try?` also swallows a cancellation: a module turned off writes nothing.
-        guard !Task.isCancelled, read == reads else { return }
-        content = found.map(Content.read) ?? .unreadable
+        guard !Task.isCancelled else { return nil }
+        if read == reads {
+            content = found.map(Content.read) ?? .unreadable
+        }
+        return found
     }
 
     /// Runs service commands through the session, stopping at the first that does not succeed,
-    /// then reads the services again and checks each target with `isDone`. One not as asked:
-    /// the banner says so with brew's own message: brew reports some refusals with exit 0.
-    /// Returns whether every target is as asked.
+    /// then reads the services again and checks each target with `isDone`, on that read even if
+    /// another one started meanwhile. One not as asked, or missing from the read: the banner says
+    /// so with brew's own message, as brew reports some refusals with exit 0. A read that fails
+    /// proves nothing: the banner says the services could not be read. Returns whether every
+    /// target is as asked.
     @discardableResult
     func run(
         _ commands: () throws -> [BrewWrite], on targets: [BrewService], isDone: (BrewService) -> Bool
@@ -96,11 +103,16 @@ final class ServicesStore {
             guard case .succeeded = last else { break }
         }
         guard !Task.isCancelled else { return false }
-        if last?.didRun == true { await read() }
+        let readBack = last?.didRun == true ? await read() : nil
+        guard !Task.isCancelled else { return false }
         // Failed: the banner already says so. Stopped or refused: not an error.
         guard case .succeeded(let result)? = last else { return false }
+        guard let readBack else {
+            session.show(String(localized: "Nifto could not read the services from Homebrew."))
+            return false
+        }
         let undone = targets.filter { target in
-            services.first { $0.name == target.name }.map { !isDone($0) } ?? false
+            readBack.first { $0.name == target.name }.map { !isDone($0) } ?? true
         }
         guard undone.isEmpty else {
             session.show(Self.unchangedMessage(undone.map(\.name), brewSaid: result))

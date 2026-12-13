@@ -21,8 +21,9 @@ struct HomebrewServicesTests {
         let version = FileManager.default.temporaryDirectory.appendingPathComponent("version-\(UUID().uuidString)")
         let brew: FakeBrew
 
-        /// `services`: shell `case` branches for the `brew services` subcommands; `$STATE` is the
-        /// file `info` reads. `extra`: branches for the other commands.
+        /// `services`: shell `case` branches for the `brew services` subcommands, before the
+        /// default `info` (one of them may replace it); `$STATE` is the file `info` reads.
+        /// `extra`: branches for the other commands.
         init(service: String, services: String = "", extra: String = "") throws {
             try service.write(to: state, atomically: true, encoding: .utf8)
             try "0.10.3".write(to: version, atomically: true, encoding: .utf8)
@@ -40,8 +41,8 @@ struct HomebrewServicesTests {
                 outdated) echo '{"formulae": [], "casks": []}' ;;
                 services)
                   case "$2" in
-                  info) cat "$STATE" ;;
                   \(services)
+                  info) cat "$STATE" ;;
                   esac ;;
                 \(extra)
                 esac
@@ -59,12 +60,14 @@ struct HomebrewServicesTests {
     }
 
     /// colima's service as `brew services info --json` gives it.
-    static func colima(status: String, loaded: Bool, registered: Bool, pid: Int? = nil, exitCode: Int? = nil) -> String
-    {
+    static func colima(
+        status: String, loaded: Bool, registered: Bool, pid: Int? = nil, exitCode: Int? = nil, user: String? = nil
+    ) -> String {
         let pid = pid.map(String.init) ?? "null"
         let exit = exitCode.map(String.init) ?? "null"
+        let user = user.map { #""\#($0)""# } ?? "null"
         return #"[{"name": "colima", "status": "\#(status)", "loaded": \#(loaded), "registered": \#(registered), "#
-            + #""running": \#(pid != "null"), "pid": \#(pid), "exit_code": \#(exit), "user": null, "#
+            + #""running": \#(pid != "null"), "pid": \#(pid), "exit_code": \#(exit), "user": \#(user), "#
             + #""log_path": "/opt/homebrew/var/log/colima.log", "error_log_path": null}]"#
     }
 
@@ -88,7 +91,7 @@ struct HomebrewServicesTests {
     @Test func theReloadReadsTheServices() async throws {
         let fake = try ServiceBrew(service: Self.stopped)
         let module = makeModule(fake.brew)
-        #expect(module.services.content == .notRead)
+        #expect({ if case .notRead = module.services.content { true } else { false } }())
 
         module.reload()
         await module.waitUntilIdle()
@@ -108,7 +111,7 @@ struct HomebrewServicesTests {
         module.reload()
         await module.waitUntilIdle()
 
-        #expect(module.services.content == .unreadable)
+        #expect({ if case .unreadable = module.services.content { true } else { false } }())
         #expect(module.installed.count == 2)
     }
 
@@ -199,17 +202,27 @@ struct HomebrewServicesTests {
         #expect(module.session.errorMessage == nil)
     }
 
-    /// Quitting while a service command runs asks first: `stop` may wait up to 30 s.
-    @Test func quittingDuringAServiceCommandAsksFirst() async throws {
-        let fake = try ServiceBrew(service: Self.running, services: "stop) sleep 30 ;;")
+    /// Quitting while a service command runs asks first: `stop` may wait up to 30 s. Cut short,
+    /// a stop may leave the service running, and a start leave it stopped.
+    @Test(arguments: [
+        (BrewServiceControl.stop, "services stop --keep --max-wait=30 colima", "may still be running."),
+        (BrewServiceControl.start, "services run colima", "may be left stopped."),
+    ])
+    func quittingDuringAServiceCommandAsksFirst(control: BrewServiceControl, call: String, left: String)
+        async throws
+    {
+        // Stop needs a running service, Start a stopped one.
+        let stopping = if case .stop = control { true } else { false }
+        let fake = try ServiceBrew(
+            service: stopping ? Self.running : Self.stopped, services: "stop|run) sleep 30 ;;")
         let module = await loaded(fake)
 
-        module.control(.stop, [try service(module)])
-        try #require(try await waitUntil { fake.brew.calls.contains("services stop --keep --max-wait=30 colima") })
+        module.control(control, [try service(module)])
+        try #require(try await waitUntil { fake.brew.calls.contains(call) })
 
         let question = try #require(module.quitQuestion)
         #expect(question.title == "Stop the service command?")
-        #expect(question.message.hasSuffix("The service of colima may be left stopped."))
+        #expect(question.message.hasSuffix("The service of colima " + left))
         module.stop()
         await module.waitUntilIdle()
     }
@@ -253,6 +266,93 @@ struct HomebrewServicesTests {
 
         #expect(!fake.brew.calls.contains { $0.hasPrefix("uninstall") })
         #expect(module.session.errorMessage?.contains("Unable to stop") == true)
+    }
+
+    /// Only the confirmed packages have their service stopped ("Keep colima" keeps the
+    /// needed ones), never one an administrator started: brew asks for sudo.
+    @Test func onlyTheConfirmedServicesAreStopped() {
+        let needed = Self.formula("colima")
+        let safe = Self.formula("redis")
+        let root = Self.formula("nginx")
+        let service = { (name: String, status: BrewService.Status) in
+            BrewService(name: name, status: status, isLoaded: true, isRegistered: true)
+        }
+        let plan = UninstallPlan(
+            items: [
+                .init(package: needed, size: nil, service: service("colima", .running(pid: 1))),
+                .init(package: safe, size: nil, service: service("redis", .running(pid: 2))),
+                .init(package: root, size: nil, service: service("nginx", .administrator)),
+            ],
+            dependents: [needed.id: ["lima"]])
+
+        #expect(plan.servicesToStop(includingNeeded: true).map(\.name) == ["colima", "redis"])
+        #expect(plan.servicesToStop(includingNeeded: false).map(\.name) == ["redis"])
+        #expect(plan.administratorServices.map(\.package.displayName) == ["nginx"])
+    }
+
+    private static func formula(_ name: String) -> BrewPackage {
+        BrewPackage(
+            kind: .formula, name: name, displayName: name, summary: nil, installedVersion: "1",
+            latestVersion: nil, isPinned: false, installedOnRequest: true, homepage: nil)
+    }
+
+    /// The stop warned, and the read after it failed: nothing proves the service stopped, so
+    /// the formula is not uninstalled.
+    @Test func aServiceThatCannotBeReadBackKeepsItsFormula() async throws {
+        let fake = try ServiceBrew(
+            service: Self.registered,
+            services: #"stop) echo 'Warning: Unable to stop `colima`' >&2; echo 'not json' > "$STATE" ;;"#,
+            extra: "uses) ;;")
+        let module = await loaded(fake)
+
+        module.prepareUninstall(["formula:colima"])
+        await module.waitUntilIdle()
+        module.confirmUninstall(includingNeeded: true)
+        await module.waitUntilIdle()
+
+        #expect(fake.brew.calls.contains("services stop --max-wait=30 colima"))
+        #expect(!fake.brew.calls.contains { $0.hasPrefix("uninstall") })
+        #expect(module.session.errorMessage == "Nifto could not read the services from Homebrew.")
+    }
+
+    /// brew refuses to stop a service an administrator started (it asks for sudo): Nifto does
+    /// not try, and uninstalls the formula, as the confirmation said.
+    @Test func anAdministratorServiceIsNotStopped() async throws {
+        let fake = try ServiceBrew(
+            service: Self.colima(status: "none", loaded: true, registered: true, user: "root"),
+            extra: "uses) ;;\nuninstall) ;;")
+        let module = await loaded(fake)
+
+        module.prepareUninstall(["formula:colima"])
+        await module.waitUntilIdle()
+        let plan = try #require(module.uninstallPlan)
+        #expect(plan.administratorServices.map(\.package.displayName) == ["colima"])
+        module.confirmUninstall(includingNeeded: true)
+        await module.waitUntilIdle()
+
+        #expect(!fake.brew.calls.contains { $0.hasPrefix("services stop") })
+        #expect(fake.brew.calls.contains("uninstall --formula colima"))
+    }
+
+    /// A read started while the command's own read-back runs (the window coming back to the
+    /// front) writes last; the command is judged on its own read all the same.
+    @Test func aReadStartedMeanwhileDoesNotHideTheResult() async throws {
+        let started = FileManager.default.temporaryDirectory.appendingPathComponent("ran-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: started) }
+        let fake = try ServiceBrew(
+            service: Self.stopped,
+            services: #"run) echo '\#(Self.running)' > "$STATE"; touch '\#(started.path)' ;;"#
+                + "\ninfo) [ -f '\(started.path)' ] && sleep 1; cat \"$STATE\" ;;")
+        let module = await loaded(fake)
+
+        module.control(.start, [try service(module)])
+        let info = "services info --all --json"
+        try #require(try await waitUntil { fake.brew.calls.filter { $0 == info }.count == 2 })
+        module.readServices()
+        await module.waitUntilIdle()
+
+        #expect(module.session.errorMessage == nil)
+        #expect(try service(module).isRunning)
     }
 
     // MARK: Upgrade and overview

@@ -396,8 +396,8 @@ extension HomebrewModule {
             }
             async let packages = client.installedPackages()
             async let updates = client.outdatedPackages()
-            // Services (0.35 s) and hidden packages are read while `outdated`, the slowest, is awaited.
-            async let servicesRead: Void = services.read()
+            // Services (0.5 s) and hidden packages are read while `outdated`, the slowest, is awaited.
+            async let servicesRead = services.read()
             async let listed = try? client.listedPackages()
             installed = try await packages
             let listedNames = await listed
@@ -405,7 +405,7 @@ extension HomebrewModule {
             outdated = try await updates
             lastUpdate = client.lastUpdate
             let hiddenFound = await found
-            await servicesRead
+            _ = await servicesRead
             // A reload replaced by a newer one leaves the note as it is.
             if !Task.isCancelled { hidden = hiddenFound }
         }

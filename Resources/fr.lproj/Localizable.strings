@@ -293,6 +293,8 @@
 "Stop the service command?" = "Arrêter la commande du service ?";
 "The service of %@ may be left stopped." = "Le service de %@ peut rester arrêté.";
 "The services of %@ may be left stopped." = "Les services de %@ peuvent rester arrêtés.";
+"The service of %@ may still be running." = "Le service de %@ peut rester en cours.";
+"The services of %@ may still be running." = "Les services de %@ peuvent rester en cours.";
 "Start Services" = "Démarrer les services";
 "Stop Services" = "Arrêter les services";
 "The service of %@ will be stopped, then %@ will be uninstalled." = "Le service de %1$@ sera arrêté, puis %2$@ sera désinstallé.";

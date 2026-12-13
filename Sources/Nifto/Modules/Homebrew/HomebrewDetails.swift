@@ -65,8 +65,9 @@ private struct SeveralPackages: View {
                     }
                     .fixedSize()
                 }
-                // Only when a selected formula has a service: the line would be empty otherwise.
-                if rows.contains(where: { $0.service != nil }) {
+                // Only when a selected formula has a service Nifto controls: the two buttons
+                // would otherwise always be dimmed, with nothing to say why.
+                if rows.contains(where: { $0.service.map(BrewServiceControl.controls) ?? false }) {
                     HStack {
                         startServices
                         stopServices

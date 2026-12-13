@@ -150,9 +150,14 @@ struct BrewServiceTests {
             Self.service(.running(pid: 1), loaded: true, registered: true, name: "skipped"),
             Self.service(.error(exitCode: 1), loaded: true, registered: true, name: "b"),
             Self.service(.stopped, loaded: false, registered: false, name: "c"),
+            Self.service(.error(exitCode: 1), loaded: true, registered: false, name: "d"),
         ])
-        #expect(writes.map(\.commandLine) == ["brew services run a c", "brew services restart b"])
-        #expect(writes.map(\.changes) == [.services, .services])
+        // `restart` names one service each: brew would `run` every target, unregistering b.
+        #expect(
+            writes.map(\.commandLine) == [
+                "brew services run a c", "brew services restart b", "brew services restart d",
+            ])
+        #expect(writes.map(\.changes) == [.services, .services, .services])
         let checked = try BrewServiceControl.startWithSession(true).writes(for: [
             Self.service(.running(pid: 1), loaded: true, registered: false)
         ])
