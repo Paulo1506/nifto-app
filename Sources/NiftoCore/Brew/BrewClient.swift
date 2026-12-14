@@ -34,6 +34,13 @@ public struct BrewClient: Sendable {
 
     /// Environment for brew: a GUI app has a minimal PATH, and brew must not
     /// auto-update, print hints or colors, or wait for keyboard input.
+    ///
+    /// Nor remove dependencies on its own: `brew uninstall` and `brew cleanup` remove the
+    /// formulae nothing needs any more unless `HOMEBREW_NO_AUTOREMOVE` is set
+    /// (`cmd/uninstall.rb:168`, `cleanup.rb:466`), and so does the cleanup that install, upgrade
+    /// and reinstall run when none ran for 30 days (`install.rb:348`, `cleanup.rb:422`); none of
+    /// them stops their services.
+    /// Only Clean Up removes them, after its confirmation named them (`BrewWrite.removeUnused`).
     public var environment: [String: String] {
         var env = ProcessInfo.processInfo.environment
         let brewBin = executable.deletingLastPathComponent().path
@@ -42,6 +49,7 @@ public struct BrewClient: Sendable {
         env["HOMEBREW_NO_ENV_HINTS"] = "1"
         env["HOMEBREW_NO_COLOR"] = "1"
         env["NONINTERACTIVE"] = "1"
+        env["HOMEBREW_NO_AUTOREMOVE"] = "1"
         return env
     }
 

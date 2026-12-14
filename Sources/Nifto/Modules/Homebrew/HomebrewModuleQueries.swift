@@ -15,6 +15,16 @@ extension HomebrewModule {
         return files || !(autoremovePreview ?? []).isEmpty
     }
 
+    /// What cleaning up would do from the last analysis, with or without every downloaded
+    /// file. `nil` until the analysis ran.
+    func cleanupChoice(pruneAll: Bool) -> CleanupChoice? {
+        cleanupPreview.map {
+            CleanupChoice(
+                standard: $0, full: fullCleanupPreview, unused: autoremovePreview ?? [], services: services.content,
+                pruneAll: pruneAll)
+        }
+    }
+
     var statusBadge: String? {
         upgradable.isEmpty ? nil : String(inflecting: "^[\(upgradable.count) update](inflect: true) available")
     }

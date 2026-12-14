@@ -263,7 +263,8 @@ struct HomebrewPackageListTests {
 
     // MARK: Cleaning up
 
-    /// One "Clean Up": old versions and cache, then the unused dependencies the analysis listed.
+    /// One "Clean Up": old versions and cache, then the unused dependencies the analysis listed,
+    /// by name, not whatever `brew autoremove` would find by then.
     @Test func cleanupAlsoRemovesTheUnusedDependenciesItListed() async throws {
         let brew = try FakeBrew(Self.script)
         let module = await loadedModule(brew)
@@ -275,8 +276,9 @@ struct HomebrewPackageListTests {
         await module.waitUntilIdle()
 
         let cleanup = try #require(brew.calls.firstIndex(of: "cleanup"))
-        let autoremove = try #require(brew.calls.firstIndex(of: "autoremove"))
-        #expect(cleanup < autoremove)
+        let uninstall = try #require(brew.calls.firstIndex(of: "uninstall --formula c-ares"))
+        #expect(cleanup < uninstall)
+        #expect(!brew.calls.contains("autoremove"))
         withExtendedLifetime(brew) {}
     }
 

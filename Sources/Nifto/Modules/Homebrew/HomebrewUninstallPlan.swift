@@ -10,15 +10,15 @@ struct UninstallPlan: Identifiable {
         let package: BrewPackage
         /// Bytes on disk, `nil` if it could not be measured.
         let size: Int64?
-        /// Its service, when it has one that is loaded or starts with the session: brew
-        /// uninstall would leave it running and registered.
+        /// Its service, when brew uninstall would leave it behind, loaded or starting with the
+        /// session (`BrewService.isLeftBehindByUninstall`).
         let service: BrewService?
         var id: String { package.id }
 
         init(package: BrewPackage, size: Int64?, service: BrewService? = nil) {
             self.package = package
             self.size = size
-            self.service = service.flatMap { $0.isLoaded || $0.isRunning || $0.isRegistered ? $0 : nil }
+            self.service = service.flatMap { $0.isLeftBehindByUninstall ? $0 : nil }
         }
     }
 
@@ -67,21 +67,16 @@ struct UninstallPlan: Identifiable {
     }
 
     /// Selected packages whose service Nifto stops before uninstalling them.
-    var servicesToStop: [Item] { items.filter { $0.service.map(Self.canStop) ?? false } }
+    var servicesToStop: [Item] { items.filter { $0.service?.canBeStoppedByNifto ?? false } }
     /// Selected packages whose service an administrator started: Nifto cannot stop it without
     /// sudo, so it stays loaded; the confirmation gives the command.
-    var administratorServices: [Item] { items.filter { $0.service.map { !Self.canStop($0) } ?? false } }
+    var administratorServices: [Item] { items.filter { $0.service.map { !$0.canBeStoppedByNifto } ?? false } }
 
     /// The services to stop before the confirmed packages are uninstalled.
     func servicesToStop(includingNeeded: Bool) -> [BrewService] {
         let confirmed = Set((includingNeeded ? items : safe).map(\.id))
         return servicesToStop.filter { confirmed.contains($0.id) }.compactMap(\.service)
     }
-
-    /// Unlike the service controls (`BrewServiceControl.controls`), an unknown state is stopped
-    /// too: brew stops a loaded service whatever its status (`Cli.stop` reads `loaded?`, not the
-    /// status), and the confirmation says it will be stopped.
-    private static func canStop(_ service: BrewService) -> Bool { service.status != .administrator }
 
     /// Selected packages that are pinned: brew refuses to uninstall them, so they are unpinned
     /// first, and the confirmation says so.

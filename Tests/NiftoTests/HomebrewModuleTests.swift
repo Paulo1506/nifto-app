@@ -244,7 +244,7 @@ struct HomebrewModuleTests {
 
         let calls = brew.calls[start...]
         #expect(calls.first == (pruneAll ? "cleanup --prune=all" : "cleanup"))
-        #expect(!calls.contains("autoremove"))  // the analysis listed no unused dependency
+        #expect(!calls.contains { $0.hasPrefix("uninstall") })  // the analysis listed no unused dependency
         #expect(calls.contains("cleanup --dry-run"))  // the analysis on screen is refreshed after it
         #expect(calls.contains("cleanup --dry-run --prune=all"))  // both of them
         #expect(!calls.contains("info --json=v2 --installed"))  // no package changed

@@ -10,8 +10,6 @@ struct HomebrewMaintenanceSection: View {
 
     @State private var confirmsCleanup = false
 
-    private var unused: [String] { model.autoremovePreview ?? [] }
-
     var body: some View {
         HomebrewSection("Maintenance") {
             HStack(alignment: .center, spacing: 12) {
@@ -25,13 +23,7 @@ struct HomebrewMaintenanceSection: View {
             .homebrewBox()
         }
         .sheet(isPresented: $confirmsCleanup) {
-            if let preview = model.cleanupPreview {
-                CleanupConfirmation(
-                    model: model, standard: preview, full: model.fullCleanupPreview, unused: unused
-                ) {
-                    confirmsCleanup = false
-                }
-            }
+            CleanupConfirmation(model: model) { confirmsCleanup = false }
         }
         .onAppear {
             if model.cleanupPreview == nil { model.previewCleanup() }
@@ -40,9 +32,7 @@ struct HomebrewMaintenanceSection: View {
 
     @ViewBuilder
     private var summary: some View {
-        if let preview = model.cleanupPreview {
-            let choice = CleanupChoice(
-                standard: preview, full: model.fullCleanupPreview, unused: unused, pruneAll: false)
+        if let choice = model.cleanupChoice(pruneAll: false) {
             if choice.summary == .nothing {
                 Text("Nothing to clean up.").foregroundStyle(.secondary)
             } else {

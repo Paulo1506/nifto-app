@@ -1,9 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import Foundation
 import NiftoCore
 
-/// Values the module shows, apart from its state machine.
+/// Values the module shows, and how the registry knows it, apart from its state machine.
 extension HomebrewModule {
+    static let descriptor = ModuleDescriptor(
+        id: "homebrew",
+        name: LocalizedStringResource("Homebrew"),
+        summary: LocalizedStringResource("Update, clean and install packages"),
+        symbol: "mug",
+        permissions: [],
+        enabledByDefault: true
+    )
+
+    /// The module needs the `brew` command: without it, it is unavailable rather than off.
+    static func requirement() -> UnmetRequirement? {
+        guard BrewClient.locate() == nil else { return nil }
+        return UnmetRequirement(
+            message: "Homebrew is not installed",
+            actionTitle: "Get Homebrew",
+            url: URL(string: "https://brew.sh")
+        )
+    }
+
     struct SearchResults: Equatable {
         let query: String
         /// Every name brew found, to show more of them without searching again.

@@ -85,7 +85,8 @@ public struct BrewWrite: Sendable, Equatable {
 
     /// `ignoringDependencies`: remove a formula even though other installed ones need it.
     /// Only after the user confirmed it, knowing which ones. Removing a package can leave
-    /// dependencies nothing uses any more: cleanup then lists them.
+    /// dependencies nothing uses any more: they stay installed (`HOMEBREW_NO_AUTOREMOVE`, see
+    /// `BrewClient.environment`), and Clean Up lists them.
     public static func uninstall(
         _ names: [String], kind: BrewPackageKind, ignoringDependencies: Bool = false
     ) throws -> Self {
@@ -112,9 +113,17 @@ public struct BrewWrite: Sendable, Equatable {
         Self(.cleanup, pruneAllCache ? ["cleanup", "--prune=all"] : ["cleanup"], changes: .maintenance)
     }
 
-    /// Uninstalls the dependencies no installed package needs any more.
-    public static let autoremove = Self(
-        .autoremove, ["autoremove"], changes: [.packages, .outdated, .maintenance, .search])
+    /// Uninstalls the unused dependencies the cleanup analysis listed (`brew autoremove
+    /// --dry-run`), by name, rather than `brew autoremove`, which removes whatever it finds
+    /// now. A name that a package installed since needs again is refused by brew's dependents
+    /// check ("required by", exit 1). Short names: the Cellar's folder and the service are
+    /// named after them, and brew cannot resolve a tap name once its tap is gone
+    /// (`formulary.rb`, `to_rack`).
+    public static func removeUnused(_ names: [String]) throws -> Self {
+        Self(
+            .autoremove, try packageArguments("uninstall", nonEmpty(names).map(BrewPackageRef.shortName), .formula),
+            changes: [.packages, .outdated, .maintenance, .search, .services])
+    }
 
     /// Updates Homebrew and its catalogue: the list of updates is measured against it.
     public static let update = Self(.update, ["update"], changes: [.homebrew, .outdated, .search])

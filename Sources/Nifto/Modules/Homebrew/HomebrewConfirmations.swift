@@ -56,9 +56,9 @@ struct UninstallConfirmation: View {
         uncheckedNote
         PackageBox {
             ForEach(plan.items) { item in
-                PackageLine(
-                    name: item.package.displayName,
-                    detail: Text("\(item.package.kind.label) · \(sizeText(item.size))"))
+                PackageLine(name: item.package.displayName) {
+                    Text("\(item.package.kind.label) · \(sizeText(item.size))")
+                }
             }
         }
     }
@@ -115,30 +115,11 @@ struct UninstallConfirmation: View {
     }
 
     /// brew uninstall leaves a service running and registered, out of sight: Nifto stops it
-    /// first, and says so here. One an administrator started stays loaded: the command
-    /// that stops it, to copy.
-    @ViewBuilder
-    private var serviceNote: some View {
-        let stopped = plan.servicesToStop
-        if stopped.count == 1, let name = stopped.first?.package.displayName {
-            Text("The service of \(name) will be stopped, then \(name) will be uninstalled.")
-                .fixedSize(horizontal: false, vertical: true)
-        } else if !stopped.isEmpty {
-            Text("The services of \(names(stopped)) will be stopped, then these formulae will be uninstalled.")
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        ForEach(plan.administratorServices) { item in
-            VStack(alignment: .leading, spacing: 4) {
-                administratorNote(item.package.displayName)
-                    .fixedSize(horizontal: false, vertical: true)
-                CommandToCopy(
-                    command: BrewService.administratorStopCommand(item.service?.name ?? item.package.displayName))
-            }
-        }
-    }
-
-    private func administratorNote(_ name: String) -> Text {
-        Text("An administrator started the service of \(name): it stays loaded. To stop it, run in Terminal:")
+    /// first, and says so here.
+    private var serviceNote: ServiceStopNote {
+        ServiceStopNote(
+            stopped: plan.servicesToStop.map(\.package.displayName),
+            administrator: plan.administratorServices.map(\.package.displayName))
     }
 
     // MARK: Some are needed by others
@@ -157,7 +138,7 @@ struct UninstallConfirmation: View {
         uncheckedNote
         PackageBox {
             ForEach(dependents, id: \.self) { name in
-                PackageLine(name: name, detail: Text("Installed"))
+                PackageLine(name: name) { Text("Installed") }
             }
         }
     }
@@ -204,74 +185,105 @@ struct UninstallConfirmation: View {
 }
 
 /// Asks before cleaning up, and lists both parts of the job: old versions and cache, then
-/// the unused dependencies, named one by one since those are real packages being removed.
+/// the unused dependencies, named one by one since those are real packages being removed, with
+/// the state of a service brew would leave behind.
 struct CleanupConfirmation: View {
     let model: HomebrewModule
-    /// What `brew cleanup` would remove, and the same with every downloaded file.
-    let standard: BrewCleanupPreview
-    let full: BrewCleanupPreview?
-    let unused: [String]
     let onDismiss: () -> Void
 
     /// Unticked each time: the heaviest option applies only when chosen on the spot.
     @State private var pruneAllCache = false
 
-    private var choice: CleanupChoice {
-        CleanupChoice(standard: standard, full: full, unused: unused, pruneAll: pruneAllCache)
+    var body: some View {
+        // The sheet opens once the analysis ran, and a later one never clears it.
+        if let choice = model.cleanupChoice(pruneAll: pruneAllCache) {
+            ConfirmationSheet {
+                CleanupDetails(choice: choice)
+            } option: {
+                // Here rather than in Settings: the choice is made where it applies, and the
+                // message above follows it.
+                Toggle("Also delete all downloaded files in the cache", isOn: $pruneAllCache)
+                    .toggleStyle(.checkbox)
+            } buttons: {
+                // No default button: Return deletes nothing (HIG › Alerts › Buttons).
+                Button("Cancel", role: .cancel, action: onDismiss)
+                    .keyboardShortcut(.cancelAction)
+                cleanUpButton(choice)
+                    // Only downloaded files to delete: nothing goes until the box is ticked.
+                    .disabled(!choice.canCleanUp)
+            }
+        }
     }
+
+    /// The user chose to clean up, not to stop a service: the destructive style only when one
+    /// is stopped or left loaded. HIG › Alerts › Buttons: "Use the destructive style to identify
+    /// a button that performs a destructive action people didn't deliberately choose".
+    @ViewBuilder
+    private func cleanUpButton(_ choice: CleanupChoice) -> some View {
+        if choice.affectsServices {
+            Button("Clean Up", role: .destructive, action: cleanUp)
+                .foregroundStyle(.red)
+        } else {
+            Button("Clean Up", action: cleanUp)
+        }
+    }
+
+    private func cleanUp() {
+        onDismiss()
+        model.cleanup(pruneAllCache: pruneAllCache)
+    }
+}
+
+/// What the cleanup confirmation lists: the message, the notes about services, then a block for
+/// old versions and cache and one for the unused dependencies.
+private struct CleanupDetails: View {
+    let choice: CleanupChoice
 
     /// The analysis that matches the box, so the list shows what will go.
     private var preview: BrewCleanupPreview { choice.preview }
 
     var body: some View {
-        ConfirmationSheet {
-            Text("Clean up Homebrew?").font(.headline)
-            message
+        Text("Clean up Homebrew?").font(.headline)
+        message
+            .fixedSize(horizontal: false, vertical: true)
+        ServiceStopNote(
+            stopped: choice.servicesToStop.map(\.name), administrator: choice.administratorServices.map(\.name))
+        if choice.servicesUnknown {
+            Text("Nifto could not read the services from Homebrew.")
                 .fixedSize(horizontal: false, vertical: true)
-
-            if !preview.items.isEmpty {
-                blockTitle(filesTitle, detail: preview.freedSpace.map { Text("about \($0)") })
-                PackageBox {
-                    ForEach(preview.oldVersions, id: \.path) { item in
-                        if let old = item.oldVersion {
-                            PackageLine(
-                                name: "\(old.name) \(old.version)",
-                                detail: Text("Old version · \(item.size ?? "—")"))
+        }
+        if !preview.items.isEmpty {
+            blockTitle(filesTitle, detail: preview.freedSpace.map { Text("about \($0)") })
+            PackageBox {
+                ForEach(preview.oldVersions, id: \.path) { item in
+                    if let old = item.oldVersion {
+                        PackageLine(name: "\(old.name) \(old.version)") {
+                            Text("Old version · \(item.size ?? "—")")
                         }
                     }
-                    if !preview.cachedFiles.isEmpty {
-                        PackageLine(
-                            name: String(localized: "Cached downloads"),
-                            detail: Text("^[\(preview.cachedFiles.count) file](inflect: true)"))
+                }
+                if !preview.cachedFiles.isEmpty {
+                    PackageLine(name: String(localized: "Cached downloads")) {
+                        Text("^[\(preview.cachedFiles.count) file](inflect: true)")
                     }
                 }
             }
-
-            if !unused.isEmpty {
-                blockTitle(
-                    Text("Unused dependencies"), detail: Text("^[\(unused.count) package](inflect: true)"))
-                PackageBox {
-                    ForEach(unused, id: \.self) { name in
-                        PackageLine(name: name, detail: Text(BrewPackageKind.formula.label))
+        }
+        if !choice.unusedNames.isEmpty {
+            blockTitle(
+                Text("Unused dependencies"), detail: Text("^[\(choice.unusedNames.count) package](inflect: true)"))
+            PackageBox {
+                ForEach(choice.unusedNames, id: \.self) { name in
+                    PackageLine(name: name) {
+                        // Which line the notes above are about.
+                        if let service = choice.serviceLeftBehind(by: name) {
+                            ServiceStateLabel(service: service)
+                        } else {
+                            Text(BrewPackageKind.formula.label)
+                        }
                     }
                 }
             }
-
-            // Here rather than in Settings: the choice is made where it applies, and the
-            // message above follows it.
-            Toggle("Also delete all downloaded files in the cache", isOn: $pruneAllCache)
-                .toggleStyle(.checkbox)
-                .padding(.top, 4)
-        } buttons: {
-            // No default button: Return deletes nothing (HIG › Alerts › Buttons).
-            Button("Cancel", role: .cancel, action: onDismiss)
-                .keyboardShortcut(.cancelAction)
-            Button("Clean Up") {
-                onDismiss()
-                model.cleanup(pruneAllCache: pruneAllCache)
-            }
-            // Only downloaded files to delete: nothing goes until the box is ticked.
-            .disabled(!choice.canCleanUp)
         }
     }
 
@@ -279,12 +291,13 @@ struct CleanupConfirmation: View {
     private var message: Text {
         guard choice.canCleanUp else {
             // Only downloaded files are left: the box below is the one way to delete them.
-            if let freed = full?.freedSpace {
+            if let freed = choice.full?.freedSpace {
                 return Text("The cache holds about \(freed) of downloaded files.")
             }
             return Text("The cache holds downloaded files.")
         }
-        let sentences = choice.parts.map(sentence) + [Text("No package you use is affected.")]
+        let reassurance = choice.touchesNothingInUse ? [Text("No package you use is affected.")] : []
+        let sentences = choice.parts.map(sentence) + reassurance
         return sentences.dropFirst().reduce(sentences[0]) { Text("\($0) \($1)") }
     }
 
@@ -321,22 +334,76 @@ struct CleanupConfirmation: View {
 
 // MARK: Shared parts
 
-/// An alert-sized sheet: a text block, then the buttons at the trailing edge.
-private struct ConfirmationSheet<Content: View, Buttons: View>: View {
+/// An alert-sized sheet: a text block, then an option and the buttons at the trailing edge.
+/// The text block scrolls past 480 pt, so the sheet fits the default 640 pt window (12 old
+/// versions, 8 dependencies and two administrator services took 823 pt); the option and the
+/// buttons stay in view.
+private struct ConfirmationSheet<Content: View, Option: View, Buttons: View>: View {
     @ViewBuilder let content: Content
+    @ViewBuilder let option: Option
     @ViewBuilder let buttons: Buttons
 
+    init(
+        @ViewBuilder content: () -> Content, @ViewBuilder option: () -> Option = { EmptyView() },
+        @ViewBuilder buttons: () -> Buttons
+    ) {
+        self.content = content()
+        self.option = option()
+        self.buttons = buttons()
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            content
-            HStack {
-                Spacer()
-                buttons
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    content
+                }
+                .padding([.horizontal, .top], 20)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.top, 8)
+            .frame(maxHeight: 480)
+            .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 10) {
+                option
+                HStack {
+                    Spacer()
+                    buttons
+                }
+                .padding(.top, 8)
+            }
+            // Away from the edge where the text block, when it scrolls, is cut.
+            .padding(.top, 14)
+            .padding([.horizontal, .bottom], 20)
         }
-        .padding(20)
         .frame(width: 440)
+    }
+}
+
+/// brew uninstall leaves a service loaded and registered, out of sight: the services
+/// Nifto stops first, and those an administrator started, which stay loaded, with the command
+/// that stops them, to copy. Uninstall and Clean Up say it in the same words.
+private struct ServiceStopNote: View {
+    /// The formulae whose service is stopped before they go.
+    let stopped: [String]
+    /// The formulae whose service an administrator started.
+    let administrator: [String]
+
+    var body: some View {
+        if stopped.count == 1, let name = stopped.first {
+            Text("The service of \(name) will be stopped, then \(name) will be uninstalled.")
+                .fixedSize(horizontal: false, vertical: true)
+        } else if !stopped.isEmpty {
+            let names = ListFormatter.localizedString(byJoining: stopped)
+            Text("The services of \(names) will be stopped, then these formulae will be uninstalled.")
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        ForEach(administrator, id: \.self) { name in
+            VStack(alignment: .leading, spacing: 4) {
+                Text("An administrator started the service of \(name): it stays loaded. To stop it, run in Terminal:")
+                    .fixedSize(horizontal: false, vertical: true)
+                CommandToCopy(command: BrewService.administratorStopCommand(name))
+            }
+        }
     }
 }
 
@@ -358,15 +425,20 @@ private struct PackageBox<Content: View>: View {
     }
 }
 
-private struct PackageLine: View {
+/// A name, and what it is at the trailing edge. A long name gives way to the detail, which
+/// may be a service's state.
+private struct PackageLine<Detail: View>: View {
     let name: String
-    let detail: Text
+    @ViewBuilder let detail: Detail
 
     var body: some View {
         HStack {
             Text(verbatim: name).fontWeight(.medium)
+                .lineLimit(1)
+                .truncationMode(.middle)
             Spacer()
             detail.foregroundStyle(.secondary)
+                .layoutPriority(1)
         }
         .font(.callout)
     }
