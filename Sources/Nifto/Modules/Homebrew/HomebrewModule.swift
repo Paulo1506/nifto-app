@@ -14,25 +14,6 @@ import SwiftUI
 @Observable
 final class HomebrewModule: NiftoModule {
 
-    static let descriptor = ModuleDescriptor(
-        id: "homebrew",
-        name: LocalizedStringResource("Homebrew"),
-        summary: LocalizedStringResource("Update, clean and install packages"),
-        symbol: "mug",
-        permissions: [],
-        enabledByDefault: true
-    )
-
-    /// The module needs the `brew` command: without it, it is unavailable rather than off.
-    static func requirement() -> UnmetRequirement? {
-        guard BrewClient.locate() == nil else { return nil }
-        return UnmetRequirement(
-            message: "Homebrew is not installed",
-            actionTitle: "Get Homebrew",
-            url: URL(string: "https://brew.sh")
-        )
-    }
-
     var descriptor: ModuleDescriptor { Self.descriptor }
 
     // MARK: State read by the views
@@ -228,12 +209,19 @@ final class HomebrewModule: NiftoModule {
     }
 
     /// Removes old versions and the cache, then the unused dependencies the last analysis
-    /// listed (the user saw them, by name, before confirming). `pruneAllCache`: every
-    /// downloaded file too, chosen in the confirmation each time.
+    /// listed, by name (the user saw them before confirming). Their services brew would leave
+    /// behind are stopped first, only once the cleanup succeeded, and the dependencies go only
+    /// if the stop took. `pruneAllCache`: every downloaded file too, chosen in the confirmation
+    /// each time.
     func cleanup(pruneAllCache: Bool) {
-        let unused = autoremovePreview ?? []
-        let writes = [BrewWrite.cleanup(pruneAllCache: pruneAllCache)] + (unused.isEmpty ? [] : [.autoremove])
-        launch { await $0.perform(writes) }
+        guard let choice = cleanupChoice(pruneAll: pruneAllCache) else { return }
+        let toStop = choice.servicesToStop
+        runPackageCommand(
+            choice.writes,
+            before: { module, write in
+                guard write.action == .autoremove else { return true }
+                return await module.services.stopBeforeUninstall(toStop)
+            })
     }
 
     /// `brew doctor` exits with 1 when it has warnings: that is a result, not a failure.
@@ -273,15 +261,18 @@ final class HomebrewModule: NiftoModule {
     // MARK: Helpers
 
     /// Runs the commands one after the other through the session, stopping at the first one
-    /// that does not succeed, then reloads once what the commands that ran declared they
-    /// change. Also after a failure or a stop: a half-done "Upgrade All" still changed
-    /// packages. Not when the module is turned off (`stop()`): nothing is left to show.
-    /// Returns how the last command that was tried ended (`nil` when there was none).
+    /// that does not succeed, or that `gate` holds back, then reloads once what the commands
+    /// that ran declared they change. Also after a failure or a stop: a half-done "Upgrade All"
+    /// still changed packages. Not when the module is turned off (`stop()`): nothing is left
+    /// to show. Returns how the last command that was tried ended (`nil` when there was none).
     @discardableResult
-    private func perform(_ writes: [BrewWrite]) async -> BrewSession.Outcome? {
+    private func perform(
+        _ writes: [BrewWrite], before gate: (BrewWrite) async -> Bool = { _ in true }
+    ) async -> BrewSession.Outcome? {
         var changed: BrewArea = []
         var last: BrewSession.Outcome?
         for write in writes {
+            guard await gate(write) else { break }
             let outcome = await session.run(write)
             last = outcome
             if outcome.didRun { changed.formUnion(write.changes) }
@@ -294,7 +285,7 @@ final class HomebrewModule: NiftoModule {
 
     /// Reloads what changed. Packages and updates come from one load. The cleanup analysis is
     /// refreshed only once it has been loaded (the Maintenance section loads it when the window
-    /// first shows): it runs brew three times, in parallel.
+    /// first shows): it runs brew four times, in parallel.
     private func refresh(_ areas: BrewArea) async {
         if areas.contains(.homebrew) { brewVersion = nil }
         if !areas.isDisjoint(with: [.packages, .outdated, .homebrew]) {
@@ -334,10 +325,11 @@ final class HomebrewModule: NiftoModule {
     }
 
     /// Builds the commands (refusing an invalid name without running brew), then runs them,
-    /// once `ready` said they can.
+    /// once `ready` said they can, each one only if `gate` lets it.
     private func runPackageCommand(
         onlyIf ready: @escaping (HomebrewModule) async -> Bool = { _ in true },
-        _ commands: @escaping () throws -> [BrewWrite]
+        _ commands: @escaping () throws -> [BrewWrite],
+        before gate: @escaping (HomebrewModule, BrewWrite) async -> Bool = { _, _ in true }
     ) {
         launch { module in
             let writes: [BrewWrite]
@@ -348,7 +340,7 @@ final class HomebrewModule: NiftoModule {
                 return
             }
             guard await ready(module) else { return }
-            await module.perform(writes)
+            await module.perform(writes) { await gate(module, $0) }
         }
     }
 
@@ -489,12 +481,16 @@ extension HomebrewModule {
 
     private func performPreviewCleanup() async {
         await whileLoading {
-            // All three at once (about a second for each cleanup read): the confirmation shows
-            // what goes with or without every downloaded file.
+            // All at once (about a second for each cleanup read): the confirmation shows what
+            // goes with or without every downloaded file.
             async let standard = client.cleanupPreview()
             async let pruneAll = client.cleanupPreview(pruneAll: true)
             async let unused = client.autoremovePreview()
+            // The confirmation shows the services of the unused dependencies as they are now:
+            // about 0.5 s, read while the two cleanup reads run.
+            async let servicesRead = services.read()
             (cleanupPreview, fullCleanupPreview, autoremovePreview) = try await (standard, pruneAll, unused)
+            _ = await servicesRead
         }
     }
 }

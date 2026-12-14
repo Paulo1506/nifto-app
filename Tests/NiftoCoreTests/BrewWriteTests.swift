@@ -18,7 +18,8 @@ struct BrewWriteTests {
                 == ["uninstall", "--formula", "abseil", "jq", "--ignore-dependencies"])
         #expect(BrewWrite.cleanup(pruneAllCache: true).arguments == ["cleanup", "--prune=all"])
         #expect(BrewWrite.cleanup(pruneAllCache: false).arguments == ["cleanup"])
-        #expect(BrewWrite.autoremove.arguments == ["autoremove"])
+        #expect(
+            try BrewWrite.removeUnused(["lima", "c-ares"]).arguments == ["uninstall", "--formula", "lima", "c-ares"])
         #expect(BrewWrite.update.arguments == ["update"])
         #expect(BrewWrite.doctor.arguments == ["doctor"])
         #expect(try BrewWrite.pin(["wget", "jq"], kind: .formula).arguments == ["pin", "--formula", "wget", "jq"])
@@ -34,6 +35,15 @@ struct BrewWriteTests {
         #expect(throws: BrewError.self) { try BrewWrite.uninstall([], kind: .formula) }
         #expect(throws: BrewError.self) { try BrewWrite.pin([], kind: .formula) }
         #expect(throws: BrewError.self) { try BrewWrite.unpin(["--all"], kind: .cask) }
+        #expect(throws: BrewError.self) { try BrewWrite.removeUnused([]) }
+        #expect(throws: BrewError.self) { try BrewWrite.removeUnused(["lima", "--force"]) }
+    }
+
+    /// The Cellar and the services are keyed by the short name, and brew cannot resolve a tap
+    /// name once its tap is gone.
+    @Test func unusedDependenciesAreRemovedByShortName() throws {
+        #expect(
+            try BrewWrite.removeUnused(["lima", "user/tap/x"]).arguments == ["uninstall", "--formula", "lima", "x"])
     }
 
     /// The lists reloaded after each command come from here: a missing area leaves a stale
@@ -50,7 +60,8 @@ struct BrewWriteTests {
         #expect(try BrewWrite.install("wget", kind: .formula).changes == formulaChanged)
         #expect(try BrewWrite.uninstall(["wget"], kind: .formula).changes == formulaChanged)
         #expect(BrewWrite.cleanup(pruneAllCache: false).changes == .maintenance)
-        #expect(BrewWrite.autoremove.changes == packagesChanged)
+        // An unused dependency may have a service, stopped before it goes.
+        #expect(try BrewWrite.removeUnused(["lima"]).changes == formulaChanged)
         // A new catalogue changes which packages are outdated, brew's own version, and what a
         // search finds.
         #expect(BrewWrite.update.changes == [.homebrew, .outdated, .search])
@@ -82,7 +93,8 @@ struct BrewWriteTests {
         let uninstall = try BrewWrite.uninstall(["a", "b"], kind: .formula, ignoringDependencies: true)
         #expect(uninstall.action == .uninstall(["a", "b"]))
         #expect(BrewWrite.cleanup(pruneAllCache: true).action == .cleanup)
-        #expect(BrewWrite.autoremove.action == .autoremove)
+        // Its own action: stopping it asks "Stop removing unused dependencies?".
+        #expect(try BrewWrite.removeUnused(["lima"]).action == .autoremove)
         #expect(BrewWrite.update.action == .update)
         #expect(BrewWrite.doctor.action == .doctor)
         #expect(try BrewWrite.pin(["wget"], kind: .formula).action == .pin)

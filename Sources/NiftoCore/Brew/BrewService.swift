@@ -62,6 +62,17 @@ public struct BrewService: Sendable, Hashable {
         self.schedule = schedule
     }
 
+    /// brew uninstalls a formula without touching its service (no service call in
+    /// `uninstall.rb` nor `keg.rb`): one loaded or registered stays behind, running or starting
+    /// with the session, out of sight (`brew services list` reads installed formulae only).
+    public var isLeftBehindByUninstall: Bool { isLoaded || isRunning || isRegistered }
+
+    /// Whether Nifto can stop it before its formula goes. Unlike the service controls
+    /// (`BrewServiceControl.controls`), an unknown state is stopped too: brew stops a loaded
+    /// service whatever its status (`Cli.stop` reads `loaded?`, not the status). Not one an
+    /// administrator started: brew asks for sudo.
+    public var canBeStoppedByNifto: Bool { status != .administrator }
+
     /// The log to open: the error log for a service in error, else its output.
     public var shownLogPath: String? {
         if case .error = status { return errorLogPath ?? logPath }

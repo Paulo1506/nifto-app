@@ -29,6 +29,13 @@ struct BrewClientTests {
         #expect(env["NONINTERACTIVE"] == "1")
     }
 
+    /// Only Clean Up removes unused dependencies, after naming them: brew uninstall, cleanup and
+    /// the periodic cleanup of an upgrade would otherwise remove them without asking.
+    @Test func environmentStopsBrewRemovingDependenciesOnItsOwn() {
+        let env = BrewClient(executable: URL(fileURLWithPath: "/opt/homebrew/bin/brew")).environment
+        #expect(env["HOMEBREW_NO_AUTOREMOVE"] == "1")
+    }
+
     /// `brew update` fetches Homebrew's git repository: its FETCH_HEAD dates the last update.
     /// The repository is the prefix on Apple Silicon, `<prefix>/Homebrew` on Intel.
     @Test(arguments: [".git", "Homebrew/.git"])
