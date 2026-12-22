@@ -307,6 +307,12 @@
 "The services of %@ will be stopped, then these formulae will be uninstalled." = "Les services de %@ seront arrêtés, puis ces formules seront désinstallées.";
 "An administrator started the service of %@: it stays loaded. To stop it, run in Terminal:" = "Un administrateur a démarré le service de %@ : il reste chargé. Pour l’arrêter, exécutez dans le Terminal :";
 
+/* Homebrew: sources */
+"Homebrew did not add %@." = "Homebrew n’a pas ajouté %@.";
+"%@ is not in Homebrew's trust list." = "%@ n’est pas dans la liste de confiance de Homebrew.";
+"%@ is still in Homebrew's trust list." = "%@ est toujours dans la liste de confiance de Homebrew.";
+"Nifto could not read the sources from Homebrew." = "Nifto n’a pas pu lire les sources de Homebrew.";
+
 /* Menu bar */
 "Find a Package…" = "Rechercher un paquet…";
 "Show Output" = "Afficher la sortie";

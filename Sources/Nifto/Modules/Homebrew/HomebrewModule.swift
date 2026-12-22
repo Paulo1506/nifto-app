@@ -23,6 +23,8 @@ final class HomebrewModule: NiftoModule {
     let session: BrewSession
     /// The formulae's services, read with the packages.
     let services: ServicesStore
+    /// The sources of packages, read when a view asks for them or after a command about them.
+    let taps: TapsStore
     private(set) var brewVersion: String?
     private(set) var installed: [BrewPackage] = [] {
         didSet {
@@ -86,6 +88,7 @@ final class HomebrewModule: NiftoModule {
         self.client = client
         self.session = BrewSession(client: client)
         self.services = ServicesStore(client: client, session: session)
+        self.taps = TapsStore(client: client)
     }
 
     // MARK: NiftoModule
@@ -266,41 +269,53 @@ final class HomebrewModule: NiftoModule {
     /// still changed packages. Not when the module is turned off (`stop()`): nothing is left
     /// to show. Returns how the last command that was tried ended (`nil` when there was none).
     @discardableResult
-    private func perform(
+    func perform(
         _ writes: [BrewWrite], before gate: (BrewWrite) async -> Bool = { _ in true }
     ) async -> BrewSession.Outcome? {
         var changed: BrewArea = []
+        var sourcesChanged = false
         var last: BrewSession.Outcome?
         for write in writes {
             guard await gate(write) else { break }
             let outcome = await session.run(write)
             last = outcome
-            if outcome.didRun { changed.formUnion(write.changes) }
+            if outcome.didRun {
+                changed.formUnion(write.changes)
+                if write.action.isSourceChange { sourcesChanged = true }
+            }
             guard case .succeeded = outcome else { break }
         }
         // A reload here would only be cancelled, after clearing the version shown.
-        if !Task.isCancelled { await refresh(changed) }
+        if !Task.isCancelled { await refresh(changed, sourcesChanged: sourcesChanged) }
         return last
     }
 
     /// Reloads what changed. Packages and updates come from one load. The cleanup analysis is
     /// refreshed only once it has been loaded (the Maintenance section loads it when the window
-    /// first shows): it runs brew four times, in parallel.
-    private func refresh(_ areas: BrewArea) async {
+    /// first shows): it runs brew four times, in parallel. The sources are read again only
+    /// once a view asked for them, or after a command about them (`sourcesChanged`), whose result is
+    /// checked on that read.
+    private func refresh(_ areas: BrewArea, sourcesChanged: Bool) async {
         if areas.contains(.homebrew) { brewVersion = nil }
+        let readsSources = areas.contains(.taps) && (taps.wasRead || sourcesChanged)
+        // Counted as loading: a command started before the check of this one could make it wrong.
+        if readsSources { loadingCount += 1 }
+        async let sourcesRead: Void? = readsSources ? taps.read() : nil
         if !areas.isDisjoint(with: [.packages, .outdated, .homebrew]) {
             await performReload()  // which reads the services too
         } else if areas.contains(.services) {
             await services.read()
         }
+        _ = await sourcesRead
+        if readsSources { loadingCount -= 1 }
         if areas.contains(.maintenance), cleanupPreview != nil { await performPreviewCleanup() }
         if areas.contains(.analytics) { await performLoadAnalytics() }
         // The search asked for runs again once the installed packages are read again, so the
         // results say what is installed now. The names brew found for it stay, unless a new
-        // catalogue may find others. `stop()` may have landed during one of the awaits above:
-        // a search started now would outlive it.
+        // catalogue, another source or another trust may find others. `stop()` may have landed
+        // during one of the awaits above: a search started now would outlive it.
         if areas.contains(.search), !Task.isCancelled, let request = searchRequest {
-            let reusable = request.isAnswered(by: searchResults) && !areas.contains(.homebrew)
+            let reusable = request.isAnswered(by: searchResults) && !areas.contains(.homebrew) && !sourcesChanged
             run(request, reusing: reusable ? searchResults?.matches : nil)
         }
     }
