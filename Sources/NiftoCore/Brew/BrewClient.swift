@@ -64,10 +64,20 @@ public struct BrewClient: Sendable {
         acceptedExitCodes: Set<Int32> = [0],
         onOutput: (@Sendable (String) -> Void)? = nil
     ) async throws -> CommandResult {
+        try await run(arguments, extraEnvironment: [:], acceptedExitCodes: acceptedExitCodes, onOutput: onOutput)
+    }
+
+    /// `extraEnvironment` wins over `environment`.
+    private func run(
+        _ arguments: [String],
+        extraEnvironment: [String: String],
+        acceptedExitCodes: Set<Int32> = [0],
+        onOutput: (@Sendable (String) -> Void)? = nil
+    ) async throws -> CommandResult {
         let result = try await CommandRunner.run(
             executable: executable,
             arguments: arguments,
-            environment: environment,
+            environment: environment.merging(extraEnvironment) { _, extra in extra },
             onOutput: onOutput
         )
         guard acceptedExitCodes.contains(result.exitCode) else {
@@ -104,6 +114,30 @@ public struct BrewClient: Sendable {
     public func services() async throws -> [BrewService] {
         let output = try await run(["services", "info", "--all", "--json"]).standardOutput
         return try BrewParser.services(from: Data(output.utf8))
+    }
+
+    /// The installed sources (`brew tap-info --json --installed`, about 0.4 s).
+    ///
+    /// Without `HOMEBREW_NO_GITHUB_API`, brew asks the GitHub API whether each third-party source on its default
+    /// address is private (`tap.rb:494-510`, Homebrew 7.0.21), about 1 s in all, for an answer Nifto does not read.
+    public func taps() async throws -> [BrewTap] {
+        let output = try await run(
+            ["tap-info", "--json", "--installed"], extraEnvironment: ["HOMEBREW_NO_GITHUB_API": "1"]
+        ).standardOutput
+        return try BrewParser.taps(from: Data(output.utf8))
+    }
+
+    /// The packages trusted one by one (`brew trust --json=v1`). nil only when this brew has no `trust` command;
+    /// any other failure throws. That includes Homebrew 5.1.15, whose `trust` has no `--json` option (6.0.0 adds it).
+    public func trustList() async throws -> BrewTrustList? {
+        do {
+            let output = try await run(["trust", "--json=v1"]).standardOutput
+            return try BrewParser.trustList(from: Data(output.utf8))
+        } catch BrewError.commandFailed(_, let errorOutput, _)
+            where errorOutput.contains("Unknown command: brew trust")
+        {
+            return nil
+        }
     }
 
     /// Names of the installed packages, by kind, as `brew list` gives them. It reads the
@@ -219,6 +253,19 @@ extension BrewClient {
             .map { $0.appending(path: ".git/FETCH_HEAD") }
             .compactMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
             .first
+    }
+
+    /// Whether both places brew may keep its trust list in hold one, while no variable tells which one brew uses in
+    /// Terminal. brew reads `~/.homebrew` unless `XDG_CONFIG_HOME` or `HOMEBREW_XDG_CONFIG_HOME` is set and not empty
+    /// (`bin/brew:168-176`, Homebrew 7.0.21), and an app opened from the Finder does not get those of `.zshrc`.
+    /// The files are not read.
+    public static func hasTwoTrustLists(
+        home: URL, environment: [String: String], fileExists: (String) -> Bool
+    ) -> Bool {
+        let variables = ["XDG_CONFIG_HOME", "HOMEBREW_XDG_CONFIG_HOME"]
+        guard variables.allSatisfy({ environment[$0, default: ""].isEmpty }) else { return false }
+        return [".homebrew/trust.json", ".config/homebrew/trust.json"]
+            .allSatisfy { fileExists(home.appending(path: $0).path) }
     }
 
     /// Disk space a package takes: its folder in the Cellar or the Caskroom (under its name or
