@@ -10,17 +10,18 @@ import Testing
 struct BrewClientSourcesTests {
 
     /// Without the variable, brew asks the GitHub API about each third-party source on its default address.
+    /// It comes on top of the usual variables.
     @Test func tapsReadWithoutTheGitHubAPI() async throws {
         let seen = FileManager.default.temporaryDirectory.appending(path: "fake-brew-env-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: seen) }
-        let brew = try FakeBrew("printf '%s' \"$HOMEBREW_NO_GITHUB_API\" > '\(seen.path)'; echo '[]'")
+        let brew = try FakeBrew("echo \"$HOMEBREW_NO_GITHUB_API $HOMEBREW_NO_AUTO_UPDATE\" > '\(seen.path)'; echo '[]'")
         let client = BrewClient(executable: brew.url)
 
         let taps = try await client.taps()
 
         #expect(taps.isEmpty)
         #expect(brew.calls == ["tap-info --json --installed"])
-        #expect(try String(contentsOf: seen, encoding: .utf8) == "1")
+        #expect(try String(contentsOf: seen, encoding: .utf8) == "1 1\n")
         withExtendedLifetime(brew) {}
     }
 

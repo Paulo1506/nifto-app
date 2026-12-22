@@ -53,6 +53,12 @@ public struct BrewClient: Sendable {
         return env
     }
 
+    /// Environment for reading the user's own settings (`envSettings()`). `brew config` does not tell a variable of a
+    /// brew.env file from one brew was started with: with `environment`, it lists Nifto's own as the user's.
+    var configEnvironment: [String: String] {
+        environment.filter { ["PATH", "HOME", "NONINTERACTIVE"].contains($0.key) }
+    }
+
     // MARK: Generic
 
     /// Runs `brew <arguments>`. Throws `BrewError.commandFailed` when the exit code is not
@@ -64,20 +70,20 @@ public struct BrewClient: Sendable {
         acceptedExitCodes: Set<Int32> = [0],
         onOutput: (@Sendable (String) -> Void)? = nil
     ) async throws -> CommandResult {
-        try await run(arguments, extraEnvironment: [:], acceptedExitCodes: acceptedExitCodes, onOutput: onOutput)
+        try await run(arguments, in: environment, acceptedExitCodes: acceptedExitCodes, onOutput: onOutput)
     }
 
-    /// `extraEnvironment` wins over `environment`.
+    /// The same, with these variables only.
     private func run(
         _ arguments: [String],
-        extraEnvironment: [String: String],
+        in environment: [String: String],
         acceptedExitCodes: Set<Int32> = [0],
         onOutput: (@Sendable (String) -> Void)? = nil
     ) async throws -> CommandResult {
         let result = try await CommandRunner.run(
             executable: executable,
             arguments: arguments,
-            environment: environment.merging(extraEnvironment) { _, extra in extra },
+            environment: environment,
             onOutput: onOutput
         )
         guard acceptedExitCodes.contains(result.exitCode) else {
@@ -104,6 +110,12 @@ public struct BrewClient: Sendable {
         return try await BrewParser.analytics(state: state, config: config)
     }
 
+    /// The Homebrew settings the user set in the brew.env files (`brew config`, about 0.4 s).
+    public func envSettings() async throws -> BrewEnvSettings {
+        let output = try await run(["config"], in: configEnvironment).standardOutput
+        return BrewParser.envSettings(fromConfig: output)
+    }
+
     public func installedPackages() async throws -> [BrewPackage] {
         let output = try await run(["info", "--json=v2", "--installed"]).standardOutput
         return try BrewParser.installedPackages(from: Data(output.utf8))
@@ -122,7 +134,8 @@ public struct BrewClient: Sendable {
     /// address is private (`tap.rb:494-510`, Homebrew 7.0.21), about 1 s in all, for an answer Nifto does not read.
     public func taps() async throws -> [BrewTap] {
         let output = try await run(
-            ["tap-info", "--json", "--installed"], extraEnvironment: ["HOMEBREW_NO_GITHUB_API": "1"]
+            ["tap-info", "--json", "--installed"],
+            in: environment.merging(["HOMEBREW_NO_GITHUB_API": "1"]) { _, new in new }
         ).standardOutput
         return try BrewParser.taps(from: Data(output.utf8))
     }

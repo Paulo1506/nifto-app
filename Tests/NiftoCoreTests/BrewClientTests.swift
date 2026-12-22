@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import Foundation
+import NiftoTestSupport
 import Testing
 
 @testable import NiftoCore
@@ -34,6 +35,13 @@ struct BrewClientTests {
     @Test func environmentStopsBrewRemovingDependenciesOnItsOwn() {
         let env = BrewClient(executable: URL(fileURLWithPath: "/opt/homebrew/bin/brew")).environment
         #expect(env["HOMEBREW_NO_AUTOREMOVE"] == "1")
+    }
+
+    @Test func commandsReceiveThatEnvironment() async throws {
+        let brew = try FakeBrew(#"echo "$HOMEBREW_NO_AUTOREMOVE $HOMEBREW_NO_AUTO_UPDATE""#)
+        let result = try await BrewClient(executable: brew.url).run(["uninstall", "wget"])
+        #expect(result.standardOutput == "1 1\n")
+        withExtendedLifetime(brew) {}
     }
 
     /// `brew update` fetches Homebrew's git repository: its FETCH_HEAD dates the last update.
