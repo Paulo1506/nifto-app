@@ -154,6 +154,12 @@ public struct BrewHiddenPackage: Sendable, Hashable, Identifiable {
         self.reason = reason
     }
 
+    /// What brew's reason says to trust, nil when it gave none or another one. Its name is the one brew
+    /// refuses, not always `ref.name`: `brew list` may still give a renamed formula's former name.
+    public var trustTarget: BrewTrustTarget? {
+        reason.flatMap(BrewTrustTarget.init(refusal:))
+    }
+
     /// Names listed by `brew list` that the loaded packages do not account for, compared by
     /// short name. A renamed formula's folder may keep its former name.
     public static func missingNames(listed: [String], loaded: [BrewPackage]) -> [String] {

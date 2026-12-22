@@ -44,6 +44,29 @@ public struct BrewTrustTarget: Sendable, Equatable {
     }
 }
 
+extension BrewTrustTarget {
+
+    /// The package brew's refusal names, from the first line of its reason:
+    /// "Refusing to load formula user/repo/name from untrusted tap user/repo." (`trust.rb:540`, Homebrew 7.0.21).
+    ///
+    /// nil for any other sentence, for a `brew` command (refused with the same words), for an invalid name and for a
+    /// tap that is not the package's: better no target than a wrong one.
+    public init?(refusal reason: String) {
+        let firstLine = reason.split(whereSeparator: \.isNewline).first ?? ""
+        let line = firstLine.trimmingCharacters(in: .whitespaces)
+        guard let separator = line.range(of: " from untrusted tap ") else { return nil }
+
+        let refused = line[..<separator.lowerBound]
+        let kinds: [(prefix: String, kind: Kind)] = [
+            ("Refusing to load formula ", .formula), ("Refusing to load cask ", .cask),
+        ]
+        guard let (prefix, kind) = kinds.first(where: { refused.hasPrefix($0.prefix) }) else { return nil }
+        self.init(kind: kind, name: String(refused.dropFirst(prefix.count)))
+
+        guard line[separator.upperBound...] == "\(tapName)." else { return nil }
+    }
+}
+
 /// The packages brew's trust list names one by one (`brew trust --json=v1`), lowercased as brew stores them.
 ///
 /// "user/repo/name", or "<address>/name" for a tap on a custom remote (`trust.rb:417-426`, Homebrew 7.0.21).

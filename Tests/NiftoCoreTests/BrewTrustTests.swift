@@ -61,4 +61,59 @@ struct BrewTrustTests {
         #expect(tap.shortName == "acme/tap")
         #expect(try Self.target(.formula, "acme/tap/foo").flag == "--formula")
     }
+
+    // MARK: brew's refusal
+
+    /// What Homebrew 7.0.21 prints (`trust.rb:540-541`) for sentry-cli, renamed to sentry, without "Error: ".
+    private static let refusal = """
+        Refusing to load formula getsentry/tools/sentry from untrusted tap getsentry/tools.
+        Run `brew trust --formula getsentry/tools/sentry` or `brew trust getsentry/tools` to trust it.
+        """
+
+    @Test func readsBrewsRefusal() throws {
+        let target = try #require(BrewTrustTarget(refusal: Self.refusal))
+        #expect(target.kind == .formula)
+        #expect(target.name == "getsentry/tools/sentry")
+        #expect(target.tapName == "getsentry/tools")
+        let line = "Refusing to load formula getsentry/tools/sentry from untrusted tap getsentry/tools."
+        #expect(BrewTrustTarget(refusal: line + "  ") == target)
+        #expect(BrewTrustTarget(refusal: line + "\r\nRun it.") == target)
+    }
+
+    @Test func readsACaskRefusal() throws {
+        let line = "Refusing to load cask acme/x/tool from untrusted tap acme/x."
+        #expect(BrewTrustTarget(refusal: line) == (try Self.target(.cask, "acme/x/tool")))
+        let uppercase = "Refusing to load cask Acme/X/Tool from untrusted tap Acme/X."
+        #expect(BrewTrustTarget(refusal: uppercase)?.name == "Acme/X/Tool")
+    }
+
+    @Test func ignoresOtherReasons() {
+        let others = [
+            "No available formula with the name \"x\".",
+            "Refusing to load formula sentry.",
+            "Refusing to load command acme/x/y from untrusted tap acme/x.",
+            "Refusing to load formula from untrusted tap mytap/tools.",
+            "Refusing to load formula acme/x/y from untrusted tap other/z.",
+            "Refusing to load formula -x/y/z from untrusted tap -x/y.",
+            // The sentence is the whole first line, with the tap and the final dot.
+            "Skipped: Refusing to load formula acme/x/y from untrusted tap acme/x.",
+            "Something else.\nRefusing to load formula acme/x/y from untrusted tap acme/x.",
+            "Refusing to load formula acme/x/y from untrusted tap acme/x",
+            "Refusing to load formula acme/x/y from untrusted tapacme/x.",
+            "Refusing to load formula acme/x/y from untrusted tap.",
+        ]
+        for reason in others {
+            #expect(BrewTrustTarget(refusal: reason) == nil, "\(reason)")
+        }
+    }
+
+    @Test func aRenamedPackageTrustsBrewsName() {
+        let ref = BrewPackageRef(name: "getsentry/tools/sentry-cli", kind: .formula)
+        #expect(BrewHiddenPackage(ref: ref, reason: Self.refusal).trustTarget?.name == "getsentry/tools/sentry")
+    }
+
+    @Test func noReasonNoTarget() {
+        let ref = BrewPackageRef(name: "acme/x/tool", kind: .cask)
+        #expect(BrewHiddenPackage(ref: ref, reason: nil).trustTarget == nil)
+    }
 }

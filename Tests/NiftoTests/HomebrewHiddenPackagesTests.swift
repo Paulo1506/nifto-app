@@ -20,7 +20,8 @@ struct HomebrewHiddenPackagesTests {
                 #"list) if [ "$2" = --formula ]; then printf 'wget\ngetsentry/tools/sentry-cli\njq\n'; fi ;;"#,
                 before: #"""
                     if [ "$1 $3 $4" = "info --formula getsentry/tools/sentry-cli" ]; then
-                      echo 'Error: Refusing to load formula getsentry/tools/sentry from untrusted tap.' >&2
+                      tap=getsentry/tools
+                      echo "Error: Refusing to load formula $tap/sentry from untrusted tap $tap." >&2
                       exit 1
                     fi
                     if [ "$1 $3 $4" = "info --formula jq" ]; then echo '{"formulae": [], "casks": []}'; exit 0; fi
@@ -35,7 +36,7 @@ struct HomebrewHiddenPackagesTests {
             module.hidden == [
                 BrewHiddenPackage(
                     ref: BrewPackageRef(name: "getsentry/tools/sentry-cli", kind: .formula),
-                    reason: "Refusing to load formula getsentry/tools/sentry from untrusted tap.")
+                    reason: "Refusing to load formula getsentry/tools/sentry from untrusted tap getsentry/tools.")
             ])
         #expect(module.session.errorMessage == nil)
         withExtendedLifetime(brew) {}
