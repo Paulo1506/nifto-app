@@ -9,8 +9,8 @@ import NiftoCore
 /// HIG (Alerts): ask only before an uncommon action that cannot be undone, with a title that
 /// "clearly and succinctly describes the situation". A health check changes nothing, and a pin
 /// or the analytics setting takes a fraction of a second (measured): stopped halfway, a pin
-/// leaves some packages pinned, which the list shows. None of them needs a question, nor does
-/// a service command (see below).
+/// leaves some packages pinned, which the list shows. Trusting a source or a package is as short.
+/// None of them needs a question, nor does a service command (see below).
 ///
 /// The messages follow what brew does when interrupted: a formula gets its old version back,
 /// but a cask is not rolled back, so its app may be missing or half installed.
@@ -62,10 +62,19 @@ struct BrewStopQuestion {
         case .update:
             title = String(localized: "Stop updating Homebrew?")
             message = String(localized: "Homebrew keeps its current catalogue. You can update it again later.")
+        case .addSource(let name):
+            title = String(localized: "Stop adding \(name)?")
+            // Interrupted, brew deletes what it was downloading, but not a source it has finished
+            // downloading (`tap.rb:831-838`, Homebrew 7.0.21).
+            message = String(
+                localized: "The source is not kept, unless Homebrew had already finished downloading it.")
+        case .removeSource(let name):
+            title = String(localized: "Stop removing \(name)?")
+            message = String(localized: "The source may be left partly removed. Remove it again to finish.")
         // Stopped halfway, a service command leaves the service in a state its details show once
         // read again. Quitting still asks (`HomebrewModule.quitQuestion`): `stop` may wait up to
         // 30 s, and `restart` as long as it takes.
-        case .doctor, .pin, .unpin, .setAnalytics, .service:
+        case .doctor, .pin, .unpin, .setAnalytics, .service, .trust, .untrust, .untrustDefaultAddress:
             return nil
         }
     }

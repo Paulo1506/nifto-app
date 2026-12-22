@@ -145,6 +145,10 @@
 "Dependencies already removed stay removed. You can run it again later." = "Les dépendances déjà supprimées le restent. Vous pourrez relancer la suppression plus tard.";
 "Stop updating Homebrew?" = "Arrêter la mise à jour de Homebrew ?";
 "Homebrew keeps its current catalogue. You can update it again later." = "Homebrew garde son catalogue actuel. Vous pourrez relancer la mise à jour plus tard.";
+"Stop adding %@?" = "Arrêter l’ajout de %@ ?";
+"The source is not kept, unless Homebrew had already finished downloading it." = "La source n’est pas conservée, sauf si Homebrew avait déjà fini de la télécharger.";
+"Stop removing %@?" = "Arrêter la suppression de %@ ?";
+"The source may be left partly removed. Remove it again to finish." = "La source peut rester partiellement supprimée. Supprimez-la à nouveau pour terminer.";
 
 /* Homebrew: messages and confirmations */
 "Upgrade all packages?" = "Mettre à jour tous les paquets ?";

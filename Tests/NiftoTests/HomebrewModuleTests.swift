@@ -149,6 +149,23 @@ struct HomebrewModuleTests {
         withExtendedLifetime(brew) {}
     }
 
+    @Test func quittingWhileAddingASourceAsks() async throws {
+        let brew = try FakeBrew(BrewScript.wgetOutdated("tap) sleep 30 ;;"))
+        let module = makeModule(brew)
+        let write = try BrewWrite.addSource("acme/x", remote: nil)
+
+        async let outcome = module.session.run(write)
+        try #require(try await waitUntil { brew.calls.contains("tap acme/x") })
+
+        let question = try #require(module.quitQuestion)
+        #expect(question.title == "Stop adding acme/x?")
+        #expect(question.message.hasPrefix("Nifto stops the command first, as Control-C does in Terminal, then quits."))
+        #expect(question.message.hasSuffix("unless Homebrew had already finished downloading it."))
+        module.session.cancel()
+        _ = await outcome
+        withExtendedLifetime(brew) {}
+    }
+
     /// A health check changes nothing: Nifto stops it and quits without asking.
     @Test func quittingDuringAHealthCheckDoesNotAsk() async throws {
         let brew = try FakeBrew(BrewScript.wgetOutdated("doctor) sleep 30 ;;"))

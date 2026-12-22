@@ -18,17 +18,18 @@ public struct BrewArea: OptionSet, Sendable {
     public static let maintenance = Self(rawValue: 1 << 3)
     /// Homebrew's analytics setting (`brew analytics`).
     public static let analytics = Self(rawValue: 1 << 4)
-    /// What the search on screen found: which of its packages are installed, and, after a new
-    /// catalogue, which packages it finds.
+    /// What a search finds, and which of the packages it found are installed.
     public static let search = Self(rawValue: 1 << 5)
     /// The formulae's background services: loaded, registered, running (`brew services`).
     public static let services = Self(rawValue: 1 << 6)
+    /// The sources (taps) and what brew trusts in them.
+    public static let taps = Self(rawValue: 1 << 7)
 }
 
 /// A brew command whose output the user follows live, with what it changes.
 ///
-/// Values only: building one checks every package name (`BrewValidation`), so a refused name
-/// never reaches brew. Running it is the session's job.
+/// Values only: building one checks every name and address (`BrewValidation`, `BrewTapName`), so
+/// a refused one never reaches brew. Running it is the session's job.
 public struct BrewWrite: Sendable, Equatable {
     /// What the command does, in the user's terms, so the app can name it ("Stop upgrading
     /// node?") without reading brew's arguments. The kind matters when a command stops halfway:
@@ -48,6 +49,12 @@ public struct BrewWrite: Sendable, Equatable {
         case setAnalytics
         /// Starts, stops or registers the services of these formulae.
         case service(BrewServiceCommand, [String])
+        /// The source's name.
+        case addSource(String)
+        case removeSource(String)
+        case trust
+        case untrust
+        case untrustDefaultAddress
     }
 
     public let action: Action
@@ -68,19 +75,23 @@ public struct BrewWrite: Sendable, Equatable {
         self.acceptedExitCodes = acceptedExitCodes
     }
 
+    /// What a command that installs, removes or hides packages can change. The sources too: installing
+    /// "user/repo/name" adds its source and trusts the package, and uninstalling a package may remove
+    /// its own trust entry (`cmd/install.rb:194-195`, `cmd/uninstall.rb:157-162`, Homebrew 7.0.21).
+    private static let packagesAndSources: BrewArea = [
+        .packages, .outdated, .maintenance, .search, .services, .taps,
+    ]
+
     /// Upgrades the named packages, or every outdated one when `names` is empty.
     /// The old versions it leaves behind are then for cleanup to free.
     public static func upgrade(_ names: [String], kind: BrewPackageKind?) throws -> Self {
         let arguments = names.isEmpty ? ["upgrade"] : try packageArguments("upgrade", names, kind)
-        return Self(
-            .upgrade(names, kind), arguments, changes: [.packages, .outdated, .maintenance, .search, .services])
+        return Self(.upgrade(names, kind), arguments, changes: packagesAndSources)
     }
 
     /// The new package may need a dependency cleanup listed as unused: it no longer is.
     public static func install(_ name: String, kind: BrewPackageKind) throws -> Self {
-        Self(
-            .install(name, kind), try packageArguments("install", [name], kind),
-            changes: [.packages, .outdated, .maintenance, .search, .services])
+        Self(.install(name, kind), try packageArguments("install", [name], kind), changes: packagesAndSources)
     }
 
     /// `ignoringDependencies`: remove a formula even though other installed ones need it.
@@ -94,7 +105,7 @@ public struct BrewWrite: Sendable, Equatable {
         return Self(
             .uninstall(names),
             ignoringDependencies ? arguments + ["--ignore-dependencies"] : arguments,
-            changes: [.packages, .outdated, .maintenance, .search, .services])
+            changes: packagesAndSources)
     }
 
     /// Keeps the packages at their installed version: `brew upgrade` skips them, so they leave
@@ -122,11 +133,13 @@ public struct BrewWrite: Sendable, Equatable {
     public static func removeUnused(_ names: [String]) throws -> Self {
         Self(
             .autoremove, try packageArguments("uninstall", nonEmpty(names).map(BrewPackageRef.shortName), .formula),
-            changes: [.packages, .outdated, .maintenance, .search, .services])
+            changes: packagesAndSources)
     }
 
-    /// Updates Homebrew and its catalogue: the list of updates is measured against it.
-    public static let update = Self(.update, ["update"], changes: [.homebrew, .outdated, .search])
+    /// Updates Homebrew, its catalogue and the sources: the list of updates is measured against them,
+    /// and they may hide an installed package or show it again.
+    public static let update = Self(
+        .update, ["update"], changes: [.homebrew, .outdated, .search, .packages, .taps])
 
     /// Checks the installation. Changes nothing, but its report is read in the output panel,
     /// so it runs there like the other commands, one at a time.
@@ -143,6 +156,55 @@ public struct BrewWrite: Sendable, Equatable {
             throw BrewError.invalidInput(invalid)
         }
         return Self(.service(command, names), command.arguments + names, changes: .services)
+    }
+
+    // MARK: Sources
+
+    /// Adds a source: `name` alone means its default GitHub address.
+    ///
+    /// Refuses homebrew/core and homebrew/cask, which brew reads without `brew tap` by default, and the
+    /// official ones Homebrew retired: `brew tap` would stop on each. It may refuse others itself.
+    public static func addSource(_ name: String, remote: String?) throws -> Self {
+        let name = try sourceName(name)
+        guard !BrewTapName.retiredOfficial.contains(BrewTapName.canonical(name)) else {
+            throw BrewError.invalidInput(name)
+        }
+        if let remote, !BrewTapName.isValidRemote(remote) { throw BrewError.invalidInput(remote) }
+        return Self(
+            .addSource(name), ["tap", name] + (remote.map { [$0] } ?? []), changes: [.taps, .packages, .search])
+    }
+
+    /// Removes a source. brew keeps what the user trusted in it: `untrust` comes first, while brew can
+    /// still read the source's address.
+    public static func removeSource(_ name: String) throws -> Self {
+        let name = try sourceName(name)
+        return Self(.removeSource(name), ["untap", name], changes: packagesAndSources)
+    }
+
+    /// Lets brew read a source, or one package of it. brew hides the installed packages it does not trust.
+    public static func trust(_ target: BrewTrustTarget) -> Self {
+        Self(.trust, ["trust", target.flag, target.name], changes: packagesAndSources)
+    }
+
+    /// Stops trusting a source and its packages, as trusted under its current address, or one package.
+    public static func untrust(_ target: BrewTrustTarget) -> Self {
+        Self(.untrust, ["untrust", target.flag, target.name], changes: packagesAndSources)
+    }
+
+    /// Stops trusting what was trusted while the source was on its default GitHub address.
+    ///
+    /// Once the source is on another address, `untrust` with its name only finds what was trusted under
+    /// that address (`tap.rb:1012-1017`, Homebrew 7.0.21). Given the GitHub address, brew turns it back into the name.
+    public static func untrustDefaultAddress(ofSource name: String) throws -> Self {
+        guard BrewTapName.isValid(name) else { throw BrewError.invalidInput(name) }
+        let address = "https://github.com/" + BrewTapName.canonical(name).replacing("/", with: "/homebrew-")
+        return Self(.untrustDefaultAddress, ["untrust", "--tap", address], changes: packagesAndSources)
+    }
+
+    /// The name, once checked. homebrew/core and homebrew/cask are not sources the user adds or removes.
+    private static func sourceName(_ name: String) throws -> String {
+        guard BrewTapName.isValid(name), !BrewTapName.isCoreTap(name) else { throw BrewError.invalidInput(name) }
+        return name
     }
 
     /// These commands need at least one name: an empty list is refused before brew runs.

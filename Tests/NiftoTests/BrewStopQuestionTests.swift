@@ -34,6 +34,19 @@ struct BrewStopQuestionTests {
         }
     }
 
+    /// Adding or removing a source asks, by its name. Trust is one small file: it stops at once.
+    @Test func sourceCommandsAskOrNot() {
+        let adding = BrewStopQuestion(.addSource("acme/x"))
+        #expect(adding?.title == "Stop adding acme/x?")
+        #expect(adding?.message.contains("not kept") == true)
+        let removing = BrewStopQuestion(.removeSource("acme/x"))
+        #expect(removing?.title == "Stop removing acme/x?")
+        #expect(removing?.message.contains("partly removed") == true)
+        #expect(BrewStopQuestion(.trust) == nil)
+        #expect(BrewStopQuestion(.untrust) == nil)
+        #expect(BrewStopQuestion(.untrustDefaultAddress) == nil)
+    }
+
     /// One package is named; several are not listed in a title.
     @Test func namesTheOnePackage() {
         #expect(BrewStopQuestion(.upgrade(["node"], .formula))?.title == "Stop upgrading node?")
