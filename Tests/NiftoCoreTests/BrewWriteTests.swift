@@ -39,6 +39,37 @@ struct BrewWriteTests {
         #expect(throws: BrewError.self) { try BrewWrite.removeUnused(["lima", "--force"]) }
     }
 
+    @Test func buildsTheSourceArguments() throws {
+        let formula = try #require(BrewTrustTarget(kind: .formula, name: "acme/x/y"))
+        let cask = try #require(BrewTrustTarget(kind: .cask, name: "acme/x/z"))
+        let source = try #require(BrewTrustTarget(kind: .tap, name: "acme/x"))
+        #expect(try BrewWrite.addSource("acme/x", remote: nil).arguments == ["tap", "acme/x"])
+        // As typed: brew drops the prefix itself.
+        #expect(try BrewWrite.addSource("acme/homebrew-x", remote: nil).arguments == ["tap", "acme/homebrew-x"])
+        let address = "https://gitlab.com/acme/homebrew-x.git"
+        #expect(try BrewWrite.addSource("acme/x", remote: address).arguments == ["tap", "acme/x", address])
+        #expect(try BrewWrite.removeSource("acme/x").arguments == ["untap", "acme/x"])
+        #expect(BrewWrite.trust(formula).arguments == ["trust", "--formula", "acme/x/y"])
+        #expect(BrewWrite.trust(source).arguments == ["trust", "--tap", "acme/x"])
+        #expect(BrewWrite.untrust(cask).arguments == ["untrust", "--cask", "acme/x/z"])
+        #expect(
+            try BrewWrite.untrustDefaultAddress(ofSource: "Acme/homebrew-X").arguments
+                == ["untrust", "--tap", "https://github.com/acme/homebrew-x"])
+    }
+
+    @Test func refusesBadSources() {
+        #expect(throws: BrewError.self) { try BrewWrite.addSource("-x/y", remote: nil) }
+        #expect(throws: BrewError.self) { try BrewWrite.addSource("homebrew/core", remote: nil) }
+        #expect(throws: BrewError.self) { try BrewWrite.addSource("homebrew/homebrew-cask", remote: nil) }
+        #expect(throws: BrewError.self) { try BrewWrite.addSource("homebrew/services", remote: nil) }
+        #expect(throws: BrewError.self) { try BrewWrite.addSource("homebrew/homebrew-services", remote: nil) }
+        #expect(throws: BrewError.self) { try BrewWrite.addSource("Homebrew/Bundle", remote: nil) }
+        #expect(throws: BrewError.self) { try BrewWrite.addSource("acme/x", remote: "--upload-pack=x") }
+        #expect(throws: BrewError.self) { try BrewWrite.removeSource("-x/y") }
+        #expect(throws: BrewError.self) { try BrewWrite.removeSource("homebrew/core") }
+        #expect(throws: BrewError.self) { try BrewWrite.untrustDefaultAddress(ofSource: "-x/y") }
+    }
+
     /// The Cellar and the services are keyed by the short name, and brew cannot resolve a tap
     /// name once its tap is gone.
     @Test func unusedDependenciesAreRemovedByShortName() throws {
@@ -51,8 +82,9 @@ struct BrewWriteTests {
     @Test func declaresWhatEachCommandChanges() throws {
         let packagesAndUpdates: BrewArea = [.packages, .outdated]
         // Installing or removing changes what a search shows as installed or to install, and
-        // what cleanup would free (old versions, dependencies nothing uses any more).
-        let packagesChanged = packagesAndUpdates.union([.maintenance, .search])
+        // what cleanup would free (old versions, dependencies nothing uses any more). Installing
+        // "user/repo/x" adds its source and trusts the package; uninstalling it may take that trust away.
+        let packagesChanged = packagesAndUpdates.union([.maintenance, .search, .taps])
         // A formula installed, upgraded or removed may bring or take away a service.
         let formulaChanged = packagesChanged.union(.services)
         // An upgrade leaves the old version behind, and may install a new dependency.
@@ -62,9 +94,9 @@ struct BrewWriteTests {
         #expect(BrewWrite.cleanup(pruneAllCache: false).changes == .maintenance)
         // An unused dependency may have a service, stopped before it goes.
         #expect(try BrewWrite.removeUnused(["lima"]).changes == formulaChanged)
-        // A new catalogue changes which packages are outdated, brew's own version, and what a
-        // search finds.
-        #expect(BrewWrite.update.changes == [.homebrew, .outdated, .search])
+        // A new catalogue changes which packages are outdated, brew's own version, what a search
+        // finds, and which packages brew can read.
+        #expect(BrewWrite.update.changes == [.homebrew, .outdated, .search, .packages, .taps])
         #expect(BrewWrite.doctor.changes.isEmpty)
         // A pinned package leaves the updates brew would install, and comes back when unpinned.
         #expect(try BrewWrite.pin(["wget"], kind: .formula).changes == packagesAndUpdates)
@@ -72,6 +104,24 @@ struct BrewWriteTests {
         // Homebrew's analytics setting, and nothing else.
         #expect(BrewWrite.analytics(enabled: false).changes == .analytics)
         #expect(try BrewWrite.service(.restart, ["colima"]).changes == .services)
+    }
+
+    @Test func declaresWhatSourceCommandsChange() throws {
+        let target = try #require(BrewTrustTarget(kind: .tap, name: "acme/x"))
+        #expect(try BrewWrite.addSource("acme/x", remote: nil).changes == [.taps, .packages, .search])
+        // Trust decides which packages brew reads, so everything it says about them.
+        let all: BrewArea = [.taps, .packages, .outdated, .search, .services, .maintenance]
+        #expect(BrewWrite.trust(target).changes == all)
+        #expect(BrewWrite.untrust(target).changes == all)
+        #expect(try BrewWrite.untrustDefaultAddress(ofSource: "acme/x").changes == all)
+        #expect(try BrewWrite.removeSource("acme/x").changes == all)
+    }
+
+    /// Two areas on the same bit would reload one for the other.
+    @Test func tapsIsANewArea() {
+        let others: BrewArea = [.packages, .outdated, .homebrew, .maintenance, .analytics, .search, .services]
+        #expect(BrewArea.taps.rawValue == 1 << 7)
+        #expect(BrewArea.taps.isDisjoint(with: others))
     }
 
     /// `brew doctor` exits with 1 when it only has warnings: a result, not a failure.
@@ -100,6 +150,12 @@ struct BrewWriteTests {
         #expect(try BrewWrite.pin(["wget"], kind: .formula).action == .pin)
         #expect(try BrewWrite.unpin(["wget"], kind: .formula).action == .unpin)
         #expect(BrewWrite.analytics(enabled: true).action == .setAnalytics)
+        #expect(try BrewWrite.addSource("acme/x", remote: "https://a.org/x").action == .addSource("acme/x"))
+        #expect(try BrewWrite.removeSource("acme/x").action == .removeSource("acme/x"))
+        let target = try #require(BrewTrustTarget(kind: .tap, name: "acme/x"))
+        #expect(BrewWrite.trust(target).action == .trust)
+        #expect(BrewWrite.untrust(target).action == .untrust)
+        #expect(try BrewWrite.untrustDefaultAddress(ofSource: "acme/x").action == .untrustDefaultAddress)
     }
 
     /// One command per kind: formulae then casks by default, in the order asked otherwise.
