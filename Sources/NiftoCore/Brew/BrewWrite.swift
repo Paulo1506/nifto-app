@@ -55,6 +55,17 @@ public struct BrewWrite: Sendable, Equatable {
         case trust
         case untrust
         case untrustDefaultAddress
+
+        /// A command about a source or about trust itself: brew may then find other packages. Installing or
+        /// uninstalling a package may change them too (`packagesAndSources`), but does not count here.
+        public var isSourceChange: Bool {
+            switch self {
+            case .addSource, .removeSource, .trust, .untrust, .untrustDefaultAddress: true
+            case .upgrade, .install, .uninstall, .pin, .unpin, .cleanup, .autoremove, .update, .doctor,
+                .setAnalytics, .service:
+                false
+            }
+        }
     }
 
     public let action: Action

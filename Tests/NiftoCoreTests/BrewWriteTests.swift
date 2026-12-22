@@ -158,6 +158,24 @@ struct BrewWriteTests {
         #expect(try BrewWrite.untrustDefaultAddress(ofSource: "acme/x").action == .untrustDefaultAddress)
     }
 
+    /// After these, the app searches brew again, and reads the sources even if no view asked for them.
+    @Test func knowsWhichCommandsChangeTheSources() throws {
+        let target = try #require(BrewTrustTarget(kind: .tap, name: "acme/x"))
+        let sourceChanges = [
+            try BrewWrite.addSource("acme/x", remote: nil), try .removeSource("acme/x"), .trust(target),
+            .untrust(target), try .untrustDefaultAddress(ofSource: "acme/x"),
+        ]
+        for write in sourceChanges { #expect(write.action.isSourceChange, "\(write.commandLine)") }
+
+        let others = [
+            try BrewWrite.upgrade([], kind: nil), try .install("wget", kind: .formula),
+            try .uninstall(["wget"], kind: .formula), try .pin(["wget"], kind: .formula),
+            try .unpin(["wget"], kind: .formula), .cleanup(pruneAllCache: false), try .removeUnused(["lima"]),
+            .update, .doctor, .analytics(enabled: true), try .service(.stop, ["redis"]),
+        ]
+        for write in others { #expect(!write.action.isSourceChange, "\(write.commandLine)") }
+    }
+
     /// One command per kind: formulae then casks by default, in the order asked otherwise.
     @Test func packagesAreGroupedByKind() {
         let refs = [
