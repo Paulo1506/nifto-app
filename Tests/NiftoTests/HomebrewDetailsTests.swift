@@ -137,6 +137,17 @@ struct HomebrewDetailsTests {
         withExtendedLifetime(brew) {}
     }
 
+    /// The Sources line shows the sources, and gives way to a package selected with it.
+    @Test func selectingSourcesShowsThem() async throws {
+        let brew = try FakeBrew(Self.script)
+        let module = await loadedModule(brew)
+        let wget = try #require(module.row(id: "formula:wget"))
+
+        #expect(module.detail(for: [.sources]) == .sources)
+        #expect(module.detail(for: [.sources, .package(wget.id)]) == .package(wget))
+        withExtendedLifetime(brew) {}
+    }
+
     /// A package that leaves the list leaves the selection; when nothing is left, the Homebrew
     /// line is selected again, so the details are never blank.
     @Test func keepsOnlyWhatTheListStillShows() {
@@ -147,5 +158,11 @@ struct HomebrewDetailsTests {
         #expect(HomebrewItem.kept([wget], shown: []) == [.overview])
         #expect(HomebrewItem.kept([.overview], shown: []) == [.overview])
         #expect(HomebrewItem.kept([], shown: ["formula:wget"]) == [.overview])
+    }
+
+    /// The Sources line is no package: what the list shows never takes it out of the selection.
+    @Test func theSourcesLineStaysSelected() {
+        #expect(HomebrewItem.kept([.sources], shown: []) == [.sources])
+        #expect(HomebrewItem.kept([.package("formula:gone")], shown: ["formula:wget"]) == [.overview])
     }
 }

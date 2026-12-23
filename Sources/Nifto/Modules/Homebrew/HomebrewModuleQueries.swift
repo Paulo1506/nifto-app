@@ -25,6 +25,9 @@ extension HomebrewModule {
         }
     }
 
+    /// Brew hides an installed package because its source is not trusted: the dot of the Sources line.
+    var hasHiddenFromSources: Bool { hidden.contains { $0.trustTarget != nil } }
+
     var statusBadge: String? {
         upgradable.isEmpty ? nil : String(inflecting: "^[\(upgradable.count) update](inflect: true) available")
     }

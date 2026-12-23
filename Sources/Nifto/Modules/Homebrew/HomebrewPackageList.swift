@@ -40,17 +40,19 @@ extension BrewPackageKind {
     }
 }
 
-/// Which packages the list shows.
-enum HomebrewFilter: Hashable {
+/// Which packages the list shows, in the order of the filter's segments.
+enum HomebrewFilter: Hashable, CaseIterable {
     case all
     case updates
     /// The formulae that have a service, each with the service's state.
     case services
 }
 
-/// A line of the list that can be selected: the Homebrew line at the top, or a package.
+/// A line that can be selected: one of the two fixed above the list (Homebrew, then its sources),
+/// or a package.
 enum HomebrewItem: Hashable {
     case overview
+    case sources
     case package(HomebrewRow.ID)
 
     /// What stays selected once the list shows `shown`: a package that left it (uninstalled,
@@ -65,16 +67,19 @@ enum HomebrewItem: Hashable {
         return kept.isEmpty ? [.overview] : kept
     }
 
-    /// The line ↑ selects when the list alone would stop: from its first line, the Homebrew
-    /// line above it. `nil` anywhere else, where the list moves by itself.
+    /// The line ↑ selects where the list does not move by itself: the Sources line from the first
+    /// package, the Homebrew line from the Sources line. `nil` anywhere else.
     static func lineAbove(_ selection: Set<Self>, firstShown: HomebrewRow.ID?) -> Self? {
+        if selection == [.sources] { return .overview }
         guard let firstShown, selection == [.package(firstShown)] else { return nil }
-        return .overview
+        return .sources
     }
 
-    /// The line ↓ selects from the Homebrew line: the first line of the list, if it shows one.
+    /// The line ↓ selects from a fixed line: the Sources line from the Homebrew line, then the
+    /// first package, if the list shows one. `nil` anywhere else.
     static func lineBelow(_ selection: Set<Self>, firstShown: HomebrewRow.ID?) -> Self? {
-        guard selection == [.overview], let firstShown else { return nil }
+        if selection == [.overview] { return .sources }
+        guard selection == [.sources], let firstShown else { return nil }
         return .package(firstShown)
     }
 }
@@ -94,6 +99,8 @@ extension Set<HomebrewItem> {
 enum HomebrewDetail: Equatable {
     /// The Homebrew line, or no package found: Homebrew's state, maintenance and health.
     case overview
+    /// The Sources line: where Homebrew finds packages.
+    case sources
     case package(HomebrewRow)
     /// Several packages, sorted as in the list: what can be done to all of them.
     case packages([HomebrewRow])
@@ -144,12 +151,12 @@ extension HomebrewRow {
 
 extension HomebrewModule {
     /// The details for a selection. A package counts even when the list does not show it (a
-    /// dependency followed from the details); the Homebrew line counts only when no package is
-    /// selected with it.
+    /// dependency followed from the details); the Homebrew and Sources lines count only when no
+    /// package is selected with them.
     func detail(for selection: Set<HomebrewItem>) -> HomebrewDetail {
         let rows = selection.packageIDs.compactMap(row(id:)).sorted(by: HomebrewRow.listOrder)
         switch rows.count {
-        case 0: return .overview
+        case 0: return selection.contains(.sources) ? .sources : .overview
         case 1: return .package(rows[0])
         default: return .packages(rows)
         }

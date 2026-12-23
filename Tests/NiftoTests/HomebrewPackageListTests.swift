@@ -393,19 +393,25 @@ struct HomebrewPackageListTests {
         #expect(plan.unchecked.map(\.package.name) == ["wget"])
     }
 
-    /// ↑ from the first line of the list reaches the Homebrew line above it, and ↓ comes back;
+    /// ↓ goes from the Homebrew line to Sources, then to the first package, and ↑ comes back;
     /// anywhere else the list moves by itself.
-    @Test func theArrowKeysCrossBetweenTheHomebrewLineAndTheList() {
+    @Test func theArrowKeysCrossTheFixedLines() {
         let first = Self.package("a").id
         let second = Self.package("b").id
 
-        #expect(HomebrewItem.lineAbove([.package(first)], firstShown: first) == .overview)
+        #expect(HomebrewItem.lineBelow([.overview], firstShown: first) == .sources)
+        #expect(HomebrewItem.lineBelow([.sources], firstShown: first) == .package(first))
+        #expect(HomebrewItem.lineAbove([.package(first)], firstShown: first) == .sources)
+        #expect(HomebrewItem.lineAbove([.sources], firstShown: first) == .overview)
+
+        // No package shown.
+        #expect(HomebrewItem.lineBelow([.overview], firstShown: nil) == .sources)
+        #expect(HomebrewItem.lineBelow([.sources], firstShown: nil) == nil)
+        #expect(HomebrewItem.lineAbove([.sources], firstShown: nil) == .overview)
+
         #expect(HomebrewItem.lineAbove([.package(second)], firstShown: first) == nil)
         #expect(HomebrewItem.lineAbove([.package(first), .package(second)], firstShown: first) == nil)
         #expect(HomebrewItem.lineAbove([.overview], firstShown: first) == nil)
-
-        #expect(HomebrewItem.lineBelow([.overview], firstShown: first) == .package(first))
-        #expect(HomebrewItem.lineBelow([.overview], firstShown: nil) == nil)
         #expect(HomebrewItem.lineBelow([.package(first)], firstShown: first) == nil)
     }
 

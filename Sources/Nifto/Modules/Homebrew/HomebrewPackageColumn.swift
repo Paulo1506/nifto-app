@@ -3,14 +3,14 @@
 import NiftoCore
 import SwiftUI
 
-/// The list: the Homebrew line, fixed on top, then the installed packages and what a search
-/// found, each with its state. Select one or several lines (⌘-click, ⇧-click, as in Finder) to
-/// see them in the details, where the actions are.
+/// The list: the Homebrew and Sources lines, fixed on top, then the installed packages and what a
+/// search found, each with its state. Select one or several lines (⌘-click, ⇧-click, as in Finder)
+/// to see them in the details, where the actions are.
 struct HomebrewPackageColumn: View {
     let model: HomebrewModule
     /// The toolbar's search. Cleared when it hides a package picked in the details.
     @Binding var query: String
-    /// The list's filter: All or Updates.
+    /// The list's filter: All, Updates or Services.
     @Binding var filter: HomebrewFilter
     @Binding var selection: Set<HomebrewItem>
 
@@ -21,9 +21,13 @@ struct HomebrewPackageColumn: View {
     /// (pinned or upgraded from their details), until the selection, the filter or the search
     /// changes: their details stay in place instead of jumping to the Homebrew line.
     @State private var keptInView: Set<HomebrewRow.ID> = []
-    @FocusState private var listFocused: Bool
-    /// The Homebrew line has the keyboard: ↑ from the first package reaches it, ↓ goes back.
-    @FocusState private var overviewFocused: Bool
+    /// The part that has the keyboard. ↑ from the first package goes to the Sources line, then to
+    /// the Homebrew line; ↓ comes back.
+    @FocusState private var focus: Part?
+
+    private enum Part {
+        case overview, sources, list
+    }
 
     /// Arrows with these keep their own meaning; arrow keys always carry `.function` and
     /// `.numericPad`, which do not count.
@@ -38,34 +42,9 @@ struct HomebrewPackageColumn: View {
         let firstShown = (rows.first(where: \.isInstalled) ?? available.first)?.id
 
         VStack(spacing: 0) {
-            // Outside the list, so it never scrolls away: it carries the running command and
-            // Stop (HIG › Progress indicators: progress "in a consistent location").
-            HomebrewOverviewRow(
-                model: model, isSelected: selection.packageIDs.isEmpty, hasFocus: overviewFocused
-            ) {
-                selection = [.overview]
-                overviewFocused = true
-            }
-            // Part of the list for the keyboard, though outside it: drawn as a selected row in
-            // a focused list, without the focus ring the list does not draw either.
-            .focusable()
-            .focused($overviewFocused)
-            .focusEffectDisabled()
-            // Reached with Tab too: it takes the selection, as a row of a list does, so the
-            // keyboard focus always shows.
-            .onChange(of: overviewFocused) { _, focused in
-                if focused { selection = [.overview] }
-            }
-            .onKeyPress(keys: [.downArrow]) { press in
-                guard press.modifiers.isDisjoint(with: Self.movingModifiers),
-                    let below = HomebrewItem.lineBelow(selection, firstShown: firstShown)
-                else { return .ignored }
-                selection = [below]
-                listFocused = true
-                return .handled
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            fixedLines(firstShown: firstShown)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
 
             ScrollViewReader { proxy in
                 List(selection: $selection) {
@@ -95,17 +74,9 @@ struct HomebrewPackageColumn: View {
                 // A click selected a row without giving the list the keyboard focus, so the
                 // arrow keys and Edit › Select All (⌘A) did nothing (seen with a bare SwiftUI List
                 // too). A click in the list now focuses it.
-                .focused($listFocused)
-                .simultaneousGesture(TapGesture().onEnded { listFocused = true })
-                // ↑ alone: with a modifier (⇧↑ extends the selection), the list keeps the key.
-                .onKeyPress(keys: [.upArrow]) { press in
-                    guard press.modifiers.isDisjoint(with: Self.movingModifiers),
-                        let above = HomebrewItem.lineAbove(selection, firstShown: firstShown)
-                    else { return .ignored }
-                    selection = [above]
-                    overviewFocused = true
-                    return .handled
-                }
+                .focused($focus, equals: .list)
+                .simultaneousGesture(TapGesture().onEnded { focus = .list })
+                .onKeyPress(keys: [.upArrow]) { move($0, firstShown: firstShown) }
                 .contextMenu(forSelectionType: HomebrewItem.self) { items in
                     contextMenu(rows.filter { items.packageIDs.contains($0.id) })
                 }
@@ -135,6 +106,73 @@ struct HomebrewPackageColumn: View {
                 }
                 .onChange(of: query) { keptInView = [] }
             }
+        }
+    }
+
+    /// The lines above the list. Outside it, so they never scroll away: the first carries the
+    /// running command and Stop (HIG › Progress indicators: progress "in a consistent location").
+    private func fixedLines(firstShown: HomebrewRow.ID?) -> some View {
+        // A package selected with one of them is the one the details show.
+        let selectsSources = selection.packageIDs.isEmpty && selection.contains(.sources)
+        let selectsOverview = selection.packageIDs.isEmpty && !selectsSources
+        return VStack(spacing: 0) {
+            HomebrewOverviewRow(model: model, isSelected: selectsOverview, hasFocus: focus == .overview) {
+                select(.overview)
+            }
+            .modifier(FixedLineKeyboard(focus: $focus, part: .overview) { move($0, firstShown: firstShown) })
+            HomebrewSourcesRow(model: model, isSelected: selectsSources, hasFocus: focus == .sources) {
+                select(.sources)
+            }
+            .modifier(FixedLineKeyboard(focus: $focus, part: .sources) { move($0, firstShown: firstShown) })
+        }
+        // Reached with Tab too: a line takes the selection, as a row of a list does, so the
+        // keyboard focus always shows.
+        .onChange(of: focus) { _, part in
+            switch part {
+            case .overview: selection = [.overview]
+            case .sources: selection = [.sources]
+            case .list, nil: break
+            }
+        }
+    }
+
+    /// Selects the line and gives it the keyboard.
+    private func select(_ item: HomebrewItem) {
+        selection = [item]
+        focus =
+            switch item {
+            case .overview: .overview
+            case .sources: .sources
+            case .package: .list
+            }
+    }
+
+    /// ↑ and ↓ between the fixed lines and the list. With a modifier (⇧↑ extends the selection),
+    /// or where the list moves by itself, the key is left to it.
+    private func move(_ press: KeyPress, firstShown: HomebrewRow.ID?) -> KeyPress.Result {
+        guard press.modifiers.isDisjoint(with: Self.movingModifiers) else { return .ignored }
+        let next =
+            press.key == .upArrow
+            ? HomebrewItem.lineAbove(selection, firstShown: firstShown)
+            : HomebrewItem.lineBelow(selection, firstShown: firstShown)
+        guard let next else { return .ignored }
+        select(next)
+        return .handled
+    }
+
+    /// A fixed line is part of the list for the keyboard, though outside it: drawn as a selected row
+    /// in a focused list, without the focus ring the list does not draw either.
+    private struct FixedLineKeyboard: ViewModifier {
+        let focus: FocusState<Part?>.Binding
+        let part: Part
+        let move: (KeyPress) -> KeyPress.Result
+
+        func body(content: Content) -> some View {
+            content
+                .focusable()
+                .focused(focus, equals: part)
+                .focusEffectDisabled()
+                .onKeyPress(keys: [.upArrow, .downArrow], action: move)
         }
     }
 
@@ -169,15 +207,7 @@ struct HomebrewPackageColumn: View {
     /// The filter stays in view during a search too: it applies to the results.
     private func header(_ rows: [HomebrewRow]) -> some View {
         VStack(spacing: 6) {
-            Picker("Show", selection: $filter) {
-                Text("All").tag(HomebrewFilter.all)
-                Text("Updates (\(model.upgradable.count))").tag(HomebrewFilter.updates)
-                // No count: with one, the three segments did not fit the 280 pt list.
-                Text("Services").tag(HomebrewFilter.services)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: .infinity)
+            HomebrewFilterControl(filter: $filter, updateCount: model.upgradable.count)
             if isSearching {
                 HStack(spacing: 6) {
                     Text("^[\(rows.count) result](inflect: true) · \(rows.count { $0.isInstalled }) installed")

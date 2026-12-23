@@ -3,9 +3,9 @@
 import NiftoCore
 import SwiftUI
 
-/// The details of what the list selects: Homebrew's overview, one package, or what can be done
-/// to several. Actions on a package sit with its details, and on several, in place of them, so
-/// each action has one place.
+/// The details of what the list selects: Homebrew's overview, its sources, one package, or what
+/// can be done to several. Actions on a package sit with its details, and on several, in place of
+/// them, so each action has one place.
 struct HomebrewDetailColumn: View {
     let model: HomebrewModule
     /// Following a name selects that package; the list then shows it.
@@ -17,6 +17,8 @@ struct HomebrewDetailColumn: View {
         switch model.detail(for: selection) {
         case .overview:
             HomebrewOverview(model: model, showServices: showServices)
+        case .sources:
+            HomebrewSourcesView(model: model)
         case .package(let row):
             PackageDetails(model: model, row: row) { selection = [.package($0.id)] }
                 // Another package starts from the top.

@@ -85,4 +85,31 @@ struct HomebrewHiddenPackagesTests {
         #expect(module.session.errorMessage == nil)
         withExtendedLifetime(brew) {}
     }
+
+    /// The orange dot of the Sources line: only when brew's reason names a source to trust.
+    @Test func theDotFollowsHiddenPackagesFromSources() async throws {
+        let fromSource = try await moduleHiding(
+            "Refusing to load formula getsentry/tools/sentry from untrusted tap getsentry/tools.")
+        #expect(fromSource.hidden.count == 1)
+        #expect(fromSource.hasHiddenFromSources)
+
+        let other = try await moduleHiding("Refusing to load formula sentry.")
+        #expect(other.hidden.count == 1)
+        #expect(!other.hasHiddenFromSources)
+    }
+
+    /// A loaded module whose brew refuses the installed sentry-cli for this reason.
+    private func moduleHiding(_ reason: String) async throws -> HomebrewModule {
+        let brew = try FakeBrew(
+            BrewScript.wgetOutdated(
+                #"list) if [ "$2" = --formula ]; then printf 'wget\nsentry-cli\n'; fi ;;"#,
+                before: """
+                    if [ "$1 $3 $4" = "info --formula sentry-cli" ]; then
+                      echo 'Error: \(reason)' >&2; exit 1
+                    fi
+                    """))
+        let module = await loadedModule(brew)
+        withExtendedLifetime(brew) {}
+        return module
+    }
 }
