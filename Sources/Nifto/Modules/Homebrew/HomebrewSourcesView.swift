@@ -15,6 +15,7 @@ struct HomebrewSourcesView: View {
     // Here, not in the table: they stay while an error takes its place.
     @State private var selection: Set<SourceRow.ID> = []
     @State private var expanded: Set<SourceRow.ID> = []
+    @State private var addsSource = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -26,8 +27,34 @@ struct HomebrewSourcesView: View {
                 }
             }
             .padding([.horizontal, .top], 20)
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            VStack(spacing: 0) {
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Also when the sources could not be read: brew then says whether the source is already there.
+                if showsAnAnswer { bar }
+            }
+        }
+        .sheet(isPresented: $addsSource) {
+            HomebrewAddSourceSheet(model: model, isPresented: $addsSource)
+        }
+    }
+
+    /// The commands on the sources, under the table (HIG › Buttons › macOS: "usually within or beneath" the
+    /// view they affect).
+    private var bar: some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack {
+                Button("Add Source…", systemImage: "plus") { addsSource = true }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help("Add Source…")
+                    // The uninstall question is a sheet too: one at a time.
+                    .disabled(model.isBusy || model.isPreparingUninstall)
+                Spacer()
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
         }
     }
 

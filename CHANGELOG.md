@@ -34,6 +34,7 @@ Work in progress towards v0.1 (Homebrew module).
   - After an upgrade, a service still running the previous version says so, with Restart.
   - Installed packages that Homebrew refuses to read (e.g. from an untrusted tap, or renamed to a name that is not trusted) are listed in the Homebrew overview with Homebrew's reason, instead of missing silently.
   - **Sources:** a Sources line lists the sources added to Homebrew, with their number, and an orange dot when packages are hidden because their source is not trusted. The Sources table shows each source's trust and packages: open a source to see its formulae and casks, which are trusted, installed or hidden. Coming back to the window reads the sources again, and the packages too when a source or its trust changed in Terminal.
+  - Add a source from the Sources table: its name, and its address when it is not on GitHub.
   - Settings › Homebrew: **send anonymous statistics to Homebrew** on or off (`brew analytics`), Homebrew's own setting, shared with brew in Terminal. When a `HOMEBREW_NO_ANALYTICS` variable keeps them off, the switch says so.
 - Menu bar commands for the main window: File › Find a Package… (⌘F), View › Hide Sidebar (⌃⌘S) and Show / Hide Output.
 - The Homebrew and Sources lines work from the keyboard: ↑ from the first package selects Sources, then Homebrew; ↓ goes back to the list.

@@ -80,7 +80,7 @@ struct SourceRow: Identifiable {
 
     private func trust(ofPackage fullName: String, kind: BrewPackageKind, of tap: BrewTap) -> Trust? {
         guard let list = sources.trust else { return nil }
-        if sources.settings.noRequireTapTrust { return .notRequired }
+        if !sources.requiresTrust { return .notRequired }
         // A name Nifto refuses has no entry of its own to look for: only its source can make it trusted.
         let target = BrewTrustTarget(kind: kind == .cask ? .cask : .formula, name: fullName)
         let isTrusted = target.map { list.trusts($0, in: tap) } ?? tap.isTrusted
@@ -143,7 +143,7 @@ enum SourceRows {
         var notes: [Note] = []
         if sources.trust == nil {
             notes.append(.notAvailable)
-        } else if sources.settings.noRequireTapTrust {
+        } else if !sources.requiresTrust {
             notes.append(.notRequired)
         }
         if sources.hasTwoTrustLists { notes.append(.twoLists) }
