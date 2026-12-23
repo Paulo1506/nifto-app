@@ -16,8 +16,8 @@ struct HomebrewView: View {
     @FocusState private var searchFocused: Bool
     @State private var filter: HomebrewFilter = .all
     @State private var selection: Set<HomebrewItem> = [.overview]
-    /// The window is in front: coming back to it reads the services again (one may have
-    /// stopped or crashed outside Nifto).
+    /// The window is in front: coming back to it reads the services and the sources again (a service
+    /// may have stopped or crashed outside Nifto, a source been added or removed in Terminal).
     @Environment(\.appearsActive) private var appearsActive
 
     var body: some View {
@@ -61,7 +61,9 @@ struct HomebrewView: View {
         // Another module or a closed window: no field shows the search, no command reruns it.
         .onDisappear { model.clearSearch() }
         .onChange(of: appearsActive) { _, active in
-            if active { model.readServices() }
+            guard active else { return }
+            model.readServices()
+            if model.taps.wasRead { model.readSources() }
         }
         // Searching brew takes a moment: wait until typing pauses, and restart on each change.
         .task(id: query) {

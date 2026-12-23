@@ -207,7 +207,8 @@ struct HomebrewPackageColumn: View {
     /// The filter stays in view during a search too: it applies to the results.
     private func header(_ rows: [HomebrewRow]) -> some View {
         VStack(spacing: 6) {
-            HomebrewFilterControl(filter: $filter, updateCount: model.upgradable.count)
+            HomebrewFilterControl(
+                filter: $filter, updateCount: model.updates.areUnreadable ? nil : model.upgradable.count)
             if isSearching {
                 HStack(spacing: 6) {
                     Text("^[\(rows.count) result](inflect: true) · \(rows.count { $0.isInstalled }) installed")
@@ -225,6 +226,8 @@ struct HomebrewPackageColumn: View {
     private var emptyState: some View {
         if model.installed.isEmpty, model.isLoading {
             ProgressView()
+        } else if filter == .updates, !isSearching, model.updates.areUnreadable {
+            Text("Nifto could not read the list of updates from Homebrew.").foregroundStyle(.secondary)
         } else if filter == .updates, !isSearching {
             Text("Everything is up to date").foregroundStyle(.secondary)
         } else if filter == .services, !isSearching {

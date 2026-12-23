@@ -75,4 +75,12 @@ extension HomebrewModule {
         let bytes = client.diskUsage(of: package)
         return bytes > 0 ? bytes : nil
     }
+
+    /// Secondary: the list is shown even when this check fails, and then shows no hidden package.
+    static func hiddenPackages(
+        client: BrewClient, listed: [BrewPackageKind: [String]]?, loaded: [BrewPackage]
+    ) async -> [BrewHiddenPackage] {
+        guard let listed else { return [] }
+        return (try? await client.hiddenPackages(listed: listed, loaded: loaded)) ?? []
+    }
 }

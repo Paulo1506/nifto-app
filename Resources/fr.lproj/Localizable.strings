@@ -75,6 +75,8 @@
 
 "Upgrade All" = "Tout mettre à jour";
 "Everything is up to date" = "Tout est à jour";
+"Nifto could not read the list of updates from Homebrew." = "Nifto n’a pas pu lire la liste des mises à jour dans Homebrew.";
+"Nifto could not get this information from Homebrew." = "Nifto n’a pas pu obtenir ces informations de Homebrew.";
 
 "Install" = "Installer";
 
@@ -313,6 +315,24 @@
 "Try Again" = "Réessayer";
 "Some installed packages are hidden" = "Certains paquets installés sont masqués";
 "Add a source to install packages from outside Homebrew." = "Ajoutez une source pour installer des paquets hors de Homebrew.";
+"Source" = "Source";
+"Trust" = "Confiance";
+"Packages" = "Paquets";
+"Official" = "Officielle";
+"Trusted" = "Fiable";
+"Some packages (%lld)" = "Certains paquets (%lld)";
+"Not trusted" = "Non fiable";
+"Not required" = "Non requise";
+"^[%lld command](inflect: true)" = "^[%lld commande](inflect: true)";
+"%lld · %lld hidden" = "%lld · ^[%lld masqué](inflect: true)";
+"installed" = "installé";
+"installed, hidden" = "installé, masqué";
+"Homebrew does not require trusted sources on this Mac." = "Homebrew n’exige pas de sources fiables sur ce Mac.";
+"This version of Homebrew has no trust list." = "Cette version de Homebrew n’a pas de liste de confiance.";
+"There are two Homebrew trust lists on this Mac. Nifto uses the one in ~/.homebrew." = "Il y a deux listes de confiance Homebrew sur ce Mac. Nifto utilise celle de ~/.homebrew.";
+"Show in Finder" = "Afficher dans le Finder";
+"Copy Source Name" = "Copier le nom de la source";
+"Show in List" = "Afficher dans la liste";
 "Homebrew did not add %@." = "Homebrew n’a pas ajouté %@.";
 "%@ is not in Homebrew's trust list." = "%@ n’est pas dans la liste de confiance de Homebrew.";
 "%@ is still in Homebrew's trust list." = "%@ est toujours dans la liste de confiance de Homebrew.";

@@ -131,7 +131,9 @@ private struct HomebrewUpdatesSection: View {
         HomebrewSection("Updates") {
             HStack(spacing: 12) {
                 Group {
-                    if model.upgradable.isEmpty {
+                    if model.updates.areUnreadable {
+                        Text("Nifto could not read the list of updates from Homebrew.").foregroundStyle(.secondary)
+                    } else if model.upgradable.isEmpty {
                         Text("Everything is up to date").foregroundStyle(.secondary)
                     } else {
                         VStack(alignment: .leading, spacing: 2) {
