@@ -73,11 +73,14 @@ public enum BrewTapName {
     /// an ssh user takes no ":password". brew hands the address to `git clone` and `git remote set-url`, which
     /// keep it in the source's git config (`tap.rb:790`, `tap.rb:910`), and prints it in `brew tap-info`
     /// (`tap.rb:1270`) and `brew bundle dump` (`bundle/tap.rb:91-99`).
+    ///
+    /// No "?" in https:// either (`hasQuery`).
     public static func isValidRemote(_ address: String) -> Bool {
         // Unicode scalars, not characters: an accent after "@" or "-" makes one `Character` with it, which
         // is no longer equal to "@" or "-".
         let scalars = address.unicodeScalars[...]
         guard scalars.count <= maxRemoteLength, scalars.first != "-", isPlainText(scalars) else { return false }
+        guard !hasCredentials(address), !hasQuery(address) else { return false }
         guard let separator = address.range(of: "://", options: .literal) else { return isValidScpAddress(scalars) }
 
         let scheme = String(scalars[..<separator.lowerBound])
@@ -86,11 +89,38 @@ public enum BrewTapName {
         let authority = rest.prefix { $0 != "/" }
         let path = rest.dropFirst(authority.count)
         guard authority.allSatisfy(\.isASCII) else { return false }
-        // Only ssh names a user ("ssh://git@host/repo"); the key, not the address, proves who it is.
-        guard scheme == "ssh" || !authority.contains("@") else { return false }
-        guard !hasPassword(authority), !hasDashPart(authority) else { return false }
+        guard !hasDashPart(authority) else { return false }
         // file:///path may have no host but needs a path; https and ssh need a host.
         return scheme == "file" ? path.count > 1 : hasHost(authority)
+    }
+
+    /// Whether the address holds a user name or a password that must not be there: any "user@" in https:// or
+    /// file://, a ":password" after an ssh user. Only ssh names a user ("ssh://git@host/repo"); the key, not the
+    /// address, proves who it is.
+    ///
+    /// "git:p@host:x" counts: git reads the path "p@host:x" on a host "git", but who types it means a password.
+    public static func hasCredentials(_ address: String) -> Bool {
+        // Unicode scalars, as in `isValidRemote`.
+        let scalars = address.unicodeScalars[...]
+        guard let separator = address.range(of: "://", options: .literal) else {
+            // user@host:path: the first "@" ends the user, a later one is in the path.
+            let start = scalars.prefix { $0 != "/" }
+            guard let at = start.firstIndex(of: "@") else { return false }
+            return start[..<at].contains(":")
+        }
+        let authority = scalars[separator.upperBound...].prefix { $0 != "/" }
+        switch String(scalars[..<separator.lowerBound]) {
+        case "https", "file": return authority.contains("@")
+        case "ssh": return hasPassword(authority)
+        default: return false
+        }
+    }
+
+    /// Whether an https:// address has a "?". git adds its own path after it, so "https://host/r.git?token=abc"
+    /// fails, and git's error shows the token (run with git 2.54). With ssh://, user@host:path and file://, "?" is a
+    /// character of the path.
+    public static func hasQuery(_ address: String) -> Bool {
+        address.hasPrefix("https://") && address.unicodeScalars.contains("?")
     }
 
     /// No space, no control or format character, and no combining mark on its own: a mark follows a letter,
@@ -120,8 +150,7 @@ public enum BrewTapName {
         let host = rest[..<colon]
         let path = rest[rest.index(after: colon)...]
         guard user.allSatisfy(\.isASCII), host.allSatisfy(\.isASCII) else { return false }
-        // "git:p@host:x" looks like a password; git reads it as the path "p@host:x" on a host "git".
-        guard !user.isEmpty, !user.contains("/"), !user.contains(":") else { return false }
+        guard !user.isEmpty, !user.contains("/") else { return false }
         guard !host.isEmpty, !host.contains("/"), !host.contains("@"), host.first != "-" else { return false }
         return !path.isEmpty && path.first != "-"
     }

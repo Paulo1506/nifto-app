@@ -176,6 +176,23 @@ struct HomebrewSourcesTests {
         withExtendedLifetime(brew) {}
     }
 
+    @Test func addingASourceRunsTapWithItsAddress() async throws {
+        let brew = try SourcesBrew()
+        let module = await moduleShowingSources(brew)
+        try brew.answerAfterCommand("taps", SourcesBrew.tap("acme/tap"))
+        let accepted = try AddSourceCheck.check(
+            name: "Acme/homebrew-tap", address: " https://gitlab.com/acme/tap.git ", isAdded: { _ in false }
+        ).get()
+
+        module.addSource(accepted.name, remote: accepted.remote)
+        await module.waitUntilIdle()
+
+        #expect(brew.fake.calls.contains("tap acme/tap https://gitlab.com/acme/tap.git"))
+        #expect(module.taps.sources?.contains(source: "acme/tap") == true)
+        #expect(module.session.errorMessage == nil)
+        withExtendedLifetime(brew) {}
+    }
+
     @Test func anInvalidNameNeverReachesBrew() async throws {
         let brew = try SourcesBrew()
         let module = makeModule(brew.fake)

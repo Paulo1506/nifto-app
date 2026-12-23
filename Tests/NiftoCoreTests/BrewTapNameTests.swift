@@ -134,6 +134,43 @@ struct BrewTapNameTests {
 
     // One input per guard.
     @Test(arguments: [
+        ("https://token@github.com/a/b", true),
+        ("https://u:p@host/x", true),
+        ("file://u@host/x", true),
+        ("ssh://u:p@host/a", true),
+        ("git:p@host:x", true),
+        ("git@host:a", false),
+        ("ssh://git@host/a", false),  // ssh needs its user
+        ("https://host/a", false),
+        ("git@host:a@b", false),  // the first "@" ends the user
+        ("https://host/@a/b", false),  // "@" in the path
+        ("a/b:c@host:x", false),  // nothing is read past the first "/"
+    ])
+    func findsCredentialsInAnAddress(_ address: String, _ expected: Bool) {
+        #expect(BrewTapName.hasCredentials(address) == expected)
+    }
+
+    @Test(arguments: ["git@host:a@b", "https://host/@a/b"])
+    func acceptsAnAtSignInThePath(_ address: String) {
+        #expect(BrewTapName.isValidRemote(address))
+    }
+
+    /// Only https:// has a query: elsewhere "?" is a character of the path.
+    @Test(arguments: [
+        ("https://host/r.git?token=abc", true),
+        ("https://host/r?", true),
+        ("https://host/r", false),
+        ("ssh://git@host/r?x", false),
+        ("git@host:r?x", false),
+        ("file:///r?x", false),
+    ])
+    func findsAQueryInAnAddress(_ address: String, _ expected: Bool) {
+        #expect(BrewTapName.hasQuery(address) == expected)
+        #expect(BrewTapName.isValidRemote(address) == !expected)
+    }
+
+    // One input per guard.
+    @Test(arguments: [
         ("https://u:p@h/r", "https://h/r"),
         ("https://token@h/r", "https://h/r"),
         ("http://u@h/r", "http://h/r"),

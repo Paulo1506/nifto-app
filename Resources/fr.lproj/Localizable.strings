@@ -337,6 +337,20 @@
 "%@ is not in Homebrew's trust list." = "%@ n’est pas dans la liste de confiance de Homebrew.";
 "%@ is still in Homebrew's trust list." = "%@ est toujours dans la liste de confiance de Homebrew.";
 "Nifto could not read the sources from Homebrew." = "Nifto n’a pas pu lire les sources de Homebrew.";
+"Add Source…" = "Ajouter une source…";
+"user/repo" = "utilisateur/dépôt";
+"Other Location" = "Autre emplacement";
+"Address" = "Adresse";
+"Adding a source downloads its list of packages." = "L’ajout d’une source télécharge sa liste de paquets.";
+"Nothing from it runs until you trust a package." = "Rien n’en est exécuté tant qu’aucun de ses paquets n’est dans la liste de confiance.";
+"Enter a name like user/repo." = "Saisissez un nom comme utilisateur/dépôt.";
+"Homebrew already uses this source." = "Homebrew utilise déjà cette source.";
+"Homebrew no longer provides this source." = "Homebrew ne fournit plus cette source.";
+"Already added." = "Déjà ajoutée.";
+"Enter an address like https://host/user/repo.git." = "Saisissez une adresse comme https://hôte/utilisateur/dépôt.git.";
+"Remove the user name or token from the address. Private sources use an SSH key or Git's credential helper." = "Supprimez le nom d’utilisateur ou le jeton de l’adresse. Les sources privées utilisent une clé SSH ou le gestionnaire d’identifiants de Git.";
+"Remove the “?” and everything after it from the address. Private sources use an SSH key or Git's credential helper." = "Supprimez le « ? » et tout ce qui le suit dans l’adresse. Les sources privées utilisent une clé SSH ou le gestionnaire d’identifiants de Git.";
+"Add" = "Ajouter";
 
 /* Menu bar */
 "Find a Package…" = "Rechercher un paquet…";

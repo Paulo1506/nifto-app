@@ -19,6 +19,9 @@ final class TapsStore {
         /// Terminal may use another trust list than Nifto (`BrewClient.hasTwoTrustLists`).
         let hasTwoTrustLists: Bool
 
+        /// Whether brew runs nothing from a source that is not official until the user trusts it, or one of its packages.
+        var requiresTrust: Bool { trust != nil && !settings.noRequireTapTrust }
+
         func trust(of tap: BrewTap) -> BrewTapTrust {
             BrewTapTrust.of(tap, list: trust, trustRequired: !settings.noRequireTapTrust)
         }

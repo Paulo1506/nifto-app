@@ -184,6 +184,12 @@ struct SourceRowsTests {
 
     // MARK: Notes
 
+    @Test func trustIsRequiredUnlessBrewSaysOtherwise() {
+        #expect(Self.sources().requiresTrust)
+        #expect(!Self.sources(noRequireTapTrust: true).requiresTrust)
+        #expect(!Self.sources(trust: nil).requiresTrust)  // a brew without a trust list
+    }
+
     @Test func notesAppearOnlyWhenTheyApply() {
         #expect(SourceRows.notes(Self.sources()).isEmpty)
         #expect(SourceRows.notes(Self.sources(noRequireTapTrust: true)) == [.notRequired])
