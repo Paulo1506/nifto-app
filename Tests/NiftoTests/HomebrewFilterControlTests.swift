@@ -19,6 +19,14 @@ struct HomebrewFilterControlTests {
         #expect(control.intrinsicContentSize.width <= 248)
     }
 
+    /// "0" would say that everything is up to date.
+    @Test(arguments: [(0, "Updates (0)"), (nil, "Updates")])
+    func unreadableUpdatesHaveNoCount(_ count: Int?, _ label: String) throws {
+        let control = try segmentedControl(updateCount: count, width: 248)
+
+        #expect(control.label(forSegment: 1) == label)
+    }
+
     @Test func choosingASegmentChangesTheFilter() throws {
         var filter = HomebrewFilter.all
         let binding = Binding(get: { filter }, set: { filter = $0 })
@@ -34,7 +42,7 @@ struct HomebrewFilterControlTests {
     }
 
     private func segmentedControl(
-        filter: Binding<HomebrewFilter> = .constant(.all), updateCount: Int, width: CGFloat
+        filter: Binding<HomebrewFilter> = .constant(.all), updateCount: Int?, width: CGFloat
     ) throws -> NSSegmentedControl {
         let host = NSHostingView(
             rootView: HomebrewFilterControl(filter: filter, updateCount: updateCount).frame(width: width))

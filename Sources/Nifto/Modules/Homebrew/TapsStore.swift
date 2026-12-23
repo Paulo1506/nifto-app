@@ -11,7 +11,7 @@ import Observation
 final class TapsStore {
 
     /// What one read found.
-    struct Sources {
+    struct Sources: Equatable {
         let taps: [BrewTap]
         /// nil: this brew has no `trust` command.
         let trust: BrewTrustList?
@@ -40,7 +40,7 @@ final class TapsStore {
         }
     }
 
-    enum Content {
+    enum Content: Equatable {
         case notRead
         case read(Sources)
         /// With the first line of brew's error, empty when it gave none.
@@ -74,7 +74,11 @@ final class TapsStore {
     ///
     /// An answer shows unless a read started later already gave its own. So once this returns, `content` is
     /// at least as recent as the call: a command can be checked on it.
-    func read() async {
+    ///
+    /// Returns whether this answer changed sources already shown, or shown as unreadable. Compared as the answer
+    /// takes its place, so that two reads running together do not both report the same change.
+    @discardableResult
+    func read() async -> Bool {
         readsStarted += 1
         let read = readsStarted
         readsRunning += 1
@@ -87,9 +91,11 @@ final class TapsStore {
             answer = .unreadable(Self.reason(for: error))
         }
         // A module turned off writes nothing.
-        guard !Task.isCancelled, read > shownRead else { return }
+        guard !Task.isCancelled, read > shownRead else { return false }
         shownRead = read
+        let before = content
         content = answer
+        return before != .notRead && sources != nil && content != before
     }
 
     /// The three brew commands at the same time.

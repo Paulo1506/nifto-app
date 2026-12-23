@@ -8,12 +8,18 @@ import SwiftUI
 /// list's 280 pt and was cut.
 struct HomebrewFilterControl: NSViewRepresentable {
     @Binding var filter: HomebrewFilter
-    let updateCount: Int
+    /// `nil`: not known, since the updates could not be read.
+    let updateCount: Int?
 
     private func label(_ filter: HomebrewFilter) -> String {
         switch filter {
         case .all: String(localized: "All")
-        case .updates: String(localized: "Updates (\(updateCount))")
+        case .updates:
+            if let updateCount {
+                String(localized: "Updates (\(updateCount))")
+            } else {
+                String(localized: "Updates")
+            }
         // No count: with one, the three segments did not fit the 280 pt list.
         case .services: String(localized: "Services")
         }

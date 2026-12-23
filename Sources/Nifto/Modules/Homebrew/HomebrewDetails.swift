@@ -18,7 +18,7 @@ struct HomebrewDetailColumn: View {
         case .overview:
             HomebrewOverview(model: model, showServices: showServices)
         case .sources:
-            HomebrewSourcesView(model: model)
+            HomebrewSourcesView(model: model) { selection = [.package($0)] }
         case .package(let row):
             PackageDetails(model: model, row: row) { selection = [.package($0.id)] }
                 // Another package starts from the top.

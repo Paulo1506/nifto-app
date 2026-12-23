@@ -25,6 +25,8 @@ final class HomebrewModule: NiftoModule {
     let services: ServicesStore
     /// The sources of packages, read when a view asks for them or after a command about them.
     let taps: TapsStore
+    /// The packages with an update, read with the packages.
+    let updates: UpdatesStore
     private(set) var brewVersion: String?
     private(set) var installed: [BrewPackage] = [] {
         didSet {
@@ -38,7 +40,7 @@ final class HomebrewModule: NiftoModule {
     private(set) var dependents: [String: [String]] = [:]
     /// Installed packages brew leaves out of `installed`, because it refuses to load them.
     private(set) var hidden: [BrewHiddenPackage] = []
-    private(set) var outdated: [BrewOutdatedPackage] = []
+    var outdated: [BrewOutdatedPackage] { updates.packages }
     /// When Homebrew and its catalogue were last updated, by Nifto or in Terminal.
     private(set) var lastUpdate: Date?
     /// What the last search that ended found: the names, and the details of those not installed.
@@ -89,6 +91,7 @@ final class HomebrewModule: NiftoModule {
         self.session = BrewSession(client: client)
         self.services = ServicesStore(client: client, session: session)
         self.taps = TapsStore(client: client)
+        self.updates = UpdatesStore(session: session)
     }
 
     // MARK: NiftoModule
@@ -300,7 +303,7 @@ final class HomebrewModule: NiftoModule {
         let readsSources = areas.contains(.taps) && (taps.wasRead || sourcesChanged)
         // Counted as loading: a command started before the check of this one could make it wrong.
         if readsSources { loadingCount += 1 }
-        async let sourcesRead: Void? = readsSources ? taps.read() : nil
+        async let sourcesRead: Bool? = readsSources ? taps.read() : nil
         if !areas.isDisjoint(with: [.packages, .outdated, .homebrew]) {
             await performReload()  // which reads the services too
         } else if areas.contains(.services) {
@@ -335,7 +338,7 @@ final class HomebrewModule: NiftoModule {
         do {
             try await work()
         } catch {
-            session.report(error)
+            session.reportRead(error)
         }
     }
 
@@ -397,33 +400,41 @@ extension HomebrewModule {
 
     private func loadPackages() async {
         await whileLoading {
-            if brewVersion == nil {
-                let version = try await client.version()
-                brewVersion = version.replacingOccurrences(of: "Homebrew ", with: "")
+            do {
+                try await readPackages()
+            } catch {
+                try Task.checkCancellation()
+                updates.showUnreadable()
+                throw error
             }
-            async let packages = client.installedPackages()
-            async let updates = client.outdatedPackages()
-            // Services (0.5 s) and hidden packages are read while `outdated`, the slowest, is awaited.
-            async let servicesRead = services.read()
-            async let listed = try? client.listedPackages()
-            installed = try await packages
-            let listedNames = await listed
-            async let found = Self.hiddenPackages(client: client, listed: listedNames, loaded: installed)
-            outdated = try await updates
-            lastUpdate = client.lastUpdate
-            let hiddenFound = await found
-            _ = await servicesRead
-            // A reload replaced by a newer one leaves the note as it is.
-            if !Task.isCancelled { hidden = hiddenFound }
         }
     }
 
-    /// Secondary: the list is shown even when this check fails, and then shows no hidden package.
-    private static func hiddenPackages(
-        client: BrewClient, listed: [BrewPackageKind: [String]]?, loaded: [BrewPackage]
-    ) async -> [BrewHiddenPackage] {
-        guard let listed else { return [] }
-        return (try? await client.hiddenPackages(listed: listed, loaded: loaded)) ?? []
+    private func readPackages() async throws {
+        if brewVersion == nil {
+            let version = try await client.version()
+            brewVersion = version.replacingOccurrences(of: "Homebrew ", with: "")
+        }
+        async let packages = client.installedPackages()
+        async let newer = client.outdatedPackages()
+        // Services (0.5 s) and hidden packages are read while `outdated`, the slowest, is awaited.
+        async let servicesRead = services.read()
+        async let listed = try? client.listedPackages()
+        installed = try await packages
+        let listedNames = await listed
+        async let found = Self.hiddenPackages(client: client, listed: listedNames, loaded: installed)
+        do {
+            updates.show(try await newer)
+        } catch {
+            // The rest is shown all the same: brew stops here for one package, e.g. a renamed one.
+            try Task.checkCancellation()
+            updates.showUnreadable(because: error)
+        }
+        lastUpdate = client.lastUpdate
+        let hiddenFound = await found
+        _ = await servicesRead
+        // A reload replaced by a newer one leaves the note as it is.
+        if !Task.isCancelled { hidden = hiddenFound }
     }
 
     private func performUpdateHomebrew() async {

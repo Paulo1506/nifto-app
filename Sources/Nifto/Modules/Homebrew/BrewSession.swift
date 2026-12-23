@@ -146,8 +146,17 @@ final class BrewSession {
         errorMessage = nil
     }
 
-    /// Shows an error in the module's banner, explained when it is a known one. Also used for
-    /// errors of reads, so the screen has a single place for them.
+    /// Shows the error of a read: `message`, then brew's reason. The output panel only holds the commands `run`
+    /// started, so it must not be named here.
+    func reportRead(
+        _ error: any Error, _ message: String = String(localized: "Nifto could not get this information from Homebrew.")
+    ) {
+        report(error)
+        guard case BrewError.commandFailed(_, let errorOutput, _) = error else { return }
+        errorMessage = [message, BrewParser.errorReason(from: errorOutput)].compactMap(\.self).joined(separator: "\n")
+    }
+
+    /// Shows an error in the module's banner, explained when it is a known one.
     func report(_ error: any Error) {
         guard !(error is CancellationError) else { return }
         // The error text can hold paths and the user name: private in the system log.

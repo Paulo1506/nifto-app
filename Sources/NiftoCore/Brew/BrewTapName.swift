@@ -145,6 +145,24 @@ public enum BrewTapName {
         authority.lastIndex(of: "@").map { authority[authority.index(after: $0)...] } ?? authority
     }
 
+    /// The address without what may be secret in it, to show it: a source added in Terminal can hold a password or
+    /// a token, which `isValidRemote` refuses.
+    ///
+    /// Everything before the last "@" of the host part goes: a token is often written alone there. With ssh://, only
+    /// ":password" goes: the user is needed and is not a secret. The scheme is compared without case, since git takes
+    /// "HTTPS://u:p@host". What follows a "?" goes too: it may be a token ("?token=…"). An address without "://" is
+    /// returned as it is.
+    public static func withoutCredentials(_ address: String) -> String {
+        guard let separator = address.range(of: "://", options: .literal) else { return address }
+        let rest = address.unicodeScalars[separator.upperBound...]
+        // The "@" first: a password may hold a "?".
+        let at = rest.prefix { $0 != "/" }.lastIndex(of: "@")
+        let isSSH = address[..<separator.lowerBound].lowercased() == "ssh"
+        let user = isSSH ? String(rest[..<(at ?? rest.startIndex)].prefix { $0 != ":" }) : ""
+        let host = String(rest[(at.map(rest.index(after:)) ?? rest.startIndex)...].prefix { $0 != "?" })
+        return address[..<separator.upperBound] + (user.isEmpty ? host : "\(user)@\(host)")
+    }
+
     // MARK: Homebrew's own sources
 
     /// homebrew/core and homebrew/cask, which `brew tap` refuses without `--force` unless

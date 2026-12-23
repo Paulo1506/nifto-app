@@ -132,6 +132,31 @@ struct BrewTapNameTests {
         #expect(BrewTapName.isValidRemote(address))
     }
 
+    // One input per guard.
+    @Test(arguments: [
+        ("https://u:p@h/r", "https://h/r"),
+        ("https://token@h/r", "https://h/r"),
+        ("http://u@h/r", "http://h/r"),
+        ("file://u@h/r", "file://h/r"),
+        ("https://a@b@h/r", "https://h/r"),  // the last "@"
+        ("HTTPS://u:p@h/r", "HTTPS://h/r"),
+        ("ftp://u:p@h/r", "ftp://h/r"),
+        ("SSH://u:p@h/r", "SSH://u@h/r"),
+        ("ssh://u:p@h/r", "ssh://u@h/r"),  // ssh needs its user
+        ("ssh://git@h/r", "ssh://git@h/r"),
+        ("git@h:r", "git@h:r"),
+        ("https://h/a@b", "https://h/a@b"),  // "@" in the path
+        ("https://h/r", "https://h/r"),
+        ("ssh://:p@h/r", "ssh://h/r"),  // no user left
+        ("https://u:p@\u{301}h/r", "https://\u{301}h/r"),  // the accent makes one `Character` with "@"
+        ("https://h/r?token=abc", "https://h/r"),
+        ("https://u:p?w@h/r", "https://h/r"),  // "?" in the password
+        ("ssh://git@h/r?token=abc", "ssh://git@h/r"),
+    ])
+    func removesCredentialsFromAnAddress(_ address: String, _ expected: String) {
+        #expect(BrewTapName.withoutCredentials(address) == expected)
+    }
+
     @Test func knowsOfficialNames() {
         #expect(BrewTapName.isCoreTap("homebrew/core"))
         #expect(BrewTapName.isCoreTap("Homebrew/homebrew-cask"))

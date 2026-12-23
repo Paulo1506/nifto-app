@@ -173,6 +173,109 @@ struct TapsStoreTests {
         #expect(module.taps.unreadableReason == nil)
         withExtendedLifetime(brew) {}
     }
+
+    // MARK: Packages, after a change in Terminal
+
+    /// A module whose sources were read once.
+    private func moduleShowingSources(_ brew: SourcesBrew) async -> HomebrewModule {
+        let module = makeModule(brew.fake)
+        module.readSources()
+        await module.waitUntilIdle()
+        return module
+    }
+
+    /// How many times brew listed the installed packages.
+    private func packageReads(_ brew: SourcesBrew) -> Int {
+        brew.fake.calls.count { $0 == "info --json=v2 --installed" }
+    }
+
+    @Test func anotherTrustReadsThePackagesAgain() async throws {
+        let brew = try SourcesBrew()
+        let module = await moduleShowingSources(brew)
+        try brew.answer("trust", SourcesBrew.trust())
+
+        module.readSources()
+        await module.waitUntilIdle()
+
+        #expect(packageReads(brew) == 1)
+    }
+
+    @Test func anotherSourceReadsThePackagesAgain() async throws {
+        let brew = try SourcesBrew()
+        let module = await moduleShowingSources(brew)
+        try brew.answer("taps", SourcesBrew.tap("acme/x"))
+
+        module.readSources()
+        await module.waitUntilIdle()
+
+        #expect(packageReads(brew) == 1)
+    }
+
+    /// The first read leaves them too: the module reads the packages by itself when it starts.
+    @Test func theSameSourcesLeaveThePackages() async throws {
+        let brew = try SourcesBrew()
+        let module = await moduleShowingSources(brew)
+        #expect(packageReads(brew) == 0)
+
+        module.readSources()
+        await module.waitUntilIdle()
+
+        #expect(packageReads(brew) == 0)
+    }
+
+    /// What changed is not known, until a read works.
+    @Test func sourcesReadAfterAFailureReadThePackagesAgain() async throws {
+        let brew = try SourcesBrew()
+        let module = await moduleShowingSources(brew)
+        try brew.answer("taps", "not JSON")
+        module.readSources()
+        await module.waitUntilIdle()
+        #expect(packageReads(brew) == 0)
+
+        try brew.answer("taps", SourcesBrew.tap("getsentry/tools"))
+        module.readSources()
+        await module.waitUntilIdle()
+
+        #expect(packageReads(brew) == 1)
+    }
+
+    /// Two returns to the window close together: the second read shows the change, the first ends later.
+    @Test func aChangeSeenByTwoReadsReadsThePackagesOnce() async throws {
+        let brew = try SourcesBrew()
+        let module = await moduleShowingSources(brew)
+        try brew.answer("taps", SourcesBrew.tap("acme/x"))
+        try brew.hold(2)
+
+        module.readSources()
+        try #require(try await waitUntil { brew.hasStarted(2) })
+        module.readSources()
+        try #require(try await waitUntil { packageReads(brew) == 1 })
+        try brew.release(2)
+        await module.waitUntilIdle()
+
+        #expect(packageReads(brew) == 1)
+    }
+
+    /// The first two reads overlap, and a source changes between them: the packages read at the start are out of date.
+    @Test func aChangeDuringTheFirstReadReadsThePackagesAgain() async throws {
+        let brew = try SourcesBrew()
+        let module = makeModule(brew.fake)
+        try brew.answer("taps.1", SourcesBrew.tap("getsentry/tools"))
+        try brew.answer("taps", SourcesBrew.tap("acme/x"))
+        try brew.hold(1)
+        try brew.hold(2)
+
+        module.readSources()
+        try #require(try await waitUntil { brew.hasStarted(1) })
+        module.readSources()
+        try #require(try await waitUntil { brew.hasStarted(2) })
+        try brew.release(1)
+        try #require(try await waitUntil { module.taps.sources != nil })
+        try brew.release(2)
+        await module.waitUntilIdle()
+
+        #expect(packageReads(brew) == 1)
+    }
 }
 
 extension TapsStore {
