@@ -16,7 +16,7 @@ Work in progress towards v0.1 (Homebrew module).
 - A module that needs a missing tool shows as unavailable, with a link to get it (Homebrew), and starts once the tool is installed.
 - Homebrew module, on one scrolling screen:
   - Homebrew's version, when it was last updated, and one **Update Homebrew** button (`brew update`, then the list of updates).
-  - **Packages:** installed formulae and casks with their state, updates first; filter All / Updates; upgrade one, a selection or all (with confirmation). In the list, an update is an orange arrow (its name on hover), so the version has more room.
+  - **Packages:** installed formulae and casks with their state, updates first; filter All / Updates; upgrade one, a selection or all (with confirmation). In the list, an update is an orange arrow (its name on hover), so the version has more room. The filter is no longer cut in French.
   - **Search** in the toolbar (File › Find a Package…, ⌘F): filters installed packages and lists the ones not installed, to install in one click.
     The search looks in names and descriptions (`brew search --desc`), to find a package by what it does.
     Long results end with "25 of 38" and Show More; installing or removing a package updates the search shown.
@@ -32,9 +32,10 @@ Work in progress towards v0.1 (Homebrew module).
   - Uninstalling a formula stops its service first: Homebrew alone would leave it running and starting with each session, out of sight. A service an administrator started is not controlled; Nifto gives the command to run in Terminal.
   - After an upgrade, a service still running the previous version says so, with Restart.
   - Installed packages that Homebrew refuses to read (e.g. from an untrusted tap, or renamed to a name that is not trusted) are listed in the Homebrew overview with Homebrew's reason, instead of missing silently.
+  - **Sources:** a Sources line lists the sources added to Homebrew, with their number, and an orange dot when packages are hidden because their source is not trusted.
   - Settings › Homebrew: **send anonymous statistics to Homebrew** on or off (`brew analytics`), Homebrew's own setting, shared with brew in Terminal. When a `HOMEBREW_NO_ANALYTICS` variable keeps them off, the switch says so.
 - Menu bar commands for the main window: File › Find a Package… (⌘F), View › Hide Sidebar (⌃⌘S) and Show / Hide Output.
-- The Homebrew line works from the keyboard: ↑ from the first package selects it, ↓ goes back to the list.
+- The Homebrew and Sources lines work from the keyboard: ↑ from the first package selects Sources, then Homebrew; ↓ goes back to the list.
 - Quitting while a Homebrew command runs asks first when stopping it may leave something half done, then stops it like Ctrl+C and quits once Homebrew has cleaned up. Before, Homebrew kept running alone after Nifto quit and failed partway.
 - Permissions panel, showing which module needs which macOS permission.
 - English and French.

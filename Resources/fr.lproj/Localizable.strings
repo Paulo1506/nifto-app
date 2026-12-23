@@ -308,6 +308,11 @@
 "An administrator started the service of %@: it stays loaded. To stop it, run in Terminal:" = "Un administrateur a démarré le service de %@ : il reste chargé. Pour l’arrêter, exécutez dans le Terminal :";
 
 /* Homebrew: sources */
+"Sources" = "Sources";
+"Loading…" = "Chargement…";
+"Try Again" = "Réessayer";
+"Some installed packages are hidden" = "Certains paquets installés sont masqués";
+"Add a source to install packages from outside Homebrew." = "Ajoutez une source pour installer des paquets hors de Homebrew.";
 "Homebrew did not add %@." = "Homebrew n’a pas ajouté %@.";
 "%@ is not in Homebrew's trust list." = "%@ n’est pas dans la liste de confiance de Homebrew.";
 "%@ is still in Homebrew's trust list." = "%@ est toujours dans la liste de confiance de Homebrew.";
