@@ -95,6 +95,24 @@ struct SourceRowsTests {
         #expect(source.children?.map(\.name) == ["apple", "tool", "wide"])
     }
 
+    /// A selected package stays in the table's selection once its source is closed, where nobody sees it.
+    @Test func onlyOneShownRowIsTheSelectedOne() {
+        let rows = SourceRows.rows(Self.sources(), installed: [], hidden: [])
+        let source = "s:getsentry/tools"
+        let package = "f:getsentry/tools/sentry-cli"
+        func selected(_ ids: Set<SourceRow.ID>, expanded: Set<SourceRow.ID> = []) -> SourceRow.ID? {
+            SourceRows.selected(ids, in: rows, expanded: expanded)?.id
+        }
+
+        #expect(selected([source]) == source)
+        #expect(selected([package], expanded: [source]) == package)
+        #expect(selected([package]) == nil)
+        #expect(selected([source, "s:acme/x"]) == nil)
+        // The package is not shown: only one row looks selected.
+        #expect(selected([package, "s:acme/x"]) == "s:acme/x")
+        #expect(selected([]) == nil)
+    }
+
     @Test func aCaskIsTrustedAndHiddenAsACask() throws {
         let tap = BrewTap(
             name: "acme/x", isOfficial: false, isTrusted: false, remote: nil, hasCustomRemote: false,

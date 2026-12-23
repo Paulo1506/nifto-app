@@ -26,10 +26,15 @@ final class TapsStore {
             BrewTapTrust.of(tap, list: trust, trustRequired: !settings.noRequireTapTrust)
         }
 
+        /// The source `target` is, or comes from.
+        func tap(of target: BrewTrustTarget) -> BrewTap? {
+            taps.first { $0.id == target.tapName.lowercased() }
+        }
+
         /// Whether brew trusts this very target: a source as a whole, or a package by its own entry. A
         /// package trusted only through its source is not listed, nor is anything of a source that is gone.
         func lists(_ target: BrewTrustTarget) -> Bool {
-            guard let tap = taps.first(where: { $0.id == target.tapName.lowercased() }) else { return false }
+            guard let tap = tap(of: target) else { return false }
             return switch target.kind {
             case .tap: tap.isTrusted
             case .formula, .cask: trust?.hasOwnEntry(target, in: tap) ?? false

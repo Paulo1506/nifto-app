@@ -160,6 +160,30 @@ struct HomebrewSourcesTests {
         withExtendedLifetime(brew) {}
     }
 
+    /// What the button of each question runs.
+    @Test func confirmingRunsTrust() async throws {
+        let brew = try SourcesBrew()
+        try brew.answer(
+            "taps",
+            SourcesBrew.tap(
+                "getsentry/tools", trusted: false,
+                #""formula_names": ["getsentry/tools/sentry-cli", "getsentry/tools/sentry-wizard"]"#))
+        let module = await moduleShowingSources(brew)
+        let sources = try #require(module.taps.sources)
+        let packages = try #require(SourceRows.rows(sources, installed: [], hidden: []).first?.children)
+        let cli = try #require(packages.first { $0.name == "sentry-cli" })
+        let wizard = try #require(packages.first { $0.name == "sentry-wizard" })
+
+        try #require(TrustQuestion.trust(wizard, in: sources)).perform(on: module)
+        await module.waitUntilIdle()
+        #expect(brew.fake.calls.contains("trust --formula getsentry/tools/sentry-wizard"))
+
+        try #require(TrustQuestion.stopTrusting(cli, in: sources, installed: [])).perform(on: module)
+        await module.waitUntilIdle()
+        #expect(brew.fake.calls.contains("untrust --formula getsentry/tools/sentry-cli"))
+        withExtendedLifetime(brew) {}
+    }
+
     // MARK: Adding
 
     /// brew exits 0 and prints nothing for a source already there.

@@ -16,6 +16,7 @@ struct HomebrewSourcesView: View {
     @State private var selection: Set<SourceRow.ID> = []
     @State private var expanded: Set<SourceRow.ID> = []
     @State private var addsSource = false
+    @State private var question: TrustQuestion?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -37,6 +38,7 @@ struct HomebrewSourcesView: View {
         .sheet(isPresented: $addsSource) {
             HomebrewAddSourceSheet(model: model, isPresented: $addsSource)
         }
+        .sheet(item: $question) { HomebrewTrustConfirmation(model: model, question: $0) }
     }
 
     /// The commands on the sources, under the table (HIG › Buttons › macOS: "usually within or beneath" the
@@ -51,11 +53,26 @@ struct HomebrewSourcesView: View {
                     .help("Add Source…")
                     // The uninstall question is a sheet too: one at a time.
                     .disabled(model.isBusy || model.isPreparingUninstall)
+                // Always enabled, even with nothing to do for the row: its items are dimmed instead.
+                Menu("More", systemImage: "ellipsis.circle") {
+                    HomebrewSourceMenu(
+                        model: model, row: selectedRow, place: .bar, ask: { question = $0 }, showPackage: showPackage)
+                }
+                .labelStyle(.iconOnly)
+                .menuStyle(.button)
+                .buttonStyle(.borderless)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("More")
                 Spacer()
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
         }
+    }
+
+    private var selectedRow: SourceRow? {
+        model.taps.sources.flatMap { SourceRows.selected(selection, in: rows(of: $0), expanded: expanded) }
     }
 
     private var showsAnAnswer: Bool {
@@ -85,13 +102,17 @@ struct HomebrewSourcesView: View {
         }
     }
 
-    private func table(_ sources: TapsStore.Sources) -> some View {
+    private func rows(of sources: TapsStore.Sources) -> [SourceRow] {
         let installed = model.installed.map { SourceRows.id(ofPackage: $0.name, isCask: $0.kind == .cask) }
-        let rows = SourceRows.rows(
+        return SourceRows.rows(
             sources, installed: Set(installed), hidden: SourceRows.hiddenNames(model.hidden))
+    }
+
+    private func table(_ sources: TapsStore.Sources) -> some View {
+        let rows = rows(of: sources)
         return HomebrewSourcesTable(
             model: model, rows: rows, showsTrust: sources.trust != nil, selection: $selection, expanded: $expanded,
-            showPackage: showPackage
+            ask: { question = $0 }, showPackage: showPackage
         )
         // A source removed in Terminal takes its selection with it.
         .onChange(of: rows.flatMap { [$0.id] + ($0.children ?? []).map(\.id) }, initial: true) { _, ids in

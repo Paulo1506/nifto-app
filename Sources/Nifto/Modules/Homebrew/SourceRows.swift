@@ -120,6 +120,21 @@ enum SourceRows {
         Set(hidden.map { id(ofPackage: $0.trustTarget?.name ?? $0.ref.name, isCask: $0.ref.kind == .cask) })
     }
 
+    /// The selected row, nil when none or several are. A package of a closed source does not count: the table no
+    /// longer shows it, but keeps it in its selection.
+    static func selected(
+        _ selection: Set<SourceRow.ID>, in rows: [SourceRow], expanded: Set<SourceRow.ID>
+    ) -> SourceRow? {
+        let shown = rows.flatMap { [$0] + (expanded.contains($0.id) ? $0.children ?? [] : []) }
+        let selected = shown.filter { selection.contains($0.id) }
+        return selected.count == 1 ? selected.first : nil
+    }
+
+    /// The installed packages of a source. Homebrew's own have a short name, which names no source.
+    static func packages(in tap: BrewTap, from installed: [BrewPackage]) -> [BrewPackage] {
+        installed.filter { BrewTapName.tap(ofPackage: $0.name).map(BrewTapName.canonical) == tap.id }
+    }
+
     private static func trust(of tap: BrewTap, in sources: TapsStore.Sources) -> SourceRow.Trust? {
         switch sources.trust(of: tap) {
         case .official: .official
