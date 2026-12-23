@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import AppKit
 import NiftoCore
 import SwiftUI
 
@@ -13,6 +12,7 @@ struct HomebrewSourcesTable: View {
     let showsTrust: Bool
     @Binding var selection: Set<SourceRow.ID>
     @Binding var expanded: Set<SourceRow.ID>
+    let ask: (TrustQuestion) -> Void
     /// Selects this package in the list.
     let showPackage: (HomebrewRow.ID) -> Void
 
@@ -51,34 +51,8 @@ struct HomebrewSourcesTable: View {
             })
     }
 
-    @ViewBuilder
-    private func menu(for row: SourceRow) -> some View {
-        switch row.kind {
-        case .source(let tap):
-            Button("Show in Finder") {
-                // Selected in the folder around it, not opened: opening a source named "x.app" could launch it.
-                NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: tap.path)])
-            }
-            Button("Copy Source Name") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(tap.name, forType: .string)
-            }
-        case .formula(let name):
-            showInList(name, isCask: false)
-        case .cask(let name):
-            showInList(name, isCask: true)
-        }
-    }
-
-    /// Nothing for a package the list does not have: not installed, or hidden by brew.
-    @ViewBuilder
-    private func showInList(_ name: String, isCask: Bool) -> some View {
-        let id = SourceRows.id(ofPackage: name, isCask: isCask)
-        if let package = model.installed.first(where: {
-            SourceRows.id(ofPackage: $0.name, isCask: $0.kind == .cask) == id
-        }) {
-            Button("Show in List") { showPackage(package.id) }
-        }
+    private func menu(for row: SourceRow) -> HomebrewSourceMenu {
+        HomebrewSourceMenu(model: model, row: row, place: .contextMenu, ask: ask, showPackage: showPackage)
     }
 }
 

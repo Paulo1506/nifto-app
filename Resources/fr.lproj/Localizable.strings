@@ -351,6 +351,26 @@
 "Remove the user name or token from the address. Private sources use an SSH key or Git's credential helper." = "Supprimez le nom d’utilisateur ou le jeton de l’adresse. Les sources privées utilisent une clé SSH ou le gestionnaire d’identifiants de Git.";
 "Remove the “?” and everything after it from the address. Private sources use an SSH key or Git's credential helper." = "Supprimez le « ? » et tout ce qui le suit dans l’adresse. Les sources privées utilisent une clé SSH ou le gestionnaire d’identifiants de Git.";
 "Add" = "Ajouter";
+"More" = "Plus";
+"Trust Package…" = "Faire confiance au paquet…";
+"Trust Source…" = "Faire confiance à la source…";
+"Stop Trusting Package…" = "Ne plus faire confiance au paquet…";
+"Stop Trusting Source…" = "Ne plus faire confiance à la source…";
+"Trust %@ from %@?" = "Faire confiance à %1$@ de la source %2$@ ?";
+"Trust all packages from %@?" = "Faire confiance à tous les paquets de la source %@ ?";
+"Stop trusting %@?" = "Ne plus faire confiance à %@ ?";
+/* The button of a question, unlike "Trust", the title of a column. */
+"trust.button" = "Se fier";
+"Trust Source" = "Se fier à la source";
+"Stop Trusting" = "Ne plus faire confiance";
+"Homebrew will run this package's code when it installs, updates or uses it. Only trust sources you know." = "Homebrew exécutera le code de ce paquet quand il l’installe, le met à jour ou l’utilise. Ne faites confiance qu’aux sources que vous connaissez.";
+"This includes all current and future packages from this source. Homebrew recommends trusting only the packages you use." = "Cela comprend tous les paquets actuels et futurs de cette source. Homebrew recommande de n’ajouter à la liste de confiance que les paquets que vous utilisez.";
+"It stays installed, but Homebrew will hide it until you trust it again." = "Il reste installé, mais Homebrew le masquera jusqu’à ce qu’il revienne dans la liste de confiance.";
+"It stays installed, but Homebrew will not find its updates until you trust it again." = "Il reste installé, mais Homebrew ne trouvera pas ses mises à jour jusqu’à ce qu’il revienne dans la liste de confiance.";
+"Installing it adds it back to Homebrew's trust list." = "L’installer l’ajoute de nouveau à la liste de confiance de Homebrew.";
+"Homebrew will hide ^[%lld installed package](inflect: true): %@." = "Homebrew masquera ^[%1$lld paquet installé](inflect: true) : %2$@.";
+"Homebrew will not find updates for %@." = "Homebrew ne trouvera pas de mises à jour pour %@.";
+"Packages you trusted one by one are removed from the list too." = "Les paquets ajoutés un par un sont aussi supprimés de la liste.";
 
 /* Menu bar */
 "Find a Package…" = "Rechercher un paquet…";

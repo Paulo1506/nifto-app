@@ -338,7 +338,7 @@ private struct CleanupDetails: View {
 /// The text block scrolls past 480 pt, so the sheet fits the default 640 pt window (12 old
 /// versions, 8 dependencies and two administrator services took 823 pt); the option and the
 /// buttons stay in view.
-private struct ConfirmationSheet<Content: View, Option: View, Buttons: View>: View {
+struct ConfirmationSheet<Content: View, Option: View, Buttons: View>: View {
     @ViewBuilder let content: Content
     @ViewBuilder let option: Option
     @ViewBuilder let buttons: Buttons
@@ -365,17 +365,15 @@ private struct ConfirmationSheet<Content: View, Option: View, Buttons: View>: Vi
             .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 10) {
                 option
-                HStack {
-                    Spacer()
-                    buttons
-                }
-                .padding(.top, 8)
+                SheetButtons { buttons }
+                    .padding(.top, 8)
             }
             // Away from the edge where the text block, when it scrolls, is cut.
             .padding(.top, 14)
             .padding([.horizontal, .bottom], 20)
         }
-        .frame(width: 440)
+        // Not a fixed width: a translation may need more.
+        .frame(minWidth: 440, idealWidth: 440)
     }
 }
 
