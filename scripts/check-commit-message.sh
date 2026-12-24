@@ -39,6 +39,9 @@ revert    undo an earlier commit
 # One scope per line: name, then what it covers. The scope is optional.
 SCOPES='
 homebrew     Homebrew module (Sources/Nifto/Modules/Homebrew, Sources/NiftoCore/Brew)
+window-layout Window Layout module (Sources/Nifto/Modules/WindowLayout, Sources/NiftoCore/WindowLayout)
+screenshot   Screenshot module (Sources/Nifto/Modules/Screenshot, Sources/NiftoCore/Screenshot)
+volume       Sound module (Sources/Nifto/Modules/Volume, Sources/NiftoCore/Volume)
 core         NiftoCore: logic without UI (command runner, permissions model)
 app          app lifecycle, menu bar, windows, module registry (Nifto/App, Nifto/Modules)
 ui           shared views and visual design (Sources/Nifto/Views)

@@ -34,6 +34,9 @@ expect() {
 
 step "Valid messages"
 expect pass "type and scope" "feat(homebrew): show the size of each installed package"
+expect pass "window-layout scope" "feat(window-layout): add the module"
+expect pass "screenshot scope" "feat(screenshot): add the module"
+expect pass "volume scope" "feat(volume): add the sound module"
 expect pass "no scope" "docs: explain how to enable the git hooks"
 expect pass "breaking change with scope" "feat(homebrew)!: drop support for Homebrew 3"
 expect pass "breaking change without scope" "refactor!: rename the module protocol"
@@ -75,6 +78,10 @@ expect fail "no type" "add search to the Homebrew module"
 expect fail "unknown type" "feature(homebrew): add search"
 expect fail "uppercase type" "Feat(homebrew): add search"
 expect fail "unknown scope" "feat(brew): add search"
+expect fail "plural scope" "feat(screenshots): x"
+expect fail "uppercase scope" "feat(Volume): x"
+expect fail "sound scope" "feat(sound): x"
+expect fail "underscore scope" "feat(window_layout): x"
 expect fail "empty scope" "feat(): add search"
 expect fail "two scopes" "feat(homebrew,ui): add search"
 expect fail "no space after colon" "feat(homebrew):add search"
@@ -133,7 +140,7 @@ same ".gitmessage types" "$(sed -n 's/^# Types: *//p' "$root/.gitmessage")" "$ty
 same ".gitmessage scopes" "$(sed -n 's/^# Scopes: *//p' "$root/.gitmessage")" "$scopes"
 # CONTRIBUTING.md tables: one "| `name` |" row per type, then per scope, in order.
 # shellcheck disable=SC2016 # the backticks are Markdown, not a command
-table=$(sed -n 's/^| `\([a-z0-9]*\)` |.*/\1/p' "$root/CONTRIBUTING.md" | tr '\n' ' ')
+table=$(sed -n 's/^| `\([a-z0-9-]*\)` |.*/\1/p' "$root/CONTRIBUTING.md" | tr '\n' ' ')
 same "CONTRIBUTING.md tables" "${table% }" "$types $scopes"
 
 step "Result"

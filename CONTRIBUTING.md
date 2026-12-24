@@ -64,6 +64,9 @@ A `feat` or `fix` that removes something goes under Removed; a security fix unde
 | Scope | Covers |
 |---|---|
 | `homebrew` | Homebrew module (`Sources/Nifto/Modules/Homebrew`, `Sources/NiftoCore/Brew`) |
+| `window-layout` | Window Layout module (`Sources/Nifto/Modules/WindowLayout`, `Sources/NiftoCore/WindowLayout`) |
+| `screenshot` | Screenshot module (`Sources/Nifto/Modules/Screenshot`, `Sources/NiftoCore/Screenshot`) |
+| `volume` | Sound module (`Sources/Nifto/Modules/Volume`, `Sources/NiftoCore/Volume`) |
 | `core` | `NiftoCore`: logic without UI (command runner, permissions model) |
 | `app` | app lifecycle, menu bar, windows, module registry (`Nifto/App`, `Nifto/Modules`) |
 | `ui` | shared views and visual design (`Sources/Nifto/Views`) |
@@ -75,7 +78,7 @@ A `feat` or `fix` that removes something goes under Removed; a security fix unde
 | `deps` | dependencies and tool versions |
 | `docs` | README, CHANGELOG and other docs |
 
-Each new module gets its own scope, added when the module is.
+Each new module gets its own scope, added before its first commit.
 
 ### Where it is checked
 

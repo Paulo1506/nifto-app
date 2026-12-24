@@ -8,7 +8,7 @@
 #   BREAKING CHANGE: what breaks and how to adapt
 #
 # Types:  feat fix refactor perf test docs build ci chore style revert
-# Scopes: homebrew core app ui settings permissions l10n build ci deps docs
+# Scopes: homebrew window-layout screenshot volume core app ui settings permissions l10n build ci deps docs
 #         (optional; the authoritative list is in scripts/check-commit-message.sh)
 # Breaking change: add "!" before ":", e.g. feat(homebrew)!: ...
 # Subject: English, imperative ("add", not "added"), lowercase, no final period.
