@@ -23,7 +23,11 @@ struct TrustQuestion: Identifiable {
     static func trust(_ row: SourceRow, in sources: TapsStore.Sources) -> Self? {
         guard let subject = Subject(row, in: sources), !subject.list.trusts(subject.target, in: subject.tap)
         else { return nil }
-        let target = subject.target
+        return trust(subject.target)
+    }
+
+    /// For what is known not to be trusted, as the package brew's refusal names.
+    static func trust(_ target: BrewTrustTarget) -> Self {
         switch target.kind {
         case .tap:
             return Self(
@@ -75,6 +79,21 @@ struct TrustQuestion: Identifiable {
             messages: messages, button: "Stop Trusting")
     }
 
+    /// The source to name under Install, whose package brew adds to its trust list when it installs it. nil when
+    /// Nifto says nothing: an official source, a brew that does not ask for trust (it may still add the package to
+    /// its list), a package already trusted, or a source Nifto did not read.
+    static func installTrusts(_ package: BrewPackageRef, in sources: TapsStore.Sources?) -> String? {
+        let kind: BrewTrustTarget.Kind =
+            switch package.kind {
+            case .formula: .formula
+            case .cask: .cask
+            }
+        guard let sources, let subject = Subject(BrewTrustTarget(kind: kind, name: package.name), in: sources),
+            !subject.list.trusts(subject.target, in: subject.tap)
+        else { return nil }
+        return subject.tap.name
+    }
+
     func perform(on model: HomebrewModule) {
         switch act {
         case .trust(let target): model.trust(target)
@@ -113,7 +132,7 @@ struct TrustQuestion: Identifiable {
         return messages
     }
 
-    /// What a row is about, when brew asks for trust there.
+    /// What a row or a package is about, when brew asks for trust there.
     private struct Subject {
         let tap: BrewTap
         let target: BrewTrustTarget
@@ -126,6 +145,10 @@ struct TrustQuestion: Identifiable {
                 case .formula(let name): BrewTrustTarget(kind: .formula, name: name)
                 case .cask(let name): BrewTrustTarget(kind: .cask, name: name)
                 }
+            self.init(target, in: sources)
+        }
+
+        init?(_ target: BrewTrustTarget?, in sources: TapsStore.Sources) {
             guard sources.requiresTrust, let list = sources.trust, let target,
                 let tap = sources.tap(of: target), !tap.isOfficial
             else { return nil }

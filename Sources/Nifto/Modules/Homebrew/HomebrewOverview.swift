@@ -71,28 +71,33 @@ private struct HomebrewActivity: View {
     }
 }
 
-/// The details of the Homebrew line: Homebrew itself, the updates, the services in error,
-/// maintenance, health, and the packages brew hides.
+/// The details of the Homebrew line: Homebrew itself, the packages brew hides, the updates, the services in
+/// error, maintenance and health.
 struct HomebrewOverview: View {
     let model: HomebrewModule
     let showServices: ([BrewService]) -> Void
+    let showSources: () -> Void
+
+    // Here, not in the note: the note goes when nothing is hidden any more, and would take the open sheet with it.
+    @State private var question: TrustQuestion?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 HomebrewStateSection(model: model)
+                if !model.hidden.isEmpty {
+                    HiddenPackagesNote(model: model, ask: { question = $0 }, showSources: showSources)
+                }
                 HomebrewUpdatesSection(model: model)
                 HomebrewServicesSection(model: model, show: showServices)
                 HomebrewMaintenanceSection(model: model)
                 HomebrewHealthSection(model: model)
-                if !model.hidden.isEmpty {
-                    HiddenPackagesNote(packages: model.hidden)
-                }
             }
             .padding(20)
             .frame(maxWidth: 700, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .sheet(item: $question) { HomebrewTrustConfirmation(model: model, question: $0) }
     }
 }
 
@@ -161,20 +166,24 @@ private struct HomebrewUpdatesSection: View {
     }
 }
 
-/// Installed packages brew does not show: without it they would be missing from the list with
-/// no explanation. brew's own reason follows each name (for an untrusted source, it gives the
-/// `brew trust` command).
+/// Installed packages brew does not show: without it they would be missing from the list with no explanation.
+/// One whose source is not trusted can be trusted here; any other keeps brew's own reason.
 private struct HiddenPackagesNote: View {
-    let packages: [BrewHiddenPackage]
+    let model: HomebrewModule
+    let ask: (TrustQuestion) -> Void
+    /// Selects the Sources line.
+    let showSources: () -> Void
     @State private var isExpanded = false
 
     var body: some View {
         DisclosureGroup(isExpanded: $isExpanded) {
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(packages) { package in
+                ForEach(model.hidden) { package in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: package.ref.name).fontWeight(.medium)
-                        if let reason = package.reason {
+                        if let target = package.trustTarget {
+                            untrusted(target)
+                        } else if let reason = package.reason {
                             Text(verbatim: reason)
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
@@ -182,17 +191,36 @@ private struct HiddenPackagesNote: View {
                         }
                     }
                 }
+                Button("Show Sources", action: showSources)
+                    .buttonStyle(.link)
             }
             .padding(.top, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
         } label: {
             Label {
-                Text("^[\(packages.count) installed package](inflect: true) hidden by Homebrew")
+                Text("^[\(model.hidden.count) installed package](inflect: true) hidden by Homebrew")
             } icon: {
                 Image(systemName: "eye.slash")
             }
             .foregroundStyle(.secondary)
         }
         .font(.callout)
+    }
+
+    private func untrusted(_ target: BrewTrustTarget) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text("Its source \(target.tapName) is not in Homebrew's trust list.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Trust…") { ask(.trust(target)) }
+                .controlSize(.small)
+                .fixedSize()
+                // One button per package: VoiceOver would read them all the same.
+                .accessibilityLabel(Text("Trust \(target.shortName)…"))
+                // The uninstall question and a source's removal are sheets too: one at a time.
+                .disabled(model.isBusy || model.isPreparingQuestion)
+        }
     }
 }

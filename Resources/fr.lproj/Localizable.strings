@@ -381,6 +381,11 @@
 "Hidden by Homebrew" = "Masqué par Homebrew";
 "Select one source" = "Sélectionnez une seule source";
 "Homebrew did not remove %@." = "Homebrew n’a pas supprimé %@.";
+"Its source %@ is not in Homebrew's trust list." = "Sa source %@ n’est pas dans la liste de confiance de Homebrew.";
+"Trust…" = "Se fier…";
+"Trust %@…" = "Se fier à %@…";
+"Show Sources" = "Afficher les sources";
+"Installing it adds this package from %@ to Homebrew's trust list." = "L’installer ajoute ce paquet de %@ à la liste de confiance de Homebrew.";
 
 /* Window Layout */
 "Windows" = "Fenêtres";
