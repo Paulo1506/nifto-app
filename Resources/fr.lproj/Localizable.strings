@@ -394,6 +394,16 @@
 
 /* Shortcuts */
 "Space" = "Espace";
+"Type the shortcut" = "Tapez le raccourci";
+"None" = "Aucun";
+"Clear Shortcut" = "Effacer le raccourci";
+"Type the shortcut for “%@”. Escape cancels, Delete clears it." = "Tapez le raccourci pour « %@ ». Échap annule, Supprimer l’efface.";
+"%@ is already used by “%@”." = "%1$@ est déjà pris par « %2$@ ».";
+"This shortcut is already used by macOS. You can change system shortcuts in System Settings › Keyboard › Keyboard Shortcuts." = "Ce raccourci est déjà utilisé par macOS. Vous pouvez changer les raccourcis du système dans Réglages Système › Clavier › Raccourcis clavier.";
+"%@ is already used in Nifto's menus." = "%@ est déjà utilisé dans les menus de Nifto.";
+"Add ⌃ or ⌘ to the shortcut." = "Ajoutez ⌃ ou ⌘ au raccourci.";
+/* VoiceOver: the action, then its shortcut. */
+"Shortcut for %@: %@, click to change it" = "Raccourci de %1$@ : %2$@, cliquer pour le modifier";
 
 /* Menu bar */
 "Find a Package…" = "Rechercher un paquet…";
