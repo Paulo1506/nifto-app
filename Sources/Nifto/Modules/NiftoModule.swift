@@ -3,10 +3,16 @@
 import NiftoCore
 import SwiftUI
 
+/// What a module receives when the registry creates it. Small on purpose: one field per shared
+/// service.
+struct ModuleContext {
+    let navigation: AppNavigation
+}
+
 /// Whether a module is built, or only announced. The one place that decides it.
 enum ModuleAvailability {
     /// Built: how to create it when it is turned on.
-    case built(make: () -> any NiftoModule)
+    case built(make: (ModuleContext) -> any NiftoModule)
     /// Announced but not built: nothing to create.
     case planned(PlannedRelease)
 }
@@ -108,7 +114,7 @@ struct ModuleEntry: Identifiable {
     var id: String { descriptor.id }
 
     /// How to create the module, or `nil` for a planned one.
-    var make: (() -> any NiftoModule)? {
+    var make: ((ModuleContext) -> any NiftoModule)? {
         guard case .built(let make) = availability else { return nil }
         return make
     }
@@ -117,7 +123,7 @@ struct ModuleEntry: Identifiable {
     init(
         descriptor: ModuleDescriptor,
         requirement: @escaping @MainActor () -> UnmetRequirement? = { nil },
-        make: @escaping () -> any NiftoModule
+        make: @escaping (ModuleContext) -> any NiftoModule
     ) {
         self.descriptor = descriptor
         self.requirement = requirement
@@ -143,7 +149,7 @@ enum ModuleCatalog {
         ModuleEntry(
             descriptor: HomebrewModule.descriptor,
             requirement: HomebrewModule.requirement,
-            make: { HomebrewModule() }
+            make: { _ in HomebrewModule() }
         ),
         .planned(
             ModuleDescriptor(

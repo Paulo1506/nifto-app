@@ -66,11 +66,17 @@ enum AppActivation {
         }
     }
 
-    /// Opens a window and brings Nifto to the front.
+    /// Opens a window and brings it to the front.
+    ///
+    /// macOS may refuse to activate Nifto when the user did not click in it (a module that opens
+    /// its page by itself): the window is then ordered in front anyway, so it is seen, and the
+    /// keyboard stays in the app being used.
     static func open(_ id: String, with openWindow: OpenWindowAction) {
         NSApp.setActivationPolicy(.regular)
         openWindow(id: id)
         NSApp.activate()
+        // SwiftUI names the window after its scene (seen on macOS 27.0.1, not documented).
+        NSApp.windows.first { $0.identifier?.rawValue == id }?.orderFrontRegardless()
     }
 
     private static func updatePolicy(closing: NSWindow?) {

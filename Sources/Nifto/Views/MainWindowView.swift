@@ -10,13 +10,14 @@ import SwiftUI
 struct MainWindowView: View {
     @Environment(ModuleRegistry.self) private var registry
     @Environment(\.openWindow) private var openWindow
-    @State private var selection: String?
+    @Environment(AppNavigation.self) private var navigation
 
     var body: some View {
+        @Bindable var navigation = navigation
         let modules = registry.enabledModules
 
         NavigationSplitView {
-            List(selection: $selection) {
+            List(selection: $navigation.selectedModuleID) {
                 ForEach(modules, id: \.descriptor.id) { module in
                     Label {
                         Text(module.descriptor.name)
@@ -30,7 +31,7 @@ struct MainWindowView: View {
             .listStyle(.sidebar)
             .navigationSplitViewColumnWidth(min: 170, ideal: 200, max: 260)
         } detail: {
-            if let id = selection ?? modules.first?.descriptor.id, let module = registry.module(id) {
+            if let id = navigation.selectedModuleID ?? modules.first?.descriptor.id, let module = registry.module(id) {
                 module.makeMainView()
                     .id(id)
             } else {
@@ -45,8 +46,8 @@ struct MainWindowView: View {
                 }
             }
         }
-        .onAppear {
-            if selection == nil { selection = modules.first?.descriptor.id }
+        .onChange(of: modules.map(\.descriptor.id), initial: true) {
+            navigation.selectRunningModule(in: registry)
         }
     }
 }

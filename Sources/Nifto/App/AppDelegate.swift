@@ -7,8 +7,16 @@ import AppKit
 /// work has ended. Quitting comes from ⌘Q, the Nifto menu or the menu bar panel: all of them
 /// go through `applicationShouldTerminate`.
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let registry = ModuleRegistry(entries: ModuleCatalog.all)
+    let navigation: AppNavigation
+    let registry: ModuleRegistry
     private var isQuitting = false
+
+    override init() {
+        let navigation = AppNavigation()
+        self.navigation = navigation
+        registry = ModuleRegistry(entries: ModuleCatalog.all, context: ModuleContext(navigation: navigation))
+        super.init()
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // Already stopping the modules: the first request answers once they have ended.
