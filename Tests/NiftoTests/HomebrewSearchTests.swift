@@ -70,6 +70,136 @@ struct HomebrewSearchTests {
         withExtendedLifetime(brew) {}
     }
 
+    /// A brew that finds `names` and, as the real one, gives no details at all as soon as one of those asked for is
+    /// in `refused`, naming the first of them only.
+    private func brewRefusing(_ refused: [String], among names: [String], kind: BrewPackageKind) throws -> FakeBrew {
+        let formulae =
+            #"{"name": "%s", "full_name": "%s", "desc": "Tool", "versions": {"stable": "2"}, "installed": []}"#
+        let casks = #"{"token": "%s", "full_token": "%s", "name": [], "desc": "Tool", "version": "2"}"#
+        let (record, before, after) =
+            switch kind {
+            case .formula: (formulae, #"{"formulae": ["#, #"], "casks": []}"#)
+            case .cask: (casks, #"{"formulae": [], "casks": ["#, "]}")
+            }
+        return try FakeBrew(
+            BrewScript.wgetOutdated(
+                #"""
+                search) if [ "$2" = \#(kind.flag) ]; then printf '%s\n' \#(names.joined(separator: " ")); fi ;;
+                tap-info) echo '\#(SourcesBrew.tap("acme/x"))' ;;
+                trust) echo '\#(SourcesBrew.trust(formulae: ["acme/x/fine"], casks: ["acme/x/fine"]))' ;;
+                """#,
+                before: #"""
+                    if [ "$1" = info ] && [ "$3" = \#(kind.flag) ]; then
+                      shift 3
+                      for n in "$@"; do case " \#(refused.joined(separator: " ")) " in *" $n "*)
+                        echo "Error: Refusing to load \#(kind.rawValue) $n from untrusted tap ${n%/*}." >&2; exit 1 ;;
+                      esac; done
+                      printf '\#(before)'; sep=''
+                      for n in "$@"; do printf "$sep"'\#(record)' "$n" "$n"; sep=', '; done
+                      echo '\#(after)'; exit 0
+                    fi
+                    """#))
+    }
+
+    private func detailCalls(_ brew: FakeBrew, _ kind: BrewPackageKind) -> [String] {
+        let command = "info --json=v2 \(kind.flag) "
+        return brew.calls.filter { $0.hasPrefix(command) }.map { String($0.dropFirst(command.count)) }
+    }
+
+    /// The names whose details show, of the results on screen.
+    private func described(_ module: HomebrewModule) -> [String]? {
+        module.searchResults?.packages.filter { $0.summary != nil }.map(\.name)
+    }
+
+    /// One more call for each source refused, not for each package: a source may have many.
+    @Test(arguments: BrewPackageKind.allCases)
+    func aRefusedResultLeavesTheOthersTheirDetails(_ kind: BrewPackageKind) async throws {
+        let names = ["jq", "acme/x/one", "yq", "acme/x/two", "other/y/three"]
+        let brew = try brewRefusing(names.filter { $0.contains("/") }, among: names, kind: kind)
+        let module = makeModule(brew)
+
+        module.search("tool")
+        await module.waitUntilIdle()
+
+        #expect(described(module) == ["jq", "yq"])
+        #expect(module.searchResults?.packages.map(\.name).sorted() == names.sorted())
+        #expect(
+            detailCalls(brew, kind) == [names.joined(separator: " "), "jq yq other/y/three", "jq yq"])
+        #expect(module.session.errorMessage == nil)
+        withExtendedLifetime(brew) {}
+    }
+
+    /// brew trusts one package of the source by itself: it keeps its details.
+    @Test func aTrustedPackageOfARefusedSourceKeepsItsDetails() async throws {
+        let refused = ["acme/x/one", "acme/x/two"]
+        let brew = try brewRefusing(refused, among: ["jq", "acme/x/fine"] + refused, kind: .formula)
+        let module = makeModule(brew)
+        module.readSources()
+        await module.waitUntilIdle()
+
+        module.search("tool")
+        await module.waitUntilIdle()
+
+        #expect(described(module) == ["acme/x/fine", "jq"])
+        #expect(module.searchResults?.packages.count == 4)
+        #expect(detailCalls(brew, .formula).count == 2)
+        withExtendedLifetime(brew) {}
+    }
+
+    /// The trust list read earlier can be out of date: what brew refuses is left out all the same.
+    @Test func aPackageNoLongerTrustedIsLeftOut() async throws {
+        let brew = try brewRefusing(["acme/x/fine"], among: ["jq", "acme/x/fine"], kind: .formula)
+        let module = makeModule(brew)
+        module.readSources()
+        await module.waitUntilIdle()
+
+        try #require(module.taps.sources?.trust?.formulae == ["acme/x/fine"])
+
+        module.search("tool")
+        await module.waitUntilIdle()
+
+        #expect(described(module) == ["jq"])
+        withExtendedLifetime(brew) {}
+    }
+
+    /// brew's refusal gives the full current name. The search may have found the short one, or a former one
+    /// ("sentry-cli", now "getsentry/tools/sentry"), which the trust list may still name.
+    @Test(arguments: ["thing", "old-thing", "acme/x/old-thing"])
+    func aResultRefusedUnderAnotherNameIsLeftOut(_ found: String) async throws {
+        let brew = try FakeBrew(
+            BrewScript.wgetOutdated(
+                #"""
+                search) if [ "$2" = --formula ]; then printf '%s\n' jq \#(found) yq entr; fi ;;
+                tap-info) echo '\#(SourcesBrew.tap("acme/x"))' ;;
+                trust) echo '\#(SourcesBrew.trust(formulae: ["acme/x/old-thing"]))' ;;
+                """#,
+                before: #"""
+                    if [ "$1" = info ] && [ "$3" = --formula ]; then
+                      case "$*" in *thing*)
+                        echo 'Error: Refusing to load formula acme/x/thing from untrusted tap acme/x.' >&2; exit 1 ;;
+                      esac
+                      shift 3; printf '{"formulae": ['; sep=''
+                      for n in "$@"; do
+                        printf '%s{"name": "%s", "full_name": "%s", "desc": "Tool",' "$sep" "$n" "$n"
+                        printf ' "versions": {"stable": "2"}, "installed": []}'
+                        sep=','
+                      done
+                      echo '], "casks": []}'; exit 0
+                    fi
+                    """#))
+        let module = makeModule(brew)
+        module.readSources()
+        await module.waitUntilIdle()
+        try #require(module.taps.sources?.trust?.formulae == ["acme/x/old-thing"])
+
+        module.search("tool")
+        await module.waitUntilIdle()
+
+        #expect(described(module)?.sorted() == ["entr", "jq", "yq"])
+        #expect(module.searchResults?.packages.map(\.name).sorted() == ["entr", "jq", "yq", found].sorted())
+        withExtendedLifetime(brew) {}
+    }
+
     /// Results must not stay on screen under a query they do not match (e.g. one character).
     @Test func anInvalidQueryClearsTheResults() async throws {
         let brew = try FakeBrew(
