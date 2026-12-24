@@ -76,12 +76,15 @@ final class HotKeyCenter {
     }
 
     /// Frees every key while the user records a shortcut: a registered key never reaches the recorder.
-    func pause() {
-        guard !isPaused else { return }
+    /// Returns whether it paused them: false when they already were, and the pause is someone else's to end.
+    @discardableResult
+    func pause() -> Bool {
+        guard !isPaused else { return false }
         isPaused = true
         for entry in entries.values where entry.isActive {
             registrar.unregister(id: entry.id)
         }
+        return true
     }
 
     /// Registers the active shortcuts again, then tries the failed ones: their combination may be free now.
@@ -182,6 +185,15 @@ extension KeyModifiers {
         if contains(.shift) { flags |= shiftKey }
         if contains(.command) { flags |= cmdKey }
         return UInt32(flags)
+    }
+
+    /// The modifiers in Carbon's `flags`, without the others, such as 🌐.
+    init(carbonFlags flags: Int) {
+        self = []
+        if flags & controlKey != 0 { insert(.control) }
+        if flags & optionKey != 0 { insert(.option) }
+        if flags & shiftKey != 0 { insert(.shift) }
+        if flags & cmdKey != 0 { insert(.command) }
     }
 }
 
