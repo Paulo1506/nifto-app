@@ -15,6 +15,7 @@ final class RecordingFixture {
     let owner = ShortcutOwner(moduleID: moduleID, actionID: "left", name: "Left")
     /// What macOS holds; read again at each call.
     var macOSTaken: Set<KeyCombo> = []
+    /// What Nifto's menus hold; read again at each call.
     var niftoMenuTaken: Set<KeyCombo> = []
     private(set) var macOSReads = 0
     private(set) var beeps = 0
@@ -42,7 +43,7 @@ final class RecordingFixture {
                 macOSReads += 1
                 return macOSTaken
             },
-            niftoMenuTaken: niftoMenuTaken,
+            niftoMenuTaken: { [self] in niftoMenuTaken },
             beep: { [self] in beeps += 1 },
             onChange: { [self] combo in
                 changes.append(combo)
@@ -201,6 +202,17 @@ struct ShortcutRecordingTests {
         recording.start()
         #expect(fixture.macOSReads == 2)
         #expect(recording.handle(left) == .refused(.takenByMacOS))
+    }
+
+    /// The menus and the keyboard layout can change between two recordings.
+    @Test func menuKeysAreReadAtEachStart() {
+        let recording = fixture.makeRecording()
+        recording.start()
+        recording.endWithoutChange()
+
+        fixture.niftoMenuTaken = [left]
+        recording.start()
+        #expect(recording.handle(left) == .refused(.takenByNiftoMenu))
     }
 
     @Test func otherOwnerIsNamed() {

@@ -73,6 +73,48 @@ struct ModuleRegistryTests {
         )
     }
 
+    @Test func menuKeysOfEveryModuleAreTaken() {
+        let entries = [
+            ModuleEntry(
+                descriptor: FakeModule.descriptor(id: "on"), menuKeys: [MenuKey("s", modifiers: .command)],
+                make: { _ in FakeModule(id: "on") }
+            ),
+            ModuleEntry(
+                descriptor: FakeModule.descriptor(id: "off", enabledByDefault: false),
+                menuKeys: [MenuKey("d", modifiers: .command)],
+                make: { _ in FakeModule(id: "off") }),
+        ]
+        let registry = ModuleRegistry(
+            entries: entries, defaults: store.defaults, menuKeys: { [] }, keyCharacter: { [1: "s", 2: "d"][$0] })
+        #expect(registry.isEnabled("on") && !registry.isEnabled("off"))
+        #expect(
+            registry.niftoMenuTaken == [
+                KeyCombo(keyCode: 1, modifiers: .command), KeyCombo(keyCode: 2, modifiers: .command),
+            ])
+    }
+
+    @Test func appMenuKeysAreTaken() {
+        let settings = MenuKey(",", modifiers: .command)
+        let registry = ModuleRegistry(
+            entries: [], defaults: store.defaults, menuKeys: { [settings] }, keyCharacter: { [43: ",", 0: "a"][$0] })
+        #expect(registry.niftoMenuTaken == [KeyCombo(keyCode: 43, modifiers: .command)])
+    }
+
+    /// A keyboard whose layout the test changes.
+    private final class Keyboard {
+        var characters: [UInt32: String] = [12: "q", 0: "a"]
+    }
+
+    @Test func menuKeysFollowTheLayout() {
+        let quit = MenuKey("q", modifiers: .command)
+        let keyboard = Keyboard()
+        let registry = ModuleRegistry(
+            entries: [], defaults: store.defaults, menuKeys: { [quit] }, keyCharacter: { keyboard.characters[$0] })
+        #expect(registry.niftoMenuTaken == [KeyCombo(keyCode: 12, modifiers: .command)])
+        keyboard.characters = [12: "a", 0: "q"]
+        #expect(registry.niftoMenuTaken == [KeyCombo(keyCode: 0, modifiers: .command)])
+    }
+
     /// A module reaches Nifto's shared services through the context the registry was given.
     @Test func registryPassesItsContextToMake() {
         let navigation = AppNavigation()

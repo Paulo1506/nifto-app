@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import Foundation
+import AppKit
 import NiftoCore
 import Observation
 
@@ -21,17 +21,24 @@ final class ModuleRegistry {
 
     @ObservationIgnored private let context: ModuleContext
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let readMenuKeys: () -> Set<MenuKey>
+    @ObservationIgnored private let keyCharacter: @MainActor (UInt32) -> String?
     private static let enabledKey = "enabledModules"
 
+    /// `menuKeys` reads the menu bar, and `keyCharacter` gives the character a key prints without modifiers.
     init(
         entries: [ModuleEntry],
         context: ModuleContext = ModuleContext(
             navigation: AppNavigation(), hotKeys: HotKeyCenter(), keyNames: KeyNames()),
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        menuKeys: @escaping () -> Set<MenuKey> = { MainMenuKeys.read(NSApp.mainMenu) },
+        keyCharacter: @escaping @MainActor (UInt32) -> String? = KeyNames.liveCharacter
     ) {
         self.entries = entries
         self.context = context
         self.defaults = defaults
+        readMenuKeys = menuKeys
+        self.keyCharacter = keyCharacter
 
         let builtIDs = Set(entries.filter { $0.make != nil }.map(\.id))
         if let saved = defaults.stringArray(forKey: Self.enabledKey) {
@@ -96,6 +103,13 @@ final class ModuleRegistry {
     /// Available modules that are on, in catalog order.
     var enabledModules: [any NiftoModule] {
         entries.compactMap { instances[$0.id] }
+    }
+
+    /// What Nifto's menus use: the menu bar as it is now, and the menu of every module, shown or not. Read at each call,
+    /// since the menus and the keyboard layout can change.
+    var niftoMenuTaken: Set<KeyCombo> {
+        let keys = entries.reduce(into: readMenuKeys()) { $0.formUnion($1.menuKeys) }
+        return MenuKeyCombos.combos(for: keys) { keyCharacter($0) }
     }
 
     /// The question to ask before quitting, from the first module that would leave something

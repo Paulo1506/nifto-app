@@ -112,6 +112,8 @@ struct ModuleEntry: Identifiable {
     /// Checked at launch and again by `ModuleRegistry.refreshAvailability()`. `nil`: can run.
     let requirement: @MainActor () -> UnmetRequirement?
     let availability: ModuleAvailability
+    /// The keys of the module's menu. The shortcut field refuses them, even while the module is off.
+    let menuKeys: Set<MenuKey>
 
     var id: String { descriptor.id }
 
@@ -125,17 +127,20 @@ struct ModuleEntry: Identifiable {
     init(
         descriptor: ModuleDescriptor,
         requirement: @escaping @MainActor () -> UnmetRequirement? = { nil },
+        menuKeys: Set<MenuKey> = [],
         make: @escaping (ModuleContext) -> any NiftoModule
     ) {
         self.descriptor = descriptor
         self.requirement = requirement
         self.availability = .built(make: make)
+        self.menuKeys = menuKeys
     }
 
     private init(planned descriptor: ModuleDescriptor, expected: PlannedRelease) {
         self.descriptor = descriptor
         self.requirement = { nil }
         self.availability = .planned(expected)
+        self.menuKeys = []
     }
 
     /// A module announced in the catalog but not built yet: nothing to create.
