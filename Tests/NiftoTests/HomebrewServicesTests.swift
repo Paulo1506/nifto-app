@@ -283,7 +283,7 @@ struct HomebrewServicesTests {
                 .init(package: safe, size: nil, service: service("redis", .running(pid: 2))),
                 .init(package: root, size: nil, service: service("nginx", .administrator)),
             ],
-            dependents: [needed.id: ["lima"]])
+            dependents: [needed.id: [.formula("lima")]])
 
         #expect(plan.servicesToStop(includingNeeded: true).map(\.name) == ["colima", "redis"])
         #expect(plan.servicesToStop(includingNeeded: false).map(\.name) == ["redis"])

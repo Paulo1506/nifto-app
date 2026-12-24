@@ -87,6 +87,7 @@ struct SourceRemovalConfirmation: View {
         if let plan = removal.plan, !removal.canRemove {
             // Why the button is dimmed, and nothing of what it would do.
             UsedByOthers(plan: plan)
+            UncheckedNote(plan: plan)
         } else {
             whatHappens
         }

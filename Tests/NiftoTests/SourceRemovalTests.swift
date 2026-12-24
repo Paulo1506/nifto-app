@@ -100,7 +100,8 @@ struct SourceRemovalTests {
         let cli = Self.formula("getsentry/tools/sentry-cli")
         module.remove(
             Self.removal(
-                Self.sentry, plan: UninstallPlan(items: [.init(package: cli, size: 1)], dependents: [cli.id: ["x"]])))
+                Self.sentry,
+                plan: UninstallPlan(items: [.init(package: cli, size: 1)], dependents: [cli.id: [.formula("x")]])))
         await module.waitUntilIdle()
         #expect(changes(brew.fake).isEmpty)
         withExtendedLifetime(brew) {}
@@ -108,7 +109,7 @@ struct SourceRemovalTests {
 
     @Test func aPackageNeededElsewhereBlocksRemoval() {
         let cli = Self.formula("getsentry/tools/sentry-cli")
-        let needed = UninstallPlan(items: [.init(package: cli, size: 10)], dependents: [cli.id: ["other"]])
+        let needed = UninstallPlan(items: [.init(package: cli, size: 10)], dependents: [cli.id: [.formula("other")]])
         let free = UninstallPlan(items: [.init(package: cli, size: 10)], dependents: [:])
 
         #expect(!Self.removal(Self.sentry, plan: needed).canRemove)

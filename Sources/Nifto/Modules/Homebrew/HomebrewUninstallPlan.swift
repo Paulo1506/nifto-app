@@ -22,21 +22,28 @@ struct UninstallPlan: Identifiable {
         }
     }
 
+    /// An installed package that needs a selected one.
+    struct Dependent: Hashable {
+        let ref: BrewPackageRef
+        /// As the list shows it: a cask by its app's name.
+        let displayName: String
+    }
+
     let id = UUID()
     let items: [Item]
-    /// For each selected package that others need: the names of those others.
+    /// For each selected package that others need: those others.
     /// Packages that are part of the selection do not count: they go too.
-    let dependents: [BrewPackage.ID: [String]]
-    /// Selected formulae whose check (`brew uses`) failed: nobody knows whether others need
-    /// them. They are not forced, so brew's own check still refuses them if one does.
+    let dependents: [BrewPackage.ID: [Dependent]]
+    /// Selected formulae whose check (`brew uses`) failed, for one kind of package or both: others may
+    /// need them. Not forced unless one is known to, so brew's own check still refuses them.
     private let uncheckedIDs: Set<BrewPackage.ID>
 
-    init(items: [Item], dependents: [BrewPackage.ID: [String]], unchecked: Set<BrewPackage.ID> = []) {
+    init(items: [Item], dependents: [BrewPackage.ID: [Dependent]], unchecked: Set<BrewPackage.ID> = []) {
         self.items = items
         self.uncheckedIDs = unchecked
-        let selected = Set(items.flatMap { [$0.package.name, $0.package.displayName] })
-        self.dependents = dependents.compactMapValues { names in
-            let others = names.filter { !selected.contains($0) }
+        let selected = Set(items.map(\.package.ref))
+        self.dependents = dependents.compactMapValues { packages in
+            let others = packages.filter { !selected.contains($0.ref) }
             return others.isEmpty ? nil : others
         }
     }
@@ -49,6 +56,10 @@ struct UninstallPlan: Identifiable {
     var unchecked: [Item] { items.filter { uncheckedIDs.contains($0.id) } }
     /// Selected packages checked and needed by nothing else: the confirmation says so.
     var checkedSafe: [Item] { safe.filter { !uncheckedIDs.contains($0.id) } }
+
+    /// Whether brew's own check still guards every unchecked package: one known to be needed is
+    /// forced by "Uninstall All".
+    var brewStillGuardsUnchecked: Bool { unchecked.allSatisfy { dependents[$0.id] == nil } }
 
     /// What the confirmation may say about the packages nothing is known to need: only those
     /// whose check succeeded are called safe.
@@ -119,7 +130,7 @@ struct UninstallPlan: Identifiable {
     /// The packages that need one of the selected ones, each once.
     var dependentNames: [String] {
         var seen = Set<String>()
-        return needed.flatMap { dependents[$0.id] ?? [] }.filter { seen.insert($0).inserted }
+        return needed.flatMap { dependents[$0.id] ?? [] }.map(\.displayName).filter { seen.insert($0).inserted }
     }
 
     /// Total size, when every package could be measured.

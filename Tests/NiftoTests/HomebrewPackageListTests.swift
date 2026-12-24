@@ -36,7 +36,7 @@ struct HomebrewPackageListTests {
           --formula) if [ "$3" = lib ]; then printf 'libuv\nlibev\n'; fi ;;
           --desc) if [ "$3" = --formula ]; then printf '==> Formulae\nlibuv: Async I/O\n'; fi ;;
           esac ;;
-        uses) if [ "$4" = libuv ]; then echo 'node'; fi ;;
+        uses) if [ "$3 $4" = "--formula libuv" ]; then echo 'node'; fi ;;
         autoremove) if [ "$2" = --dry-run ]; then printf '==> Would autoremove 1 unneeded formula:\nc-ares\n'; fi ;;
         esac
         """#
@@ -133,7 +133,7 @@ struct HomebrewPackageListTests {
         let plan = try #require(module.uninstallPlan)
         #expect(plan.needed.map(\.package.name) == ["libuv"])
         #expect(plan.safe.map(\.package.name) == ["jq"])
-        #expect(plan.dependents["formula:libuv"] == ["node"])
+        #expect(plan.dependents["formula:libuv"] == [.formula("node")])
         #expect(plan.unchecked.isEmpty)
         #expect(plan.checkedSafe.map(\.package.name) == ["jq"])
         #expect(plan.safetyClaim == .allChecked)
@@ -179,8 +179,11 @@ struct HomebrewPackageListTests {
     /// need it.
     @Test func uninstallingAllNeverForcesAnUncheckedPackage() async throws {
         let script = Self.script.replacingOccurrences(
-            of: "uses) if [ \"$4\" = libuv ]; then echo 'node'; fi ;;",
-            with: "uses) if [ \"$4\" = libuv ]; then echo 'node'; elif [ \"$4\" = wget ]; then exit 1; fi ;;")
+            of: "uses) if [ \"$3 $4\" = \"--formula libuv\" ]; then echo 'node'; fi ;;",
+            with:
+                "uses) if [ \"$3 $4\" = \"--formula libuv\" ]; then echo 'node'; "
+                + "elif [ \"$4\" = wget ]; then exit 1; fi ;;"
+        )
         #expect(script != Self.script)
         let brew = try FakeBrew(script)
         let module = await loadedModule(brew)
@@ -207,23 +210,22 @@ struct HomebrewPackageListTests {
         let node = Self.package("node")
         let plan = UninstallPlan(
             items: [.init(package: libuv, size: 10), .init(package: node, size: 20)],
-            dependents: [libuv.id: ["node"]])
+            dependents: [libuv.id: [.formula("node")]])
 
         #expect(plan.needed.isEmpty)
         #expect(plan.totalSize == 30)
     }
 
-    /// The dependents are short names (the module shortens the full names `brew uses` prints):
-    /// a tap's formula in the selection is found by its short name too, so the package it
-    /// needs is not reported at risk.
-    @Test func aTapFormulaInTheSelectionDoesNotCountByItsShortName() {
+    /// brew prints a tap's formula by its full name, as the selection has it: the package it needs is
+    /// not reported at risk.
+    @Test func aTapFormulaInTheSelectionDoesNotCount() {
         let lib = Self.package("lib")
         let tool = BrewPackage(
             kind: .formula, name: "me/tap/tool", displayName: "tool", summary: nil, installedVersion: "1",
             latestVersion: nil, isPinned: false, installedOnRequest: true, homepage: nil)
         let plan = UninstallPlan(
             items: [.init(package: lib, size: 10), .init(package: tool, size: 20)],
-            dependents: [lib.id: ["tool"]])
+            dependents: [lib.id: [.formula("me/tap/tool")]])
 
         #expect(plan.needed.isEmpty)
     }
@@ -238,7 +240,7 @@ struct HomebrewPackageListTests {
             latestVersion: nil, isPinned: false, installedOnRequest: true, homepage: nil)
         let plan = UninstallPlan(
             items: [needed, safe, cask].map { .init(package: $0, size: nil) },
-            dependents: [needed.id: ["node"]])
+            dependents: [needed.id: [.formula("node")]])
 
         #expect(
             try plan.writes(includingNeeded: true).map(\.arguments) == [
