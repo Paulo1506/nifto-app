@@ -258,16 +258,6 @@ extension BrewClient {
     /// Homebrew's prefix (`/opt/homebrew`), from where brew is.
     public var prefix: URL { executable.deletingLastPathComponent().deletingLastPathComponent() }
 
-    /// When Homebrew was last updated (`brew update`, by Nifto or in Terminal): each update
-    /// fetches Homebrew's git repository, which rewrites `.git/FETCH_HEAD`. The repository is
-    /// the prefix on Apple Silicon, `<prefix>/Homebrew` on Intel. `nil` if never updated.
-    public var lastUpdate: Date? {
-        [prefix, prefix.appending(path: "Homebrew")].lazy
-            .map { $0.appending(path: ".git/FETCH_HEAD") }
-            .compactMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
-            .first
-    }
-
     /// Whether both places brew may keep its trust list in hold one, while no variable tells which one brew uses in
     /// Terminal. brew reads `~/.homebrew` unless `XDG_CONFIG_HOME` or `HOMEBREW_XDG_CONFIG_HOME` is set and not empty
     /// (`bin/brew:168-176`, Homebrew 7.0.21), and an app opened from the Finder does not get those of `.zshrc`.
