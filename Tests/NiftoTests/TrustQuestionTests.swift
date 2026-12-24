@@ -2,11 +2,12 @@
 
 import Foundation
 import NiftoCore
+import NiftoTestSupport
 import Testing
 
 @testable import Nifto
 
-/// Which question a row of the Sources table gets, and what it says.
+/// Which question a row of the Sources table or a hidden package gets, what it says, and what Install says.
 @MainActor
 @Suite("Trust questions")
 struct TrustQuestionTests {
@@ -203,5 +204,72 @@ struct TrustQuestionTests {
                 == ["It stays installed, but Homebrew will not find its updates until you trust it again."])
         // Installed, but brew hides it: the package list does not have it.
         #expect(try messages(formula, hidden: [formula]) == [willHide])
+    }
+
+    // MARK: A package brew hides
+
+    @Test func aRefusalGetsTheRightQuestion() throws {
+        let formula = try target(.formula, Self.cli)
+        let ofPackage = TrustQuestion.trust(formula)
+        #expect(ofPackage.act == .trust(formula))
+        #expect(String(localized: ofPackage.title) == "Trust sentry-cli from getsentry/tools?")
+        #expect(String(localized: ofPackage.button) == "Trust")
+
+        let tap = try target(.tap, Self.sentry)
+        let ofSource = TrustQuestion.trust(tap)
+        #expect(ofSource.act == .trust(tap))
+        #expect(String(localized: ofSource.title) == "Trust all packages from getsentry/tools?")
+        #expect(String(localized: ofSource.button) == "Trust Source")
+    }
+
+    /// `brew list` still gives the former name of a renamed formula; brew refuses the new one, the one to trust.
+    @Test(.timeLimit(.minutes(1))) func trustingAHiddenPackageUsesBrewsName() async throws {
+        let brew = try SourcesBrew()
+        let module = makeModule(brew.fake)
+        let hidden = BrewHiddenPackage(
+            ref: BrewPackageRef(name: Self.cli, kind: .formula),
+            reason: "Refusing to load formula getsentry/tools/sentry from untrusted tap getsentry/tools.")
+
+        TrustQuestion.trust(try #require(hidden.trustTarget)).perform(on: module)
+        await module.waitUntilIdle()
+
+        #expect(brew.fake.calls.first == "trust --formula getsentry/tools/sentry")
+        withExtendedLifetime(brew) {}
+    }
+
+    // MARK: What Install says
+
+    private func installTrusts(
+        _ name: String, _ kind: BrewPackageKind = .formula, in sources: TapsStore.Sources?
+    ) -> String? {
+        TrustQuestion.installTrusts(BrewPackageRef(name: name, kind: kind), in: sources)
+    }
+
+    @Test func installingFromAnUntrustedSourceIsSaid() {
+        #expect(installTrusts(Self.cli, in: Self.sources()) == Self.sentry)
+    }
+
+    @Test func nothingIsSaidWhenAlreadyTrusted() {
+        #expect(installTrusts(Self.cli, in: Self.sources(formulae: [Self.cli])) == nil)
+        #expect(installTrusts(Self.cli, in: Self.sources(sentryTrusted: true)) == nil)
+
+        // On another address, brew lists the package, or the whole source, under that address.
+        #expect(installTrusts(Self.tool, .cask, in: Self.sources(casks: ["\(Self.gitlab)/tool"])) == nil)
+        #expect(installTrusts(Self.tool, .cask, in: Self.sources(acmeTrusted: true)) == nil)
+        #expect(installTrusts(Self.tool, .cask, in: Self.sources()) == "acme/x")
+
+        // The formula of the same name is another package.
+        #expect(installTrusts(Self.tool, .cask, in: Self.sources(formulae: [Self.tool])) == "acme/x")
+    }
+
+    @Test func nothingIsSaidOtherwise() {
+        #expect(installTrusts("wget", in: Self.sources()) == nil)
+        #expect(installTrusts("homebrew/old/thing", in: Self.sources()) == nil)
+        #expect(installTrusts("other/tap/thing", in: Self.sources()) == nil)
+        #expect(installTrusts(Self.cli, in: nil) == nil)
+        #expect(installTrusts(Self.cli, in: Self.sources(noRequireTapTrust: true)) == nil)
+        let withoutTrustCommand = TapsStore.Sources(
+            taps: Self.sources().taps, trust: nil, settings: .none, hasTwoTrustLists: false)
+        #expect(installTrusts(Self.cli, in: withoutTrustCommand) == nil)
     }
 }

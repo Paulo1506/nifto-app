@@ -16,7 +16,7 @@ struct HomebrewDetailColumn: View {
     var body: some View {
         switch model.detail(for: selection) {
         case .overview:
-            HomebrewOverview(model: model, showServices: showServices)
+            HomebrewOverview(model: model, showServices: showServices, showSources: { selection = [.sources] })
         case .sources:
             HomebrewSourcesView(model: model) { selection = [.package($0)] }
         case .package(let row):
@@ -178,10 +178,21 @@ private struct PackageDetails: View {
     }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: 12) {
-            title
-                .frame(maxWidth: .infinity, alignment: .leading)
-            actions
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 12) {
+                title
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                actions
+            }
+            // Under the row, not in the actions: their fixed size would keep it on one line.
+            if row.state == .notInstalled,
+                let source = TrustQuestion.installTrusts(package.ref, in: model.taps.sources)
+            {
+                Text("Installing it adds this package from \(source) to Homebrew's trust list.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
