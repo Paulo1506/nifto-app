@@ -12,6 +12,9 @@ import Observation
 /// runs a `BrewWrite`, gets its `Outcome`, and reloads what the write changed. Reads
 /// (`brew info`, `brew outdated`…) do not go through it: brew's locks are per package, so
 /// they stay allowed while a command runs.
+///
+/// One command may also run in the background, without a trace on screen. The user never waits
+/// behind it: their command stops it first, or takes it over when it is the same one.
 @Observable
 final class BrewSession {
 
@@ -73,7 +76,13 @@ final class BrewSession {
         self?.output.append(text)
     }
 
+    /// The command running in the background. `nil` when none.
+    private var background: BackgroundRun?
+    /// Its output, not shown: its end explains a failure, and all of it goes to `output` when the user joins.
+    @ObservationIgnored private var backgroundLog = OutputLog()
+
     private static let logger = Logger(subsystem: "io.github.paulo1506.nifto", category: "homebrew")
+    private static let backgroundLogger = Logger(subsystem: "io.github.paulo1506.nifto", category: "homebrew.check")
 
     init(client: BrewClient) {
         self.client = client
@@ -81,9 +90,11 @@ final class BrewSession {
 
     /// Runs the command, streaming its output, unless another one is running on the same brew,
     /// from any session: then it is refused, not queued (a destructive action firing minutes
-    /// later would be a trap).
+    /// later would be a trap). This session's background command does not count: it is stopped first,
+    /// or joined when it is the same.
     func run(_ write: BrewWrite) async -> Outcome {
-        guard !Self.busyInstallations.contains(client.executable) else {
+        let isBusy = background == nil ? Self.busyInstallations.contains(client.executable) : isRunning
+        guard !isBusy else {
             errorMessage = String(localized: "Another Homebrew command is running. Wait for it to finish.")
             return .refused
         }
@@ -91,22 +102,19 @@ final class BrewSession {
         errorMessage = nil
         output.append("\n$ \(command)\n")
 
-        let client = client
-        let coalescer = outputCoalescer
-        let task = Task {
-            try await client.run(write.arguments, acceptedExitCodes: write.acceptedExitCodes) { chunk in
-                coalescer.add(chunk)
-            }
-        }
+        let task = joinBackground(write) ?? start(write)
         current = task
         state = .running(write)
         Self.busyInstallations.insert(client.executable)
         defer {
             outputCoalescer.flush()
+            // A joined command: its last lines are in the panel before the caller goes on, whichever task wakes first.
+            background?.coalescer.flush()
             current = nil
             state = .idle
-            // `task.value` returns once brew has ended, cancelled or not.
-            Self.busyInstallations.remove(client.executable)
+            // `task.value` returns once brew has ended, cancelled or not. A joined command has two callers: the last
+            // one to end frees brew.
+            if background == nil { Self.busyInstallations.remove(client.executable) }
         }
 
         do {
@@ -122,6 +130,21 @@ final class BrewSession {
         } catch {
             report(error)
             return .failed
+        }
+    }
+
+    /// Starts brew, once the background command has ended.
+    private func start(_ write: BrewWrite) -> Task<CommandResult, any Error> {
+        stopBackground(because: .userCommand)
+        let previous = background?.task
+        let client = client
+        let coalescer = outputCoalescer
+        return Task {
+            _ = await previous?.result
+            // Stopped during the wait, it throws without starting brew.
+            return try await client.run(write.arguments, acceptedExitCodes: write.acceptedExitCodes) { chunk in
+                coalescer.add(chunk)
+            }
         }
     }
 
@@ -184,5 +207,132 @@ final class BrewSession {
         default:
             error.localizedDescription
         }
+    }
+}
+
+// MARK: - Background
+
+/// Same file, so it keeps access to the private state.
+extension BrewSession {
+
+    enum BackgroundState: Equatable { case idle, checking, stopping }
+
+    /// How a background command ended.
+    enum BackgroundOutcome {
+        case succeeded(CommandResult)
+        case failed(BrewCheckFailure)
+        /// Not started: brew was busy.
+        case skippedBusy
+        /// Stopped by the user, who started another command, or stopped once they had joined it.
+        case preempted
+        /// Stopped by `stopBackground()` or by cancelling the caller's task.
+        case stopped
+    }
+
+    fileprivate struct BackgroundRun {
+        enum StopCause { case timeLimit, userCommand, request }
+
+        let write: BrewWrite
+        let task: Task<CommandResult, any Error>
+        let coalescer: OutputCoalescer
+        /// `nil` while nobody asked to stop it.
+        var stopCause: StopCause?
+        /// The user asked for the same command: it is theirs from then on.
+        var isJoined = false
+    }
+
+    var backgroundState: BackgroundState {
+        guard let background else { return .idle }
+        return background.stopCause == nil ? .checking : .stopping
+    }
+
+    /// Runs the command without showing it: neither its output nor its failure is on screen. Skipped, not queued,
+    /// when brew is busy; stopped after `timeLimit`.
+    func runInBackground(_ write: BrewWrite, timeLimit: Duration) async -> BackgroundOutcome {
+        guard background == nil, !Self.busyInstallations.contains(client.executable) else { return .skippedBusy }
+
+        let client = client
+        let coalescer = OutputCoalescer { [weak self] text in self?.receiveInBackground(text) }
+        let task = Task {
+            try await client.run(write.arguments, acceptedExitCodes: write.acceptedExitCodes) { chunk in
+                coalescer.add(chunk)
+            }
+        }
+        backgroundLog.clear()
+        background = BackgroundRun(write: write, task: task, coalescer: coalescer)
+        Self.busyInstallations.insert(client.executable)
+        let limit = Task { [weak self] in
+            try await Task.sleep(for: timeLimit)
+            self?.stopBackground(because: .timeLimit)
+        }
+        defer {
+            limit.cancel()
+            background = nil
+            // A command of the user that waited for this one, or joined it, now holds brew.
+            if !isRunning { Self.busyInstallations.remove(client.executable) }
+        }
+
+        let result = await withTaskCancellationHandler {
+            await task.result
+        } onCancel: {
+            // Not `task.cancel()`: the command may be the user's by now.
+            Task { @MainActor in self.stopBackground(because: .request) }
+        }
+        coalescer.flush()
+        return backgroundOutcome(of: result)
+    }
+
+    /// Stops the background command and returns once brew has ended. A command the user joined goes on.
+    func stopBackground() async {
+        guard let background, !background.isJoined else { return }
+        stopBackground(because: .request)
+        _ = await background.task.result
+    }
+
+    /// The first cause stays: a check already stopping does not change its reason.
+    private func stopBackground(because cause: BackgroundRun.StopCause) {
+        guard let background, !background.isJoined, background.stopCause == nil else { return }
+        self.background?.stopCause = cause
+        background.task.cancel()
+    }
+
+    /// The background command, taken over by the user who asks for the same one: its output so far goes to the panel, and
+    /// the rest follows. `nil` when there is none, or when it is stopping or already joined.
+    private func joinBackground(_ write: BrewWrite) -> Task<CommandResult, any Error>? {
+        guard let background, background.write == write, background.stopCause == nil, !background.isJoined else {
+            return nil
+        }
+        background.coalescer.flush()
+        output.append(backgroundLog)
+        self.background?.isJoined = true
+        return background.task
+    }
+
+    private func receiveInBackground(_ text: String) {
+        // brew's text can hold paths and the user name: private in the system log.
+        Self.backgroundLogger.info("\(text, privacy: .private)")
+        backgroundLog.append(text)
+        if background?.isJoined == true { output.append(text) }
+    }
+
+    private func backgroundOutcome(of result: Result<CommandResult, any Error>) -> BackgroundOutcome {
+        let text = backgroundLog.text
+        let reason: BrewCheckFailure.Reason
+        switch result {
+        case .success(let result):
+            return .succeeded(result)
+        case .failure(is CancellationError):
+            switch background?.stopCause {
+            case .timeLimit: reason = .timedOut
+            case .userCommand: return .preempted
+            case .request: return .stopped
+            // A joined command, stopped by the user or with the module turned off.
+            case nil: return .preempted
+            }
+        case .failure(let error):
+            Self.backgroundLogger.error("\(String(describing: error), privacy: .private)")
+            reason = BrewCheckFailure.reason(in: text)
+        }
+        return .failed(BrewCheckFailure(reason: reason, date: .now, lastLines: BrewCheckFailure.lastLines(of: text)))
     }
 }
