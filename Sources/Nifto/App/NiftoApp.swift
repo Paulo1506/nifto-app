@@ -16,6 +16,7 @@ struct NiftoApp: App {
         // The title bar shows the current page instead, through `navigationTitle`.
         Window(Text(verbatim: "Nifto"), id: WindowID.main) {
             MainWindowView()
+                .environment(appDelegate.navigation)
                 .environment(appDelegate.registry)
                 .environment(permissions)
         }
@@ -36,10 +37,12 @@ struct NiftoApp: App {
 
         MenuBarExtra {
             MenuBarContentView()
+                .environment(appDelegate.navigation)
                 .environment(appDelegate.registry)
                 .environment(permissions)
         } label: {
             NiftoMark()
+                .modifier(OpenWindowAttachment(navigation: appDelegate.navigation))
         }
         .menuBarExtraStyle(.window)
     }

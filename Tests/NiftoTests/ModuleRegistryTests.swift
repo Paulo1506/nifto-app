@@ -46,7 +46,7 @@ struct ModuleRegistryTests {
 
     private var entries: [ModuleEntry] {
         [
-            ModuleEntry(descriptor: FakeModule.descriptor(id: "a"), make: { FakeModule(id: "a") }),
+            ModuleEntry(descriptor: FakeModule.descriptor(id: "a"), make: { _ in FakeModule(id: "a") }),
             .planned(
                 ModuleDescriptor(
                     id: "planned", name: "Planned", summary: "Later", symbol: "circle",
@@ -69,7 +69,23 @@ struct ModuleRegistryTests {
 
     private func entry(_ id: String, requirement: Requirement) -> ModuleEntry {
         ModuleEntry(
-            descriptor: FakeModule.descriptor(id: id), requirement: requirement.check, make: { FakeModule(id: id) })
+            descriptor: FakeModule.descriptor(id: id), requirement: requirement.check, make: { _ in FakeModule(id: id) }
+        )
+    }
+
+    /// A module reaches Nifto's shared services through the context the registry was given.
+    @Test func registryPassesItsContextToMake() {
+        let navigation = AppNavigation()
+        var kept: AppNavigation?
+        let entry = ModuleEntry(
+            descriptor: FakeModule.descriptor(id: "a"),
+            make: { context in
+                kept = context.navigation
+                return FakeModule(id: "a")
+            })
+        _ = ModuleRegistry(
+            entries: [entry], context: ModuleContext(navigation: navigation), defaults: store.defaults)
+        #expect(kept === navigation)
     }
 
     /// Before quitting, the registry asks the question of a module that would leave something
@@ -88,9 +104,10 @@ struct ModuleRegistryTests {
 
     @Test func firstLaunchFollowsEachModulesDefault() throws {
         let entries = [
-            ModuleEntry(descriptor: FakeModule.descriptor(id: "on"), make: { FakeModule(id: "on") }),
+            ModuleEntry(descriptor: FakeModule.descriptor(id: "on"), make: { _ in FakeModule(id: "on") }),
             ModuleEntry(
-                descriptor: FakeModule.descriptor(id: "off", enabledByDefault: false), make: { FakeModule(id: "off") }),
+                descriptor: FakeModule.descriptor(id: "off", enabledByDefault: false),
+                make: { _ in FakeModule(id: "off") }),
         ]
         let registry = ModuleRegistry(entries: entries, defaults: store.defaults)
         #expect(registry.isEnabled("on"))
@@ -209,7 +226,7 @@ struct ModuleRegistryTests {
     @Test func enabledModulesKeepTheCatalogOrder() throws {
         let ids = (0..<12).map { "m\($0)" }
         let entries = ids.map { id in
-            ModuleEntry(descriptor: FakeModule.descriptor(id: id), make: { FakeModule(id: id) })
+            ModuleEntry(descriptor: FakeModule.descriptor(id: id), make: { _ in FakeModule(id: id) })
         }
         let registry = ModuleRegistry(entries: entries, defaults: store.defaults)
         #expect(registry.enabledModules.map(\.descriptor.id) == ids)

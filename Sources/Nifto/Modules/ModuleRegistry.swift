@@ -19,11 +19,17 @@ final class ModuleRegistry {
     private var unmet: [String: UnmetRequirement] = [:]
     private var instances: [String: any NiftoModule] = [:]
 
+    @ObservationIgnored private let context: ModuleContext
     @ObservationIgnored private let defaults: UserDefaults
     private static let enabledKey = "enabledModules"
 
-    init(entries: [ModuleEntry], defaults: UserDefaults = .standard) {
+    init(
+        entries: [ModuleEntry],
+        context: ModuleContext = ModuleContext(navigation: AppNavigation()),
+        defaults: UserDefaults = .standard
+    ) {
         self.entries = entries
+        self.context = context
         self.defaults = defaults
 
         let builtIDs = Set(entries.filter { $0.make != nil }.map(\.id))
@@ -121,7 +127,7 @@ final class ModuleRegistry {
 
     private func startModule(_ entry: ModuleEntry) {
         guard instances[entry.id] == nil, canRun(entry), let make = entry.make else { return }
-        let module = make()
+        let module = make(context)
         instances[entry.id] = module
         module.start()
     }
