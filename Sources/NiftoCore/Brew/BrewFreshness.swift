@@ -14,9 +14,9 @@ public enum BrewFreshness {
     /// Without either, the date of the first `.git/FETCH_HEAD` found in `repositories`, which moves even when the
     /// update fails (`cmd/update.sh:938`). `nil` when there is none.
     public static func lastSuccessfulUpdate(cacheFolder: URL?, repositories: [URL]) -> Date? {
-        let files = cacheFolder.map { files(in: $0.appending(path: "api")) } ?? []
-        return newestDate(of: files, endingWith: ".jws.json")
-            ?? newestDate(of: files, endingWith: ".jws.json.payload")
+        let apiFiles = cacheFolder.map { files(in: $0.appending(path: "api")) } ?? []
+        return newestDate(of: apiFiles, endingWith: ".jws.json")
+            ?? newestDate(of: apiFiles, endingWith: ".jws.json.payload")
             ?? repositories.lazy.compactMap { date(of: $0.appending(path: ".git/FETCH_HEAD")) }.first
     }
 
