@@ -44,6 +44,17 @@ struct BrewClientTests {
         withExtendedLifetime(brew) {}
     }
 
+    /// brew prints names only: the kind asked for says what they are.
+    @Test(arguments: [(BrewPackageKind.formula, "node"), (.cask, "user/tap/x")])
+    func dependentsAreReadOneKindAtATime(_ kind: BrewPackageKind, _ name: String) async throws {
+        let brew = try FakeBrew(#"if [ "$3" = --cask ]; then echo user/tap/x; else echo node; fi"#)
+        let dependents = try await BrewClient(executable: brew.url).dependents(of: "libuv", kind: kind)
+
+        #expect(dependents == [BrewPackageRef(name: name, kind: kind)])
+        #expect(brew.calls == ["uses --installed \(kind.flag) libuv"])
+        withExtendedLifetime(brew) {}
+    }
+
     /// `brew update` fetches Homebrew's git repository: its FETCH_HEAD dates the last update.
     /// The repository is the prefix on Apple Silicon, `<prefix>/Homebrew` on Intel.
     @Test(arguments: [".git", "Homebrew/.git"])

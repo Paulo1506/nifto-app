@@ -14,18 +14,23 @@ extension HomebrewModule {
             return await group.reduce(into: [BrewPackage.ID: Int64]()) { $0[$1.0] = $1.1 }
         }
         // What `brew uses` says, which may differ from the details' `dependents`.
-        var brewDependents: [BrewPackage.ID: [String]] = [:]
+        var brewDependents: [BrewPackage.ID: [UninstallPlan.Dependent]] = [:]
         var unchecked: Set<BrewPackage.ID> = []
         for package in packages where package.kind == .formula {
-            // A failed check is not "needed by nothing": the confirmation says it failed, and the
-            // package is never forced (`UninstallPlan.writes`), so brew's own check still
-            // refuses it if others need it.
-            guard let names = try? await client.dependents(of: package.name) else {
-                unchecked.insert(package.id)
-                continue
+            // brew fails to read the casks as soon as one needs a formula of an untrusted source: what it
+            // said of the formulae still counts.
+            async let formulae = try? client.dependents(of: package.name, kind: .formula)
+            async let casks = try? client.dependents(of: package.name, kind: .cask)
+            let answers = await [formulae, casks]
+            // A failed read is not "needed by nothing": the confirmation says it failed, and unless something
+            // is known to need the package, it is never forced (`UninstallPlan.writes`), so brew's own
+            // check still refuses it.
+            if answers.contains(nil) { unchecked.insert(package.id) }
+            brewDependents[package.id] = answers.compactMap(\.self).joined().map { ref in
+                // Not in the list when it was installed since the list was read: its short name, then.
+                let known = installed.first { $0.ref == ref }?.displayName
+                return UninstallPlan.Dependent(ref: ref, displayName: known ?? BrewPackageRef.shortName(ref.name))
             }
-            // Short names ("sentry-wizard", not "getsentry/tools/sentry-wizard"), as in the list.
-            brewDependents[package.id] = names.map(BrewPackageRef.shortName)
         }
         let measured = await sizes
         guard !Task.isCancelled else { return nil }

@@ -234,12 +234,12 @@ public struct BrewClient: Sendable {
         return try BrewParser.installedPackages(from: Data(output.utf8))
     }
 
-    /// Installed formulae that need this one (`brew uses --installed`): removing it could
-    /// break them. Same output as a search: one name per line.
-    public func dependents(of name: String) async throws -> [String] {
+    /// Installed packages of one kind that need this formula (`brew uses --installed`): removing it could
+    /// break them. One kind at a time: brew prints names only, and a formula and a cask may share one.
+    public func dependents(of name: String, kind: BrewPackageKind) async throws -> [BrewPackageRef] {
         guard BrewValidation.isValidPackageName(name) else { throw BrewError.invalidInput(name) }
-        let output = try await run(["uses", "--installed", "--formula", name]).standardOutput
-        return BrewParser.names(from: output)
+        let output = try await run(["uses", "--installed", kind.flag, name]).standardOutput
+        return BrewParser.names(from: output).map { BrewPackageRef(name: $0, kind: kind) }
     }
 
     /// What `brew cleanup` would remove; `pruneAll`: every downloaded file too (`--prune=all`).

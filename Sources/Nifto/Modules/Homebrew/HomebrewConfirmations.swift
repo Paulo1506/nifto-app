@@ -325,25 +325,15 @@ struct UsedByOthers: View {
     }
 }
 
-/// What the user should know before the packages of a plan go. Uninstalling packages and removing a source say
-/// it in the same words.
-struct UninstallNotes: View {
+/// `brew uses` failed for some packages of a plan: the sheet does not claim they are safe (HIG › Alerts: do
+/// not hide how serious a situation is). brew still refuses those it is not told to force.
+struct UncheckedNote: View {
     let plan: UninstallPlan
 
     var body: some View {
-        pinnedNote
-        serviceNote
-        uncheckedNote
-    }
-
-    /// `brew uses` failed for these: the sheet does not claim they are safe (HIG › Alerts: do
-    /// not hide how serious a situation is). They are not forced, so brew refuses them if
-    /// another installed package needs them (`brew uninstall` checks its dependents).
-    @ViewBuilder
-    private var uncheckedNote: some View {
         if !plan.unchecked.isEmpty {
             Label {
-                Text(verbatim: uncheckedMessage)
+                Text(verbatim: message)
             } icon: {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             }
@@ -352,14 +342,27 @@ struct UninstallNotes: View {
     }
 
     /// Two sentences, each translated: one line of code each.
-    private var uncheckedMessage: String {
+    private var message: String {
         let unchecked = String(
             localized: "Nifto could not check whether other packages use \(plan.names(plan.unchecked)).")
+        guard plan.brewStillGuardsUnchecked else { return unchecked }
         let refusal =
             plan.unchecked.count == 1
             ? String(localized: "Homebrew refuses to uninstall it if one of them needs it.")
             : String(localized: "Homebrew refuses to uninstall them if one of them needs them.")
         return unchecked + " " + refusal
+    }
+}
+
+/// What the user should know before the packages of a plan go. Uninstalling packages and removing a source say
+/// it in the same words.
+struct UninstallNotes: View {
+    let plan: UninstallPlan
+
+    var body: some View {
+        pinnedNote
+        serviceNote
+        UncheckedNote(plan: plan)
     }
 
     /// brew refuses to uninstall a pinned package: Nifto unpins it first, and says so here, so

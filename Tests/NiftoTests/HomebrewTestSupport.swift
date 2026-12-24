@@ -47,3 +47,9 @@ enum BrewScript {
             + #""versions": {"stable": "1"}, "installed": \#(versions), "outdated": false, "pinned": false}"#
     }
 }
+
+extension UninstallPlan.Dependent {
+    static func formula(_ name: String) -> Self {
+        Self(ref: BrewPackageRef(name: name, kind: .formula), displayName: BrewPackageRef.shortName(name))
+    }
+}
