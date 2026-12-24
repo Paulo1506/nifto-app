@@ -261,7 +261,7 @@ struct HomebrewPackageColumn: View {
         if !installed.isEmpty {
             Divider()
             Button("Uninstall…") { model.prepareUninstall(Set(installed.map(\.id))) }
-                .disabled(model.isBusy)
+                .disabled(model.isBusy || model.isPreparingQuestion)
         }
     }
 }

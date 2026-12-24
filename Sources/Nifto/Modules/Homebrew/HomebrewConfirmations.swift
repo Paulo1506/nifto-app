@@ -51,15 +51,9 @@ struct UninstallConfirmation: View {
         }
         safeMessage
             .fixedSize(horizontal: false, vertical: true)
-        pinnedNote
-        serviceNote
-        uncheckedNote
+        UninstallNotes(plan: plan)
         PackageBox {
-            ForEach(plan.items) { item in
-                PackageLine(name: item.package.displayName) {
-                    Text("\(item.package.kind.label) · \(sizeText(item.size))")
-                }
-            }
+            UninstallLines(plan: plan)
         }
     }
 
@@ -78,7 +72,7 @@ struct UninstallConfirmation: View {
             case .allChecked:
                 Text("No other package needs them. You can reinstall them from the search.")
             case .someChecked:
-                Text("\(Text("No other package needs \(names(plan.checkedSafe)).")) \(reinstall)")
+                Text("\(Text("No other package needs \(plan.names(plan.checkedSafe)).")) \(reinstall)")
             case .noneChecked:
                 reinstall
             }
@@ -86,101 +80,21 @@ struct UninstallConfirmation: View {
         return Text("\(removed) \(freed) \(rest)")
     }
 
-    /// `brew uses` failed for these: the sheet does not claim they are safe (HIG › Alerts: do
-    /// not hide how serious a situation is). They are not forced, so brew refuses them if
-    /// another installed package needs them (`brew uninstall` checks its dependents).
-    @ViewBuilder
-    private var uncheckedNote: some View {
-        if !plan.unchecked.isEmpty {
-            Label {
-                Text(verbatim: uncheckedMessage)
-            } icon: {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    /// brew refuses to uninstall a pinned package: Nifto unpins it first, and says so here, so
-    /// one confirmation covers both.
-    @ViewBuilder
-    private var pinnedNote: some View {
-        if plan.pinned.count == 1, let item = plan.pinned.first {
-            Text("\(item.package.displayName) is pinned: it will be unpinned, then uninstalled.")
-                .fixedSize(horizontal: false, vertical: true)
-        } else if !plan.pinned.isEmpty {
-            Text("\(names(plan.pinned)) are pinned: they will be unpinned, then uninstalled.")
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    /// brew uninstall leaves a service running and registered, out of sight: Nifto stops it
-    /// first, and says so here.
-    private var serviceNote: ServiceStopNote {
-        ServiceStopNote(
-            stopped: plan.servicesToStop.map(\.package.displayName),
-            administrator: plan.administratorServices.map(\.package.displayName))
-    }
-
     // MARK: Some are needed by others
 
     @ViewBuilder
     private var riskyContent: some View {
-        if plan.needed.count == 1, let item = plan.needed.first {
-            Text("\(item.package.displayName) is used by other packages").font(.headline)
-        } else {
-            Text("^[\(plan.needed.count) package](inflect: true) are used by other packages").font(.headline)
-        }
-        riskyMessage
-            .fixedSize(horizontal: false, vertical: true)
-        pinnedNote
-        serviceNote
-        uncheckedNote
+        UsedByOthers(plan: plan)
+        UninstallNotes(plan: plan)
         PackageBox {
-            ForEach(dependents, id: \.self) { name in
+            ForEach(plan.dependentNames, id: \.self) { name in
                 PackageLine(name: name) { Text("Installed") }
             }
         }
     }
 
-    private var dependents: [String] {
-        var seen = Set<String>()
-        return plan.needed.flatMap { plan.dependents[$0.id] ?? [] }.filter { seen.insert($0).inserted }
-    }
-
-    private var riskyMessage: Text {
-        let needed = names(plan.needed)
-        let others = ListFormatter.localizedString(byJoining: dependents)
-        let risk = Text("Uninstalling \(needed) may stop \(others) from working.")
-        guard !plan.checkedSafe.isEmpty else { return risk }
-        // French makes the verb agree with the list: one key for one name, one for several.
-        let safe =
-            plan.checkedSafe.count == 1
-            ? Text("\(names(plan.checkedSafe)) can be uninstalled safely.")
-            : Text("\(names(plan.checkedSafe)) can all be uninstalled safely.")
-        return Text("\(risk) \(safe)")
-    }
-
     private var keepTitle: LocalizedStringKey {
-        "Keep \(names(plan.needed))"
-    }
-
-    /// Two sentences, each translated: one line of code each.
-    private var uncheckedMessage: String {
-        let unchecked = String(localized: "Nifto could not check whether other packages use \(names(plan.unchecked)).")
-        let refusal =
-            plan.unchecked.count == 1
-            ? String(localized: "Homebrew refuses to uninstall it if one of them needs it.")
-            : String(localized: "Homebrew refuses to uninstall them if one of them needs them.")
-        return unchecked + " " + refusal
-    }
-
-    private func names(_ items: [UninstallPlan.Item]) -> String {
-        ListFormatter.localizedString(byJoining: items.map(\.package.displayName))
-    }
-
-    private func sizeText(_ size: Int64?) -> String {
-        size?.formatted(.byteCount(style: .file)) ?? "—"
+        "Keep \(plan.names(plan.needed))"
     }
 }
 
@@ -377,10 +291,120 @@ struct ConfirmationSheet<Content: View, Option: View, Buttons: View>: View {
     }
 }
 
+/// Why some packages of a plan cannot simply go: others need them, and may stop working.
+struct UsedByOthers: View {
+    let plan: UninstallPlan
+
+    var body: some View {
+        title
+            .font(.headline)
+            .fixedSize(horizontal: false, vertical: true)
+        riskyMessage
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var title: Text {
+        if plan.needed.count == 1, let item = plan.needed.first {
+            Text("\(item.package.displayName) is used by other packages")
+        } else {
+            Text("^[\(plan.needed.count) package](inflect: true) are used by other packages")
+        }
+    }
+
+    private var riskyMessage: Text {
+        let needed = plan.names(plan.needed)
+        let others = ListFormatter.localizedString(byJoining: plan.dependentNames)
+        let risk = Text("Uninstalling \(needed) may stop \(others) from working.")
+        guard !plan.checkedSafe.isEmpty else { return risk }
+        // French makes the verb agree with the list: one key for one name, one for several.
+        let safe =
+            plan.checkedSafe.count == 1
+            ? Text("\(plan.names(plan.checkedSafe)) can be uninstalled safely.")
+            : Text("\(plan.names(plan.checkedSafe)) can all be uninstalled safely.")
+        return Text("\(risk) \(safe)")
+    }
+}
+
+/// What the user should know before the packages of a plan go. Uninstalling packages and removing a source say
+/// it in the same words.
+struct UninstallNotes: View {
+    let plan: UninstallPlan
+
+    var body: some View {
+        pinnedNote
+        serviceNote
+        uncheckedNote
+    }
+
+    /// `brew uses` failed for these: the sheet does not claim they are safe (HIG › Alerts: do
+    /// not hide how serious a situation is). They are not forced, so brew refuses them if
+    /// another installed package needs them (`brew uninstall` checks its dependents).
+    @ViewBuilder
+    private var uncheckedNote: some View {
+        if !plan.unchecked.isEmpty {
+            Label {
+                Text(verbatim: uncheckedMessage)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Two sentences, each translated: one line of code each.
+    private var uncheckedMessage: String {
+        let unchecked = String(
+            localized: "Nifto could not check whether other packages use \(plan.names(plan.unchecked)).")
+        let refusal =
+            plan.unchecked.count == 1
+            ? String(localized: "Homebrew refuses to uninstall it if one of them needs it.")
+            : String(localized: "Homebrew refuses to uninstall them if one of them needs them.")
+        return unchecked + " " + refusal
+    }
+
+    /// brew refuses to uninstall a pinned package: Nifto unpins it first, and says so here, so
+    /// one confirmation covers both.
+    @ViewBuilder
+    private var pinnedNote: some View {
+        if plan.pinned.count == 1, let item = plan.pinned.first {
+            Text("\(item.package.displayName) is pinned: it will be unpinned, then uninstalled.")
+                .fixedSize(horizontal: false, vertical: true)
+        } else if !plan.pinned.isEmpty {
+            Text("\(plan.names(plan.pinned)) are pinned: they will be unpinned, then uninstalled.")
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// brew uninstall leaves a service running and registered, out of sight: Nifto stops it
+    /// first, and says so here.
+    private var serviceNote: ServiceStopNote {
+        ServiceStopNote(
+            stopped: plan.servicesToStop.map(\.package.displayName),
+            administrator: plan.administratorServices.map(\.package.displayName))
+    }
+}
+
+/// The packages of a plan, one line each, with their size.
+struct UninstallLines: View {
+    let plan: UninstallPlan
+
+    var body: some View {
+        ForEach(plan.items) { item in
+            PackageLine(name: item.package.displayName) {
+                Text("\(item.package.kind.label) · \(sizeText(item.size))")
+            }
+        }
+    }
+
+    private func sizeText(_ size: Int64?) -> String {
+        size?.formatted(.byteCount(style: .file)) ?? "—"
+    }
+}
+
 /// brew uninstall leaves a service loaded and registered, out of sight: the services
 /// Nifto stops first, and those an administrator started, which stay loaded, with the command
-/// that stops them, to copy. Uninstall and Clean Up say it in the same words.
-private struct ServiceStopNote: View {
+/// that stops them, to copy. Uninstalling, cleaning up and removing a source say it in the same words.
+struct ServiceStopNote: View {
     /// The formulae whose service is stopped before they go.
     let stopped: [String]
     /// The formulae whose service an administrator started.
@@ -406,7 +430,7 @@ private struct ServiceStopNote: View {
 }
 
 /// The list of what an action will touch, in a light inset box.
-private struct PackageBox<Content: View>: View {
+struct PackageBox<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -425,7 +449,7 @@ private struct PackageBox<Content: View>: View {
 
 /// A name, and what it is at the trailing edge. A long name gives way to the detail, which
 /// may be a service's state.
-private struct PackageLine<Detail: View>: View {
+struct PackageLine<Detail: View>: View {
     let name: String
     @ViewBuilder let detail: Detail
 

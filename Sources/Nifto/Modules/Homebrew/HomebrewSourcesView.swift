@@ -51,8 +51,8 @@ struct HomebrewSourcesView: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
                     .help("Add Source…")
-                    // The uninstall question is a sheet too: one at a time.
-                    .disabled(model.isBusy || model.isPreparingUninstall)
+                    .disabled(cannotAsk)
+                removeButton
                 // Always enabled, even with nothing to do for the row: its items are dimmed instead.
                 Menu("More", systemImage: "ellipsis.circle") {
                     HomebrewSourceMenu(
@@ -69,6 +69,37 @@ struct HomebrewSourcesView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
         }
+    }
+
+    /// Hidden, not taken away, while its progress shows in its place: the bar keeps its height.
+    private var removeButton: some View {
+        Button("Remove Source…", systemImage: "minus") { removeSelected() }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .help(removeHelp)
+            .disabled(!canRemoveSelected)
+            .opacity(model.isPreparingRemoval ? 0 : 1)
+            .overlay {
+                if model.isPreparingRemoval { ProgressView().controlSize(.small) }
+            }
+    }
+
+    private var canRemoveSelected: Bool { !cannotAsk && selectedRow?.removableSource != nil }
+
+    /// nil when there is nothing to remove, so that Edit › Delete is dimmed (HIG › Menus).
+    private var deleteCommand: (() -> Void)? {
+        canRemoveSelected ? { removeSelected() } : nil
+    }
+
+    private func removeSelected() {
+        if let tap = selectedRow?.removableSource { model.planRemoval(of: tap) }
+    }
+
+    /// The uninstall question and the removal one are sheets too: one at a time.
+    private var cannotAsk: Bool { model.isBusy || model.isPreparingQuestion }
+
+    private var removeHelp: LocalizedStringKey {
+        if case .source = selectedRow?.kind { "Remove Source…" } else { "Select one source" }
     }
 
     private var selectedRow: SourceRow? {
@@ -114,6 +145,7 @@ struct HomebrewSourcesView: View {
             model: model, rows: rows, showsTrust: sources.trust != nil, selection: $selection, expanded: $expanded,
             ask: { question = $0 }, showPackage: showPackage
         )
+        .onDeleteCommand(perform: deleteCommand)
         // A source removed in Terminal takes its selection with it.
         .onChange(of: rows.flatMap { [$0.id] + ($0.children ?? []).map(\.id) }, initial: true) { _, ids in
             selection.formIntersection(ids)
