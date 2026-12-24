@@ -256,7 +256,7 @@ extension KeyCombo {
 
 extension KeyModifiers {
     /// ⌃⌥⇧⌘ only: an arrow also carries flags that say it is an arrow, which its key code already does.
-    fileprivate init(_ flags: NSEvent.ModifierFlags) {
+    init(_ flags: NSEvent.ModifierFlags) {
         self = []
         if flags.contains(.control) { insert(.control) }
         if flags.contains(.option) { insert(.option) }

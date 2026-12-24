@@ -25,17 +25,19 @@ final class ShortcutRecording {
     @ObservationIgnored private let center: HotKeyCenter
     @ObservationIgnored private let keyNames: KeyNames
     @ObservationIgnored private let readMacOSTaken: @MainActor () -> Set<KeyCombo>
-    @ObservationIgnored private let niftoMenuTaken: Set<KeyCombo>
+    @ObservationIgnored private let readNiftoMenuTaken: () -> Set<KeyCombo>
     @ObservationIgnored private let beep: () -> Void
     @ObservationIgnored private let onChange: (KeyCombo?) -> Void
     /// What macOS held when the recording started.
     @ObservationIgnored private var macOSTaken: Set<KeyCombo> = []
+    /// What Nifto's menus held when the recording started.
+    @ObservationIgnored private var niftoMenuTaken: Set<KeyCombo> = []
 
     /// `onChange` stores the new shortcut and gives it to the centre; `nil` when the user removed it.
     init(
         owner: ShortcutOwner, center: HotKeyCenter, keyNames: KeyNames,
         macOSTaken: @escaping @MainActor () -> Set<KeyCombo> = SystemShortcuts.current,
-        niftoMenuTaken: Set<KeyCombo>,
+        niftoMenuTaken: @escaping () -> Set<KeyCombo>,
         beep: @escaping () -> Void = { NSSound.beep() },
         onChange: @escaping (KeyCombo?) -> Void
     ) {
@@ -43,7 +45,7 @@ final class ShortcutRecording {
         self.center = center
         self.keyNames = keyNames
         readMacOSTaken = macOSTaken
-        self.niftoMenuTaken = niftoMenuTaken
+        readNiftoMenuTaken = niftoMenuTaken
         self.beep = beep
         self.onChange = onChange
     }
@@ -52,6 +54,7 @@ final class ShortcutRecording {
         guard state == .idle else { return }
         center.pause()
         macOSTaken = readMacOSTaken()
+        niftoMenuTaken = readNiftoMenuTaken()
         state = .listening
         message = "Type the shortcut for “\(owner.name)”. Escape cancels, Delete clears it."
     }
