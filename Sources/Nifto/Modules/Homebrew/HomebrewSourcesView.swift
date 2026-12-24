@@ -9,12 +9,13 @@ import SwiftUI
 /// without adding them.
 struct HomebrewSourcesView: View {
     let model: HomebrewModule
+    /// Both from the detail column: the link in a package's details fills them before this view shows. Not in the
+    /// table: they stay while an error takes its place.
+    @Binding var selection: Set<SourceRow.ID>
+    @Binding var expanded: Set<SourceRow.ID>
     /// Selects this package in the list.
     let showPackage: (HomebrewRow.ID) -> Void
 
-    // Here, not in the table: they stay while an error takes its place.
-    @State private var selection: Set<SourceRow.ID> = []
-    @State private var expanded: Set<SourceRow.ID> = []
     @State private var addsSource = false
     @State private var question: TrustQuestion?
 

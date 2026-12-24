@@ -13,19 +13,39 @@ struct HomebrewDetailColumn: View {
     /// Chooses the Services filter with these services selected (the overview's Show).
     let showServices: ([BrewService]) -> Void
 
+    /// The Sources table's selection and open rows. A source followed from a package waits here until the sources
+    /// are read; the table then drops it if it is gone.
+    @State private var sourceSelection: Set<SourceRow.ID> = []
+    @State private var expandedSources: Set<SourceRow.ID> = []
+
     var body: some View {
         switch model.detail(for: selection) {
         case .overview:
             HomebrewOverview(model: model, showServices: showServices, showSources: { selection = [.sources] })
         case .sources:
-            HomebrewSourcesView(model: model) { selection = [.package($0)] }
+            HomebrewSourcesView(model: model, selection: $sourceSelection, expanded: $expandedSources) {
+                selection = [.package($0)]
+            }
+            // Coming back to the Sources line starts afresh, also when the source followed was never read.
+            .onDisappear {
+                sourceSelection = []
+                expandedSources = []
+            }
         case .package(let row):
-            PackageDetails(model: model, row: row) { selection = [.package($0.id)] }
+            PackageDetails(model: model, row: row, show: { selection = [.package($0.id)] }, showSource: showSource)
                 // Another package starts from the top.
                 .id(row.id)
         case .packages(let rows):
             SeveralPackages(model: model, rows: rows)
         }
+    }
+
+    /// Selects the Sources line, with this source selected and open in the table.
+    private func showSource(_ name: String) {
+        let id = SourceRows.id(ofSource: name)
+        sourceSelection = [id]
+        expandedSources = [id]
+        selection = [.sources]
     }
 }
 
@@ -138,6 +158,7 @@ private struct PackageDetails: View {
     let model: HomebrewModule
     let row: HomebrewRow
     let show: (BrewPackage) -> Void
+    let showSource: (String) -> Void
 
     private var package: BrewPackage { row.package }
 
@@ -241,6 +262,17 @@ private struct PackageDetails: View {
     private var facts: some View {
         LabeledContent("Version") { Text(verbatim: row.versionText).monospacedDigit() }
         LabeledContent("Type") { Text(row.package.kind.label) }
+        if let source = SourceRows.source(ofPackage: package.name) {
+            LabeledContent("Source") {
+                Button {
+                    showSource(source)
+                } label: {
+                    Text(verbatim: source)
+                }
+                .buttonStyle(.link)
+                .accessibilityLabel(Text("Show \(source)"))
+            }
+        }
         if let license = package.details.license {
             LabeledContent("License") { Text(verbatim: license) }
         }
