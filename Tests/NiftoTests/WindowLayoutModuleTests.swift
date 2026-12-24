@@ -17,7 +17,8 @@ struct WindowLayoutModuleTests {
 
     private func makeModule() -> WindowLayoutModule {
         WindowLayoutModule(
-            context: ModuleContext(navigation: AppNavigation(), hotKeys: HotKeyCenter(registrar: FakeHotKeys())),
+            context: ModuleContext(
+                navigation: AppNavigation(), hotKeys: HotKeyCenter(registrar: FakeHotKeys()), keyNames: .fake()),
             defaults: store.defaults)
     }
 
