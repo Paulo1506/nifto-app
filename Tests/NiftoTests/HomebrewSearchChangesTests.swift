@@ -190,11 +190,15 @@ struct HomebrewSearchChangesTests {
     /// A search replaced by a newer one stops: the spinner (and Show More's) stays until the
     /// newer one ends.
     @Test func searchingLastsUntilTheNewestSearchEnds() async throws {
+        // The newer search lasts until this file goes, however slow the machine is.
+        let gate = FileManager.default.temporaryDirectory.appendingPathComponent("nifto-gate-\(UUID())")
+        try Data().write(to: gate)
+        defer { try? FileManager.default.removeItem(at: gate) }
         let brew = try FakeBrew(
             #"""
             case "$1 $2 $3" in
             "search --formula aa") sleep 1; echo aa ;;
-            "search --formula bb") sleep 1; echo bb ;;
+            "search --formula bb") while [ -e '\#(gate.path)' ]; do sleep 0.05; done; echo bb ;;
             "info --json=v2 --formula") echo '{"formulae": [], "casks": []}' ;;
             esac
             """#)
@@ -207,6 +211,7 @@ struct HomebrewSearchChangesTests {
         let stopped = try await waitUntil(attempts: 30) { !module.isSearching }
 
         #expect(!stopped)
+        try FileManager.default.removeItem(at: gate)
         await module.waitUntilIdle()
         #expect(!module.isSearching)
         withExtendedLifetime(brew) {}
