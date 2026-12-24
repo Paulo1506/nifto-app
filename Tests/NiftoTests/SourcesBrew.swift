@@ -18,7 +18,7 @@ final class SourcesBrew {
                 tap-info) answer taps ;;
                 config) answer config ;;
                 trust) if [ "$2" = --json=v1 ]; then answer trust; else change; fi ;;
-                untrust|tap) change ;;
+                untrust|tap|untap) change ;;
                 install) while [ -e "$d/hold.install" ]; do sleep 0.05; done ;;
                 """#,
                 before: #"""

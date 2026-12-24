@@ -371,6 +371,16 @@
 "Homebrew will hide ^[%lld installed package](inflect: true): %@." = "Homebrew masquera ^[%1$lld paquet installé](inflect: true) : %2$@.";
 "Homebrew will not find updates for %@." = "Homebrew ne trouvera pas de mises à jour pour %@.";
 "Packages you trusted one by one are removed from the list too." = "Les paquets ajoutés un par un sont aussi supprimés de la liste.";
+"Remove Source…" = "Supprimer la source…";
+"Remove %@?" = "Supprimer %@ ?";
+"You can add it again later." = "Vous pourrez l’ajouter de nouveau plus tard.";
+"Its installed packages are uninstalled first." = "Ses paquets installés sont d’abord désinstallés.";
+"Remove" = "Supprimer";
+"Uninstall and Remove Source" = "Désinstaller et supprimer la source";
+"Nifto cannot check the services of the packages hidden by Homebrew, nor whether other packages need them." = "Nifto ne peut vérifier ni les services des paquets masqués par Homebrew, ni si d’autres paquets en ont besoin.";
+"Hidden by Homebrew" = "Masqué par Homebrew";
+"Select one source" = "Sélectionnez une seule source";
+"Homebrew did not remove %@." = "Homebrew n’a pas supprimé %@.";
 
 /* Menu bar */
 "Find a Package…" = "Rechercher un paquet…";

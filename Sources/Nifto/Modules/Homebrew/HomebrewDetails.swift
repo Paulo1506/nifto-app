@@ -130,7 +130,7 @@ private struct UninstallButton: View {
                 Text("Uninstall…")
             }
         }
-        .disabled(ids.isEmpty || model.isBusy || model.isPreparingUninstall)
+        .disabled(ids.isEmpty || model.isBusy || model.isPreparingQuestion)
     }
 }
 

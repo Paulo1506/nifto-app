@@ -34,7 +34,9 @@ struct HomebrewSourceMenu: View {
     private func sourceItems(_ tap: BrewTap?) -> some View {
         trustItem("Trust Source…", trustQuestion)
         trustItem("Stop Trusting Source…", stopQuestion)
-        if place == .bar || asksSomething { Divider() }
+        item("Remove Source…", action: row?.removableSource.map { tap in { model.planRemoval(of: tap) } })
+            .disabled(cannotAsk)
+        if place == .bar || asksSomething || row?.removableSource != nil { Divider() }
         item(
             "Show in Finder",
             action: tap.map { tap in
@@ -78,9 +80,11 @@ struct HomebrewSourceMenu: View {
 
     private func trustItem(_ title: LocalizedStringKey, _ question: TrustQuestion?) -> some View {
         item(title, action: question.map { question in { ask(question) } })
-            // The uninstall question is a sheet too: one at a time.
-            .disabled(model.isBusy || model.isPreparingUninstall)
+            .disabled(cannotAsk)
     }
+
+    /// Uninstall and Remove Source ask in a sheet too: one at a time.
+    private var cannotAsk: Bool { model.isBusy || model.isPreparingQuestion }
 
     // MARK: An item
 

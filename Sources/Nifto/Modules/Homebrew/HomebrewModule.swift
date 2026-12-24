@@ -55,6 +55,8 @@ final class HomebrewModule: NiftoModule {
     private(set) var doctorResult: DoctorResult?
     /// What uninstalling the selection would do, shown for confirmation. `nil`: nothing to confirm.
     private(set) var uninstallPlan: UninstallPlan?
+    /// What removing a source would do, shown for confirmation. `nil`: nothing to confirm.
+    var sourceRemoval: SourceRemoval?
     /// Homebrew's analytics setting, read when Settings › Homebrew shows.
     private(set) var analytics: AnalyticsSetting = .notLoaded
     /// The last change asked in Settings did not happen: brew failed, or read back otherwise.
@@ -71,6 +73,7 @@ final class HomebrewModule: NiftoModule {
     // Each control below shows its own progress, in place of its icon.
     var isSearching: Bool { searchingCount > 0 }
     private(set) var isPreparingUninstall = false
+    var isPreparingRemoval = false
 
     // MARK: Task bookkeeping
 
@@ -195,7 +198,8 @@ final class HomebrewModule: NiftoModule {
     /// shows the result for confirmation (`uninstallPlan`). Nothing is removed yet.
     func prepareUninstall(_ ids: Set<BrewPackage.ID>) {
         let packages = installed.filter { ids.contains($0.id) }
-        guard !packages.isEmpty, !isPreparingUninstall else { return }
+        guard !packages.isEmpty, !isPreparingQuestion else { return }
+        isPreparingUninstall = true
         launch { await $0.performPrepareUninstall(packages) }
     }
 
@@ -463,7 +467,6 @@ extension HomebrewModule {
     }
 
     private func performPrepareUninstall(_ packages: [BrewPackage]) async {
-        isPreparingUninstall = true
         defer { isPreparingUninstall = false }
         guard let plan = await planUninstall(packages) else { return }
         uninstallPlan = plan

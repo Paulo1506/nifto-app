@@ -36,6 +36,7 @@ Work in progress towards v0.1 (Homebrew module).
   - **Sources:** a Sources line lists the sources added to Homebrew, with their number, and an orange dot when packages are hidden because their source is not trusted. The Sources table shows each source's trust and packages: open a source to see its formulae and casks, which are trusted, installed or hidden. Coming back to the window reads the sources again, and the packages too when a source or its trust changed in Terminal.
   - Add a source from the Sources table: its name, and its address when it is not on GitHub.
   - Trust a package or a source, or stop trusting it, from the Sources table: on a right click, or in the ⋯ menu for the selected row. A question first says what Homebrew will then do.
+  - Remove a source, uninstalling its packages first: the − button or the ⋯ menu under the Sources table, a right click or the Delete key. The question lists the packages that go with it, and one that another package needs keeps the source.
   - Settings › Homebrew: **send anonymous statistics to Homebrew** on or off (`brew analytics`), Homebrew's own setting, shared with brew in Terminal. When a `HOMEBREW_NO_ANALYTICS` variable keeps them off, the switch says so.
 - Menu bar commands for the main window: File › Find a Package… (⌘F), View › Hide Sidebar (⌃⌘S) and Show / Hide Output.
 - The Homebrew and Sources lines work from the keyboard: ↑ from the first package selects Sources, then Homebrew; ↓ goes back to the list.

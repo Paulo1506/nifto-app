@@ -86,6 +86,10 @@ struct HomebrewView: View {
         .sheet(item: Binding(get: { model.uninstallPlan }, set: { if $0 == nil { model.cancelUninstall() } })) {
             UninstallConfirmation(model: model, plan: $0)
         }
+        // Here, not in the Sources view: it shows even when the user selected something else meanwhile.
+        .sheet(item: Binding(get: { model.sourceRemoval }, set: { if $0 == nil { model.cancelRemoval() } })) {
+            SourceRemovalConfirmation(model: model, removal: $0)
+        }
         // File › Find a Package… (⌘F) puts the cursor in the search field; View › Show Output.
         .focusedSceneValue(\.packageSearchFocus, $searchFocused)
         .focusedSceneValue(\.showsCommandOutput, $showsOutput)

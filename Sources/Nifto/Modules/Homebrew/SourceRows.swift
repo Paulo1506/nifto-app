@@ -132,7 +132,12 @@ enum SourceRows {
 
     /// The installed packages of a source. Homebrew's own have a short name, which names no source.
     static func packages(in tap: BrewTap, from installed: [BrewPackage]) -> [BrewPackage] {
-        installed.filter { BrewTapName.tap(ofPackage: $0.name).map(BrewTapName.canonical) == tap.id }
+        installed.filter { isPackage($0.name, of: tap) }
+    }
+
+    /// Whether a package's full name puts it in this source, however it is written.
+    static func isPackage(_ name: String, of tap: BrewTap) -> Bool {
+        BrewTapName.tap(ofPackage: name).map(BrewTapName.canonical) == tap.id
     }
 
     private static func trust(of tap: BrewTap, in sources: TapsStore.Sources) -> SourceRow.Trust? {

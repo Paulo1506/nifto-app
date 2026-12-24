@@ -83,8 +83,10 @@ struct UninstallPlan: Identifiable {
     var pinned: [Item] { items.filter(\.package.isPinned) }
 
     /// The brew commands that uninstall the confirmed packages. `includingNeeded`: also the
-    /// ones others need ("Uninstall All"); otherwise only the safe ones.
-    func writes(includingNeeded: Bool) throws -> [BrewWrite] {
+    /// ones others need ("Uninstall All"); otherwise only the safe ones. `hiddenFormulae`: installed
+    /// ones brew refuses to load, which go in the same command as the others, so that brew checks
+    /// what needs any of them before it removes one.
+    func writes(includingNeeded: Bool, hiddenFormulae: [String] = []) throws -> [BrewWrite] {
         let confirmed = includingNeeded ? items : safe
         // brew refuses a pinned package ("You must unpin it to uninstall") and still exits
         // with 0, so it would look done: unpin first, as the confirmation said.
@@ -102,8 +104,22 @@ struct UninstallPlan: Identifiable {
         let force = try forced.byKind().map {
             try BrewWrite.uninstall($0.names, kind: $0.kind, ignoringDependencies: true)
         }
-        let formulae = try others.byKind([.formula]).map { try BrewWrite.uninstall($0.names, kind: $0.kind) }
+        let hidden = hiddenFormulae.map { BrewPackageRef(name: $0, kind: .formula) }
+        let formulae = try (others + hidden).byKind([.formula]).map {
+            try BrewWrite.uninstall($0.names, kind: $0.kind)
+        }
         return unpin + casks + force + formulae
+    }
+
+    /// "a, b and c", for a sentence.
+    func names(_ items: [Item]) -> String {
+        ListFormatter.localizedString(byJoining: items.map(\.package.displayName))
+    }
+
+    /// The packages that need one of the selected ones, each once.
+    var dependentNames: [String] {
+        var seen = Set<String>()
+        return needed.flatMap { dependents[$0.id] ?? [] }.filter { seen.insert($0).inserted }
     }
 
     /// Total size, when every package could be measured.
