@@ -16,7 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.navigation = navigation
         registry = ModuleRegistry(
             entries: ModuleCatalog.all,
-            context: ModuleContext(navigation: navigation, hotKeys: HotKeyCenter()))
+            context: ModuleContext(navigation: navigation, hotKeys: HotKeyCenter(), keyNames: KeyNames()))
         super.init()
     }
 

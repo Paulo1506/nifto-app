@@ -25,7 +25,8 @@ final class ModuleRegistry {
 
     init(
         entries: [ModuleEntry],
-        context: ModuleContext = ModuleContext(navigation: AppNavigation(), hotKeys: HotKeyCenter()),
+        context: ModuleContext = ModuleContext(
+            navigation: AppNavigation(), hotKeys: HotKeyCenter(), keyNames: KeyNames()),
         defaults: UserDefaults = .standard
     ) {
         self.entries = entries

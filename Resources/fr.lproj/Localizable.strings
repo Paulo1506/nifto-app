@@ -392,6 +392,9 @@
 "Quick Layouts" = "Dispositions rapides";
 "Saved Layouts" = "Dispositions enregistrées";
 
+/* Shortcuts */
+"Space" = "Espace";
+
 /* Menu bar */
 "Find a Package…" = "Rechercher un paquet…";
 "Show Output" = "Afficher la sortie";

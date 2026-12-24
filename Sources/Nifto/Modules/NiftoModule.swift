@@ -8,6 +8,7 @@ import SwiftUI
 struct ModuleContext {
     let navigation: AppNavigation
     let hotKeys: HotKeyCenter
+    let keyNames: KeyNames
 }
 
 /// Whether a module is built, or only announced. The one place that decides it.
