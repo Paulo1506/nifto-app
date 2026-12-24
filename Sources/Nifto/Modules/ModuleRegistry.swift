@@ -25,7 +25,7 @@ final class ModuleRegistry {
 
     init(
         entries: [ModuleEntry],
-        context: ModuleContext = ModuleContext(navigation: AppNavigation()),
+        context: ModuleContext = ModuleContext(navigation: AppNavigation(), hotKeys: HotKeyCenter()),
         defaults: UserDefaults = .standard
     ) {
         self.entries = entries
@@ -135,5 +135,6 @@ final class ModuleRegistry {
     private func stopModule(_ id: String) {
         instances[id]?.stop()
         instances[id] = nil
+        context.hotKeys.unregisterAll(moduleID: id)
     }
 }

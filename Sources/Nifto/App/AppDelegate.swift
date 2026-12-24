@@ -14,7 +14,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     override init() {
         let navigation = AppNavigation()
         self.navigation = navigation
-        registry = ModuleRegistry(entries: ModuleCatalog.all, context: ModuleContext(navigation: navigation))
+        registry = ModuleRegistry(
+            entries: ModuleCatalog.all,
+            context: ModuleContext(navigation: navigation, hotKeys: HotKeyCenter()))
         super.init()
     }
 

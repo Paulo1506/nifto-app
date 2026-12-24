@@ -16,7 +16,9 @@ struct WindowLayoutModuleTests {
     init() throws { store = try TemporaryDefaults() }
 
     private func makeModule() -> WindowLayoutModule {
-        WindowLayoutModule(context: ModuleContext(navigation: AppNavigation()), defaults: store.defaults)
+        WindowLayoutModule(
+            context: ModuleContext(navigation: AppNavigation(), hotKeys: HotKeyCenter(registrar: FakeHotKeys())),
+            defaults: store.defaults)
     }
 
     /// The id is the one users' choices are saved under. A module that needs a permission stays

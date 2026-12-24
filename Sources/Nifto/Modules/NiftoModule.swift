@@ -7,6 +7,7 @@ import SwiftUI
 /// service.
 struct ModuleContext {
     let navigation: AppNavigation
+    let hotKeys: HotKeyCenter
 }
 
 /// Whether a module is built, or only announced. The one place that decides it.
