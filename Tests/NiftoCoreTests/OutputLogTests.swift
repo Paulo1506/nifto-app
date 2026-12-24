@@ -72,6 +72,17 @@ struct OutputLogTests {
         #expect(log.displayLines.map(\.text) == ["60%"])
     }
 
+    /// The end of the other log goes on as it would have there: a "\r" still redraws the line.
+    @Test func appendsAnotherLog() {
+        var other = OutputLog()
+        other.append("a\n50%\r")
+        var log = OutputLog()
+        log.append("$ brew\n")
+        log.append(other)
+        log.append("60%")
+        #expect(log.text == "$ brew\na\n60%")
+    }
+
     /// Exactly one line over the limit is already too many.
     @Test func dropsTheOldestLineAtOneOverTheLimit() {
         var log = OutputLog(maxLines: 3)

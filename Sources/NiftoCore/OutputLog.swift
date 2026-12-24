@@ -60,6 +60,11 @@ public struct OutputLog: Sendable, Equatable {
         }
     }
 
+    /// Appends what another log holds, as if its chunks had been added here.
+    public mutating func append(_ log: Self) {
+        append(log.lines.map { $0.text + "\n" }.joined() + log.partialLine + (log.endsWithCarriageReturn ? "\r" : ""))
+    }
+
     public mutating func clear() {
         lines.removeAll()
         partialLine = ""
