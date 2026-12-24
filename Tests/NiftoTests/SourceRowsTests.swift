@@ -87,6 +87,22 @@ struct SourceRowsTests {
         #expect(acme.children?.map(\.id) == ["f:acme/x/tool", "c:acme/x/tool"])
     }
 
+    /// The link in a package's details finds the row to select, however the source is written.
+    @Test func aSourceNameFindsItsRow() throws {
+        let rows = SourceRows.rows(Self.sources(), installed: [], hidden: [])
+        let row = try #require(rows.first { $0.name == "getsentry/tools" })
+
+        #expect(SourceRows.id(ofSource: "Getsentry/homebrew-tools") == row.id)
+    }
+
+    @Test(arguments: [
+        ("getsentry/tools/sentry-cli", "getsentry/tools"), ("wget", nil), ("homebrew/cask/foo", nil),
+        ("Homebrew/core/x", nil),
+    ])
+    func onlyThirdPartyPackagesNameTheirSource(package: String, source: String?) {
+        #expect(SourceRows.source(ofPackage: package) == source)
+    }
+
     /// brew does not give them in order.
     @Test func packagesAreSortedByTheirShortName() throws {
         let tap = Self.acme(formulae: ["acme/x/wide", "acme/x/apple"], casks: ["acme/x/tool"])

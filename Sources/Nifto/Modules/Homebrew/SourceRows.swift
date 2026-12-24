@@ -19,7 +19,8 @@ struct SourceRow: Identifiable {
         case cask(String)
     }
 
-    /// The lowercased full name after "s:", "f:" or "c:": a formula and a cask may have the same name.
+    /// The canonical source name after "s:", the lowercased full name after "f:" or "c:":
+    /// a formula and a cask may have the same name.
     let id: String
     let kind: Kind
     /// "user/repo" for a source, the short name for a package.
@@ -105,14 +106,28 @@ enum SourceRows {
                     tap.formulaNames.map { id(ofPackage: $0, isCask: false) }
                     + tap.caskTokens.map { id(ofPackage: $0, isCask: true) }
                 return SourceRow(
-                    id: "s:\(tap.id)", kind: .source(tap), name: tap.name, trust: trust(of: tap, in: sources),
+                    id: id(ofSource: tap.name), kind: .source(tap), name: tap.name, trust: trust(of: tap, in: sources),
                     packageCount: packages.count, isInstalled: false, hidden: packages.count(where: hidden.contains),
                     commandCount: tap.commandCount, sources: sources, installedIDs: installed, hiddenIDs: hidden)
             }
     }
 
+    /// However the name is written ("User/homebrew-repo" is "user/repo").
+    static func id(ofSource name: String) -> SourceRow.ID {
+        "s:" + BrewTapName.canonical(name)
+    }
+
     static func id(ofPackage name: String, isCask: Bool) -> SourceRow.ID {
         (isCask ? "c:" : "f:") + name.lowercased()
+    }
+
+    /// The source a package's details name, nil for Homebrew's own packages. Only the name decides: a "homebrew/…"
+    /// source on another address counts as Homebrew's too.
+    static func source(ofPackage name: String) -> String? {
+        guard let source = BrewTapName.tap(ofPackage: name), !source.lowercased().hasPrefix("homebrew/") else {
+            return nil
+        }
+        return source
     }
 
     /// The row ids of the packages brew hides, under the name brew refuses: `brew list` may still give a former one.
