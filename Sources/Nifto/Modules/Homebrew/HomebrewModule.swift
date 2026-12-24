@@ -41,7 +41,7 @@ final class HomebrewModule: NiftoModule {
     /// Installed packages brew leaves out of `installed`, because it refuses to load them.
     private(set) var hidden: [BrewHiddenPackage] = []
     var outdated: [BrewOutdatedPackage] { updates.packages }
-    /// When Homebrew and its catalogue were last updated, by Nifto or in Terminal.
+    /// When brew last had a fresh catalogue, updated by Nifto or in Terminal.
     private(set) var lastUpdate: Date?
     /// What the last search that ended found: the names, and the details of those not installed.
     private(set) var searchResults: SearchResults?
@@ -412,6 +412,10 @@ extension HomebrewModule {
                 throw error
             }
         }
+        // Even when no package could be read, unless this reload was cancelled: replaced by a newer one, or module off.
+        let cache = await client.cacheFolder()
+        guard !Task.isCancelled else { return }
+        lastUpdate = BrewFreshness.lastSuccessfulUpdate(cacheFolder: cache, repositories: client.repositories)
     }
 
     private func readPackages() async throws {
@@ -434,7 +438,6 @@ extension HomebrewModule {
             try Task.checkCancellation()
             updates.showUnreadable(because: error)
         }
-        lastUpdate = client.lastUpdate
         let hiddenFound = await found
         _ = await servicesRead
         // A reload replaced by a newer one leaves the note as it is.

@@ -55,25 +55,6 @@ struct BrewClientTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// `brew update` fetches Homebrew's git repository: its FETCH_HEAD dates the last update.
-    /// The repository is the prefix on Apple Silicon, `<prefix>/Homebrew` on Intel.
-    @Test(arguments: [".git", "Homebrew/.git"])
-    func lastUpdateReadsTheRepositoryFetchDate(_ gitFolder: String) throws {
-        let prefix = FileManager.default.temporaryDirectory.appending(path: "brew-prefix-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: prefix) }
-        let client = BrewClient(executable: prefix.appending(path: "bin/brew"))
-        #expect(client.lastUpdate == nil)
-
-        let git = prefix.appending(path: gitFolder)
-        try FileManager.default.createDirectory(at: git, withIntermediateDirectories: true)
-        let date = Date(timeIntervalSince1970: 1_800_000_000)
-        try Data().write(to: git.appending(path: "FETCH_HEAD"))
-        try FileManager.default.setAttributes(
-            [.modificationDate: date], ofItemAtPath: git.appending(path: "FETCH_HEAD").path)
-
-        #expect(client.lastUpdate == date)
-    }
-
     /// The size shown before an uninstall: the package's folder plus a cask's apps.
     @Test func diskUsageCountsThePackageFolderAndTheApps() throws {
         let prefix = FileManager.default.temporaryDirectory.appending(path: "brew-prefix-\(UUID().uuidString)")
