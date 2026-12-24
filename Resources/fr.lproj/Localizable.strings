@@ -382,6 +382,11 @@
 "Select one source" = "Sélectionnez une seule source";
 "Homebrew did not remove %@." = "Homebrew n’a pas supprimé %@.";
 
+/* Window Layout */
+"Windows" = "Fenêtres";
+"Quick Layouts" = "Dispositions rapides";
+"Saved Layouts" = "Dispositions enregistrées";
+
 /* Menu bar */
 "Find a Package…" = "Rechercher un paquet…";
 "Show Output" = "Afficher la sortie";
