@@ -5,7 +5,6 @@ import SwiftUI
 @main
 struct NiftoApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
-    @State private var permissions = PermissionManager()
 
     init() {
         AppActivation.startObserving()
@@ -18,7 +17,7 @@ struct NiftoApp: App {
             MainWindowView()
                 .environment(appDelegate.navigation)
                 .environment(appDelegate.registry)
-                .environment(permissions)
+                .environment(appDelegate.permissions)
         }
         .defaultSize(width: 960, height: 640)
         .commands {
@@ -31,7 +30,7 @@ struct NiftoApp: App {
         Window(Text(verbatim: "Nifto"), id: WindowID.settings) {
             SettingsView()
                 .environment(appDelegate.registry)
-                .environment(permissions)
+                .environment(appDelegate.permissions)
         }
         .defaultSize(width: 720, height: 500)
 
@@ -39,7 +38,7 @@ struct NiftoApp: App {
             MenuBarContentView()
                 .environment(appDelegate.navigation)
                 .environment(appDelegate.registry)
-                .environment(permissions)
+                .environment(appDelegate.permissions)
         } label: {
             NiftoMark()
                 .modifier(OpenWindowAttachment(navigation: appDelegate.navigation))

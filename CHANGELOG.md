@@ -44,7 +44,7 @@ Work in progress towards v0.1 (Homebrew module).
 - Menu bar commands for the main window: File › Find a Package… (⌘F), View › Hide Sidebar (⌃⌘S) and Show / Hide Output.
 - The Homebrew and Sources lines work from the keyboard: ↑ from the first package selects Sources, then Homebrew; ↓ goes back to the list.
 - Quitting while a Homebrew command runs asks first when stopping it may leave something half done, then stops it like Ctrl+C and quits once Homebrew has cleaned up. Before, Homebrew kept running alone after Nifto quit and failed partway.
-- Permissions panel, showing which module needs which macOS permission.
+- Permissions panel, showing which module needs which macOS permission. Screen recording and system sounds are two permissions, each with its own state; system sounds read "Not verified yet" until a module has proved the permission.
 - English and French.
 
 [Unreleased]: https://github.com/Paulo1506/nifto-app/commits/main

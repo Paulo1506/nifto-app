@@ -128,7 +128,8 @@ struct ModuleRegistryTests {
         _ = ModuleRegistry(
             entries: [entry],
             context: ModuleContext(
-                navigation: navigation, hotKeys: HotKeyCenter(registrar: FakeHotKeys()), keyNames: .fake()),
+                navigation: navigation, hotKeys: HotKeyCenter(registrar: FakeHotKeys()), keyNames: .fake(),
+                permissions: PermissionManager(readLive: { _ in nil })),
             defaults: store.defaults)
         #expect(kept === navigation)
     }
@@ -139,7 +140,9 @@ struct ModuleRegistryTests {
         let center = HotKeyCenter(registrar: hotKeys)
         let registry = ModuleRegistry(
             entries: entries,
-            context: ModuleContext(navigation: AppNavigation(), hotKeys: center, keyNames: .fake()),
+            context: ModuleContext(
+                navigation: AppNavigation(), hotKeys: center, keyNames: .fake(),
+                permissions: PermissionManager(readLive: { _ in nil })),
             defaults: store.defaults)
         let owner = ShortcutOwner(moduleID: "a", actionID: "left", name: "Left")
         center.set(KeyCombo(keyCode: 123, modifiers: [.control, .option]), for: owner) {}
