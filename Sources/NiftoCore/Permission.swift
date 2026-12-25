@@ -7,7 +7,7 @@ public enum Permission: String, CaseIterable, Sendable, Hashable, Identifiable {
     case accessibility
     /// Capture screen content (screenshots, window previews).
     case screenRecording
-    /// Capture audio from other apps (per-app volume).
+    /// Capture system sounds, the audio of other apps (Sound module).
     case audioCapture
 
     public var id: String { rawValue }

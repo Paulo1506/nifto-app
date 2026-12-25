@@ -29,7 +29,8 @@ final class ModuleRegistry {
     init(
         entries: [ModuleEntry],
         context: ModuleContext = ModuleContext(
-            navigation: AppNavigation(), hotKeys: HotKeyCenter(), keyNames: KeyNames()),
+            navigation: AppNavigation(), hotKeys: HotKeyCenter(), keyNames: KeyNames(),
+            permissions: PermissionManager()),
         defaults: UserDefaults = .standard,
         menuKeys: @escaping () -> Set<MenuKey> = { MainMenuKeys.read(NSApp.mainMenu) },
         keyCharacter: @escaping @MainActor (UInt32) -> String? = KeyNames.liveCharacter

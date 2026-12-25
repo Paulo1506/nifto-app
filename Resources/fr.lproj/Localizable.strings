@@ -44,12 +44,14 @@
 /* Permissions */
 "Accessibility" = "Accessibilité";
 "Screen Recording" = "Enregistrement de l’écran";
-"Audio Capture" = "Capture audio";
+"System Audio Recording" = "Enregistrement des sons du système";
 "Lets Nifto read and move the windows of other apps." = "Permet à Nifto de lire et déplacer les fenêtres des autres apps.";
 "Lets Nifto capture what is on screen, only when you ask for it." = "Permet à Nifto de capturer l’écran, uniquement quand vous le demandez.";
 "Lets Nifto adjust the sound of each app." = "Permet à Nifto de régler le son de chaque app.";
 "Used by: %@" = "Utilisée par : %@";
 "Granted" = "Accordée";
+"Not granted" = "Non accordée";
+"Not verified yet" = "Pas encore vérifiée";
 "Asked on first use" = "Demandée à la première utilisation";
 "Not needed yet" = "Pas encore nécessaire";
 

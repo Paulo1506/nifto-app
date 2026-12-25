@@ -8,15 +8,19 @@ import AppKit
 /// go through `applicationShouldTerminate`.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let navigation: AppNavigation
+    let permissions: PermissionManager
     let registry: ModuleRegistry
     private var isQuitting = false
 
     override init() {
         let navigation = AppNavigation()
         self.navigation = navigation
+        let permissions = PermissionManager()
+        self.permissions = permissions
         registry = ModuleRegistry(
             entries: ModuleCatalog.all,
-            context: ModuleContext(navigation: navigation, hotKeys: HotKeyCenter(), keyNames: KeyNames()))
+            context: ModuleContext(
+                navigation: navigation, hotKeys: HotKeyCenter(), keyNames: KeyNames(), permissions: permissions))
         super.init()
     }
 
