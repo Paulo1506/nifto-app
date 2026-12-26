@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import AppKit
-import ApplicationServices
 import CoreGraphics
 import NiftoCore
 import Observation
@@ -14,29 +13,49 @@ enum PermissionStatus: Equatable {
 }
 
 /// Reads the state of each permission and sends the user to System Settings.
-/// It never asks for a permission by itself: modules do, when they are turned on, and tell it with `markAsked(_:)`.
+/// It never asks for a permission by itself. A module that needs accessibility calls `askForAccessibility()`;
+/// for the other permissions, the module asks macOS and says so with `markAsked(_:)`.
 @Observable
 final class PermissionManager {
     private(set) var statuses: [Permission: PermissionStatus] = [:]
+    /// More precise than `status(.accessibility)`, which is `.granted` for partial access too.
+    private(set) var accessibility: AccessibilityAccess = .none
 
     @ObservationIgnored private let readLive: @MainActor (Permission) -> PermissionStatus?
+    @ObservationIgnored private let accessibilityReader: any AccessibilityReading
+    @ObservationIgnored private let openURL: (URL) -> Void
+    @ObservationIgnored private let notifications: NotificationCenter
     @ObservationIgnored private let defaults: UserDefaults
 
     /// `readLive` reads one permission, and answers `nil` when macOS gives no way to read it.
+    /// For accessibility, only the `accessibility` reader counts.
     init(
         readLive: @escaping @MainActor (Permission) -> PermissionStatus? = PermissionManager.liveStatus,
+        accessibility: any AccessibilityReading = LiveAccessibility(),
+        openURL: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) },
+        notifications: NotificationCenter = .default,
         defaults: UserDefaults = .standard
     ) {
         self.readLive = readLive
+        self.accessibilityReader = accessibility
+        self.openURL = openURL
+        self.notifications = notifications
         self.defaults = defaults
         refresh()
+        // The user may come back from System Settings, where a permission was changed.
+        notifications.addObserver(
+            self, selector: #selector(niftoBecameActive), name: NSApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    deinit {
+        notifications.removeObserver(self)
     }
 
     static func liveStatus(_ permission: Permission) -> PermissionStatus? {
         switch permission {
-        case .accessibility: AXIsProcessTrusted() ? .granted : .notGranted
         case .screenRecording: CGPreflightScreenCaptureAccess() ? .granted : .notGranted
-        case .audioCapture: nil
+        // Accessibility has its own reader, `AccessibilityReading`: yes or no cannot tell partial access.
+        case .accessibility, .audioCapture: nil
         }
     }
 
@@ -52,6 +71,12 @@ final class PermissionManager {
         for permission in Permission.allCases {
             if let status = readLive(permission) { current[permission] = status }
         }
+        accessibility = accessibilityReader.read()
+        current[.accessibility] =
+            switch accessibility {
+            case .full, .partial: .granted
+            case .none: .notGranted
+            }
         if current != statuses { statuses = current }
     }
 
@@ -75,17 +100,33 @@ final class PermissionManager {
         "permissions.\(permission.rawValue).asked"
     }
 
-    /// Re-reads states every 2 seconds until the calling task is cancelled
+    /// Asks macOS for accessibility, then opens its page in System Settings.
+    ///
+    /// The page opens every time: macOS does not say whether it showed its alert.
+    func askForAccessibility() {
+        markAsked(.accessibility)
+        accessibilityReader.prompt()
+        openSystemSettings(for: .accessibility)
+    }
+
+    /// True when this build loses accessibility at each code change, although its switch stays on.
+    var isAdHocBuild: Bool { accessibilityReader.isAdHocBuild }
+
+    /// Re-reads states at each `interval` until the calling task is cancelled
     /// (use it in a view's `.task`).
-    func watch() async {
+    func watch(every interval: Duration = .seconds(2)) async {
         while !Task.isCancelled {
             refresh()
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: interval)
         }
     }
 
     func openSystemSettings(for permission: Permission) {
-        NSWorkspace.shared.open(permission.settingsURL)
+        openURL(permission.settingsURL)
+    }
+
+    @objc private func niftoBecameActive() {
+        refresh()
     }
 }
 
