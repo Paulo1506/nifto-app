@@ -14,16 +14,21 @@ enum PermissionStatus: Equatable {
 }
 
 /// Reads the state of each permission and sends the user to System Settings.
-/// It never asks for a permission by itself: modules do, when they are turned on.
+/// It never asks for a permission by itself: modules do, when they are turned on, and tell it with `markAsked(_:)`.
 @Observable
 final class PermissionManager {
     private(set) var statuses: [Permission: PermissionStatus] = [:]
 
     @ObservationIgnored private let readLive: @MainActor (Permission) -> PermissionStatus?
+    @ObservationIgnored private let defaults: UserDefaults
 
     /// `readLive` reads one permission, and answers `nil` when macOS gives no way to read it.
-    init(readLive: @escaping @MainActor (Permission) -> PermissionStatus? = PermissionManager.liveStatus) {
+    init(
+        readLive: @escaping @MainActor (Permission) -> PermissionStatus? = PermissionManager.liveStatus,
+        defaults: UserDefaults = .standard
+    ) {
         self.readLive = readLive
+        self.defaults = defaults
         refresh()
     }
 
@@ -53,6 +58,21 @@ final class PermissionManager {
     /// Called by the module that can prove the state of a permission macOS gives no way to read.
     func report(_ status: PermissionStatus, for permission: Permission) {
         statuses[permission] = status
+    }
+
+    /// True once a module asked macOS for this permission; kept across launches.
+    /// Not observed: a module reads it when it refreshes its own state.
+    func wasAsked(_ permission: Permission) -> Bool {
+        defaults.bool(forKey: Self.askedKey(permission))
+    }
+
+    /// Called by the module right before it asks macOS.
+    func markAsked(_ permission: Permission) {
+        defaults.set(true, forKey: Self.askedKey(permission))
+    }
+
+    private static func askedKey(_ permission: Permission) -> String {
+        "permissions.\(permission.rawValue).asked"
     }
 
     /// Re-reads states every 2 seconds until the calling task is cancelled
