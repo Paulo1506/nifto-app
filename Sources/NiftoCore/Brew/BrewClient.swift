@@ -188,6 +188,14 @@ public struct BrewClient: Sendable {
         return hidden
     }
 
+    /// The Brewfile text of this Mac (`brew bundle dump`, about 0.8 s): formulae, casks and sources only.
+    ///
+    /// A source's address may hold a password or a token: pass the text through
+    /// `BrewfileExport.withoutCredentials(_:)` before it is shown, logged or saved.
+    public func dumpBrewfile() async throws -> String {
+        try await run(["bundle", "dump", "--file=-", "--formula", "--cask", "--tap"]).standardOutput
+    }
+
     public func outdatedPackages() async throws -> [BrewOutdatedPackage] {
         let output = try await run(["outdated", "--json=v2"]).standardOutput
         return try BrewParser.outdatedPackages(from: Data(output.utf8))
