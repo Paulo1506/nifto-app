@@ -2,6 +2,7 @@
 
 import Foundation
 import NiftoCore
+import NiftoTestSupport
 import Testing
 
 @testable import Nifto
@@ -9,6 +10,15 @@ import Testing
 @MainActor
 @Suite("Permission")
 struct PermissionTests {
+    /// A fresh, empty defaults domain per test, deleted after it.
+    private let store: TemporaryDefaults
+
+    init() throws { store = try TemporaryDefaults() }
+
+    private func makeManager() -> PermissionManager {
+        PermissionManager(readLive: { _ in nil }, defaults: store.defaults)
+    }
+
     /// What macOS answers, changed by the test.
     private final class LiveStates {
         var statuses: [Permission: PermissionStatus] = [:]
@@ -72,6 +82,31 @@ struct PermissionTests {
         for permission in [Permission.accessibility, .screenRecording] {
             #expect(PermissionDisplay(permission, status: status, isNeeded: isNeeded) == expected, "\(permission)")
         }
+    }
+
+    @Test(arguments: Permission.allCases)
+    func neverAskedByDefault(_ permission: Permission) {
+        #expect(!makeManager().wasAsked(permission))
+    }
+
+    @Test func askedIsPerPermission() {
+        let permissions = makeManager()
+        permissions.markAsked(.screenRecording)
+        #expect(permissions.wasAsked(.screenRecording))
+        #expect(!permissions.wasAsked(.accessibility))
+        #expect(!permissions.wasAsked(.audioCapture))
+    }
+
+    /// A new manager on the same defaults stands for the next launch.
+    @Test func askedSurvivesANewManager() {
+        makeManager().markAsked(.screenRecording)
+        #expect(makeManager().wasAsked(.screenRecording))
+    }
+
+    /// The key is saved on the user's Mac: changing it would forget what was asked.
+    @Test func askedKeyText() {
+        makeManager().markAsked(.screenRecording)
+        #expect(store.defaults.bool(forKey: "permissions.screenRecording.asked"))
     }
 
     /// Each permission opens its own pane of Privacy & Security: the anchors are easy to mistype.
