@@ -12,13 +12,19 @@ public struct BrewEnvSettings: Sendable, Equatable {
     /// terminal, and only lists it without one (`bundle/subcommand/install.rb:46-53`,
     /// `bundle/subcommand/cleanup.rb:233-243`, `ask.rb:11-16`, Homebrew 7.0.21).
     public let bundleCleanupForced: Bool
+    /// `HOMEBREW_NO_INSTALL_FROM_API`: `brew update` leaves the catalogue alone, so its date no longer says when
+    /// Homebrew was updated (`cmd/update.sh:1086-1124`, Homebrew 7.0.22).
+    public let noInstallFromAPI: Bool
 
     public static let none = Self(noRequireTapTrust: false, noAutoUpdate: false, bundleCleanupForced: false)
 
-    public init(noRequireTapTrust: Bool, noAutoUpdate: Bool, bundleCleanupForced: Bool) {
+    public init(
+        noRequireTapTrust: Bool, noAutoUpdate: Bool, bundleCleanupForced: Bool, noInstallFromAPI: Bool = false
+    ) {
         self.noRequireTapTrust = noRequireTapTrust
         self.noAutoUpdate = noAutoUpdate
         self.bundleCleanupForced = bundleCleanupForced
+        self.noInstallFromAPI = noInstallFromAPI
     }
 }
 
@@ -33,6 +39,7 @@ extension BrewParser {
             noRequireTapTrust: isSet("HOMEBREW_NO_REQUIRE_TAP_TRUST"),
             noAutoUpdate: isSet("HOMEBREW_NO_AUTO_UPDATE"),
             bundleCleanupForced: isSet("HOMEBREW_BUNDLE_FORCE_INSTALL_CLEANUP")
-                || isSet("HOMEBREW_BUNDLE_INSTALL_CLEANUP"))
+                || isSet("HOMEBREW_BUNDLE_INSTALL_CLEANUP"),
+            noInstallFromAPI: isSet("HOMEBREW_NO_INSTALL_FROM_API"))
     }
 }

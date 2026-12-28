@@ -42,7 +42,7 @@ final class HomebrewModule: NiftoModule {
     private(set) var hidden: [BrewHiddenPackage] = []
     var outdated: [BrewOutdatedPackage] { updates.packages }
     /// When brew last had a fresh catalogue, updated by Nifto or in Terminal.
-    private(set) var lastUpdate: Date?
+    var lastUpdate: Date?
     /// What the last search that ended found: the names, and the details of those not installed.
     private(set) var searchResults: SearchResults?
     /// The search asked for, which may still run while `searchResults` shows an older one.
@@ -58,9 +58,9 @@ final class HomebrewModule: NiftoModule {
     /// What removing a source would do, shown for confirmation. `nil`: nothing to confirm.
     var sourceRemoval: SourceRemoval?
     /// Homebrew's analytics setting, read when Settings › Homebrew shows.
-    private(set) var analytics: AnalyticsSetting = .notLoaded
+    var analytics: AnalyticsSetting = .notLoaded
     /// The last change asked in Settings did not happen: brew failed, or read back otherwise.
-    private(set) var analyticsChangeFailed = false
+    var analyticsChangeFailed = false
 
     /// Number of read operations in progress (several can overlap).
     private var loadingCount = 0
@@ -80,17 +80,35 @@ final class HomebrewModule: NiftoModule {
     @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var reloadTask: Task<Void, Never>?
     @ObservationIgnored private var searchTask: Task<Void, Never>?
-    @ObservationIgnored private var analyticsLoad: Task<Void, Never>?
+    @ObservationIgnored var analyticsLoad: Task<Void, Never>?
+    /// The loop of the automatic check and what wakes it. Not in `tasks`: they never end by themselves, and
+    /// `waitUntilIdle()` would wait for them.
+    @ObservationIgnored private var checkTasks: [Task<Void, Never>] = []
+
+    // MARK: Automatic check
+
+    @ObservationIgnored let checkConditions: AutomaticCheckConditions
+    /// When this module started, with Nifto or later: the first check leaves it time to read the packages.
+    @ObservationIgnored let launchedAt: Date
+    @ObservationIgnored var checkRecord: AutomaticCheckRecord
+    /// When the last check gave way to a command of the user.
+    @ObservationIgnored var checkPostponedAt: Date?
 
     /// The registry creates the module only once `requirement()` found brew, so the client is
     /// always there. Were brew removed in between, its commands would fail with a clear error.
     convenience init() {
         let fallback = BrewClient(executable: URL(filePath: BrewClient.knownLocations[0]))
-        self.init(client: BrewClient.locate() ?? fallback)
+        self.init(client: BrewClient.locate() ?? fallback, defaults: .standard)
     }
 
-    init(client: BrewClient) {
+    init(
+        client: BrewClient, defaults: UserDefaults,
+        checkConditions: AutomaticCheckConditions = AutomaticCheckConditions(), launchedAt: Date = .now
+    ) {
         self.client = client
+        self.checkConditions = checkConditions
+        self.launchedAt = launchedAt
+        self.checkRecord = AutomaticCheckRecord(defaults: defaults)
         self.session = BrewSession(client: client)
         self.services = ServicesStore(client: client, session: session)
         self.taps = TapsStore(client: client)
@@ -101,13 +119,15 @@ final class HomebrewModule: NiftoModule {
 
     func start() {
         reload()
+        checkTasks = startAutomaticCheck()
     }
 
     /// Cancels every running action, the reload included (`performReload` passes the
     /// cancellation on). Each task removes itself from `tasks` once it has actually ended (its
     /// brew process terminated), not before.
     func stop() {
-        for task in tasks.values { task.cancel() }
+        for task in checkTasks + tasks.values { task.cancel() }
+        checkTasks = []
         searchTask = nil
     }
 
@@ -243,31 +263,6 @@ final class HomebrewModule: NiftoModule {
         }
     }
 
-    /// Reads Homebrew's analytics setting (two quick reads, no network). A new read replaces
-    /// one still running, so an older answer never lands last.
-    func loadAnalytics() {
-        analyticsLoad?.cancel()
-        analyticsLoad = launch { await $0.performLoadAnalytics() }
-    }
-
-    /// The new state shows at once; what stays is what brew reports afterwards (its exit code
-    /// alone proves nothing: it skips the write without its git config).
-    func setAnalytics(_ enabled: Bool) {
-        guard canChangeAnalytics else { return }
-        analyticsLoad?.cancel()
-        let asked: BrewAnalytics = enabled ? .on : .off
-        analytics = .loaded(asked)
-        analyticsChangeFailed = false
-        launch { module in
-            // Refused (another command started meanwhile): nothing ran, so nothing reloaded it.
-            if case .refused? = await module.perform([.analytics(enabled: enabled)]) {
-                await module.performLoadAnalytics()
-            }
-            guard !Task.isCancelled else { return }
-            module.analyticsChangeFailed = module.analytics != .loaded(asked)
-        }
-    }
-
     // MARK: Helpers
 
     /// Runs the commands one after the other through the session, stopping at the first one
@@ -302,7 +297,7 @@ final class HomebrewModule: NiftoModule {
     /// first shows): it runs brew four times, in parallel. The sources are read again only
     /// once a view asked for them, or after a command about them (`sourcesChanged`), whose result is
     /// checked on that read.
-    private func refresh(_ areas: BrewArea, sourcesChanged: Bool) async {
+    func refresh(_ areas: BrewArea, sourcesChanged: Bool) async {
         if areas.contains(.homebrew) { brewVersion = nil }
         let readsSources = areas.contains(.taps) && (taps.wasRead || sourcesChanged)
         // Counted as loading: a command started before the check of this one could make it wrong.
@@ -388,7 +383,7 @@ extension HomebrewModule {
     /// Cancels any reload already in progress and starts a new one, so the result always
     /// reflects the latest changes (e.g. right after an upgrade). Cancelling the caller
     /// (`stop()`) cancels the reload too: awaiting a task does not pass cancellation on by itself.
-    private func performReload() async {
+    func performReload() async {
         reloadTask?.cancel()
         let task = Task { await self.loadPackages() }
         reloadTask = task
@@ -403,6 +398,7 @@ extension HomebrewModule {
     }
 
     private func loadPackages() async {
+        async let settings = client.envSettings()
         await whileLoading {
             do {
                 try await readPackages()
@@ -413,9 +409,9 @@ extension HomebrewModule {
             }
         }
         // Even when no package could be read, unless this reload was cancelled: replaced by a newer one, or module off.
-        let cache = await client.cacheFolder()
+        let date = await client.lastSuccessfulUpdate(settings: try? await settings)
         guard !Task.isCancelled else { return }
-        lastUpdate = BrewFreshness.lastSuccessfulUpdate(cacheFolder: cache, repositories: client.repositories)
+        lastUpdate = date
     }
 
     private func readPackages() async throws {
@@ -473,14 +469,6 @@ extension HomebrewModule {
         defer { isPreparingUninstall = false }
         guard let plan = await planUninstall(packages) else { return }
         uninstallPlan = plan
-    }
-
-    /// Quiet on failure: Settings says it could not be read; the rest of the module works on.
-    private func performLoadAnalytics() async {
-        let read = try? await client.analytics()
-        // `try?` also swallows a cancellation: a module turned off writes nothing.
-        guard !Task.isCancelled else { return }
-        analytics = read.map(AnalyticsSetting.loaded) ?? .unreadable
     }
 
     private func performPreviewCleanup() async {

@@ -20,6 +20,15 @@ public enum BrewFreshness {
             ?? repositories.lazy.compactMap { date(of: $0.appending(path: ".git/FETCH_HEAD")) }.first
     }
 
+    /// Whether the date of the last update moved. After an exit code 0, it proves that the update worked; after a
+    /// failure, only that the catalogue may be new (`lastSuccessfulUpdate` says when each date moves). A date in the
+    /// future counts as none, for a Mac whose clock was moved back.
+    public static func hasMoved(from before: Date?, to after: Date?, now: Date) -> Bool {
+        guard let after, after <= now else { return false }
+        guard let before, before <= now else { return true }
+        return after > before
+    }
+
     /// Every file in this folder and its subfolders; empty when it does not exist.
     private static func files(in folder: URL) -> [URL] {
         let enumerator = FileManager.default.enumerator(
@@ -42,6 +51,14 @@ extension BrewClient {
         guard let output = try? await run(["--cache"]).standardOutput else { return nil }
         let path = output.trimmingCharacters(in: .whitespacesAndNewlines)
         return path.hasPrefix("/") ? URL(filePath: path) : nil
+    }
+
+    /// When Homebrew was last updated (`BrewFreshness.lastSuccessfulUpdate`). `settings`: `nil` when they could not be
+    /// read.
+    public func lastSuccessfulUpdate(settings: BrewEnvSettings?) async -> Date? {
+        let usesAPI = settings?.noInstallFromAPI != true
+        let cache = usesAPI ? await cacheFolder() : nil
+        return BrewFreshness.lastSuccessfulUpdate(cacheFolder: cache, repositories: repositories)
     }
 
     /// Where Homebrew's git repository may be: the prefix on Apple Silicon, `<prefix>/Homebrew` on Intel.

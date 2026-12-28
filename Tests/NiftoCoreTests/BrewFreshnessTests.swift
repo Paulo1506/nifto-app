@@ -82,6 +82,47 @@ final class BrewFreshnessTests {
         #expect(lastUpdate(cache: cache) == Self.older)
     }
 
+    /// The catalogue stays from when the API was used, and no update moves its date any more.
+    @Test func withoutTheAPIGitDatesTheUpdate() async throws {
+        try write(Self.catalogue, Self.older)
+        try write("prefix/.git/FETCH_HEAD", Self.newer)
+        let bin = folder.appending(path: "prefix/bin")
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        let brew = try FakeBrew(
+            """
+            case "$1" in
+            config) echo 'HOMEBREW_NO_INSTALL_FROM_API: set' ;;
+            --cache) echo '\(folder.appending(path: "cache").path)' ;;
+            esac
+            """)
+        // Where the client is says where the repository is.
+        let link = bin.appending(path: "brew")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: brew.url)
+        let client = BrewClient(executable: link)
+
+        let settings = try await client.envSettings()
+
+        #expect(await client.lastSuccessfulUpdate(settings: settings) == Self.newer)
+        #expect(await client.lastSuccessfulUpdate(settings: BrewEnvSettings.none) == Self.older)
+        #expect(await client.lastSuccessfulUpdate(settings: nil) == Self.older)
+        withExtendedLifetime(brew) {}
+    }
+
+    @Test func onlyANewerDateProvesTheUpdate() {
+        let now = Self.newer
+        #expect(BrewFreshness.hasMoved(from: Self.older, to: Self.older + 1, now: now))
+        #expect(BrewFreshness.hasMoved(from: nil, to: Self.older, now: now))
+        #expect(!BrewFreshness.hasMoved(from: Self.older, to: Self.older, now: now))
+        #expect(!BrewFreshness.hasMoved(from: Self.older, to: nil, now: now))
+    }
+
+    /// After the clock was moved back, an update dates the catalogue earlier than it was.
+    @Test func theProofIgnoresADateInTheFuture() {
+        let now = Self.older
+        #expect(BrewFreshness.hasMoved(from: now + 86_400, to: now - 1, now: now))
+        #expect(!BrewFreshness.hasMoved(from: now - 1, to: now + 86_400, now: now))
+    }
+
     @Test func nothingMeansNeverUpdated() {
         #expect(lastUpdate() == nil)
     }
