@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/// What a key press does while the user records a shortcut.
 public enum RecorderOutcome: Equatable, Sendable {
     case accepted(KeyCombo)
-    /// Stop recording and keep the current shortcut.
     case cancel
-    /// Remove the current shortcut.
     case clear
-    /// Move to the next field, or to the previous one with ⇧.
     case passFocus
     case refused(Refusal)
 
@@ -19,15 +15,12 @@ public enum RecorderOutcome: Equatable, Sendable {
     }
 }
 
-/// Decides which key presses can become a shortcut.
 public enum ShortcutRecorderRules {
     // Virtual key codes, from HIToolbox's `Events.h` (`kVK_Escape`, `kVK_Delete`, `kVK_Tab`).
     private static let escape: UInt32 = 53
     private static let delete: UInt32 = 51
     private static let tab: UInt32 = 48
 
-    /// What `press` does while recording a shortcut for `owner`. When several refusals apply, Nifto's menu
-    /// comes first, then macOS, then the other actions in `taken`.
     public static func evaluate(
         _ press: KeyCombo, recordingFor owner: ShortcutOwner, taken: [ShortcutOwner: KeyCombo],
         macOSTaken: Set<KeyCombo>, niftoMenuTaken: Set<KeyCombo>

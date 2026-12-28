@@ -2,20 +2,15 @@
 
 import Foundation
 
-/// What the schedule needs to know to decide on the automatic check.
 public struct BrewCheckClock: Sendable {
     public var now: Date
     public var launchedAt: Date
     public var wokeAt: Date?
-    /// When Homebrew was last updated, by Nifto or in Terminal.
     public var lastSuccess: Date?
-    /// The last check that worked or failed; one that gave way to the user is not kept.
     public var lastAttempt: Date?
-    /// Failures in a row.
+    /// In a row.
     public var failureCount: Int
-    /// The last attempt found another brew updating Homebrew.
     public var lastWasBusy: Bool
-    /// When a check gave way to a command of the user.
     public var postponedAt: Date?
     public var enabled: Bool
     public var lowPower: Bool
@@ -41,8 +36,6 @@ public struct BrewCheckClock: Sendable {
         self.offline = offline
     }
 
-    /// Whether Homebrew was not updated since the last attempt, in Terminal for example. If it was, the failures before
-    /// count no more.
     public var isLastAttemptNewest: Bool {
         guard let lastAttempt = past(lastAttempt) else { return false }
         return lastAttempt > past(lastSuccess) ?? .distantPast
@@ -53,7 +46,6 @@ public struct BrewCheckClock: Sendable {
 }
 
 public enum BrewCheckDecision: Sendable, Equatable {
-    /// Why no check starts, even when one is due.
     public enum Deferral: Sendable { case lowPower, lowData, offline }
 
     case off
@@ -62,10 +54,8 @@ public enum BrewCheckDecision: Sendable, Equatable {
     case runNow
 }
 
-/// Decides when the automatic check of Homebrew runs: once a day, sooner after a failure.
 public enum BrewCheckSchedule {
     public static let interval: TimeInterval = 86_400
-    /// How long to wait after the first failure in a row, the second… The last one is for all those that follow.
     static let backoff: [TimeInterval] = [120, 600, 1_800, 7_200, 86_400]
     static let busyDelay: TimeInterval = 1_800
     static let postponement: TimeInterval = 600
@@ -90,7 +80,6 @@ public enum BrewCheckSchedule {
         return .wait(until: date)
     }
 
-    /// `nil`: at once.
     private static func dueDate(_ clock: BrewCheckClock, every interval: TimeInterval) -> Date? {
         if clock.isLastAttemptNewest, let lastAttempt = clock.lastAttempt {
             if clock.lastWasBusy { return lastAttempt + busyDelay }

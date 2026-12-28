@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/// The modifier keys a shortcut can use. The raw value is stored in the settings: a bit never changes meaning.
+/// The raw value is stored in the settings: a bit never changes meaning.
 public struct KeyModifiers: OptionSet, Hashable, Sendable {
     public let rawValue: UInt8
 
@@ -16,9 +16,8 @@ public struct KeyModifiers: OptionSet, Hashable, Sendable {
     fileprivate static let all: Self = [.control, .option, .shift, .command]
 }
 
-/// A key pressed with its modifiers.
 public struct KeyCombo: Hashable, Sendable {
-    /// The macOS virtual key code: a position on the keyboard, not a character.
+    /// A position on the keyboard, not a character.
     public let keyCode: UInt32
     public let modifiers: KeyModifiers
 
@@ -28,12 +27,10 @@ public struct KeyCombo: Hashable, Sendable {
     }
 }
 
-/// What the settings hold for an action's shortcut. With nothing stored, the action has its default shortcut.
 public enum StoredShortcut: Equatable, Sendable {
-    /// The user removed the shortcut. Stored, so the default does not come back.
+    /// Stored too, or the default shortcut would come back.
     case cleared
     case combo(KeyCombo)
-    /// Damaged, or written by a later version. The caller uses the default and logs it.
     case unreadable
 
     private static let clearedString = "none"
@@ -57,7 +54,6 @@ public enum StoredShortcut: Equatable, Sendable {
         self = .combo(KeyCombo(keyCode: keyCode, modifiers: modifiers))
     }
 
-    /// `nil` for `.unreadable`, which is never written.
     public var storageString: String? {
         switch self {
         case .cleared: Self.clearedString
@@ -66,7 +62,6 @@ public enum StoredShortcut: Equatable, Sendable {
         }
     }
 
-    /// The settings key of an action's shortcut.
     public static func key(moduleID: String, actionID: String) -> String {
         "\(moduleID).shortcut.\(actionID)"
     }

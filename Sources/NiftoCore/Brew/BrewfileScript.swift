@@ -1,14 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/// The Ruby script that reads a Brewfile without running it.
-///
-/// Prism is the parser of Ruby itself: it gives the tree of a file and runs nothing. brew reads a Brewfile with it too,
-/// to remove an entry (`bundle/remover.rb:34`, Homebrew 7.0.22).
+/// Prism only parses the file: nothing in it is run.
 enum BrewfileScript {
-    /// Takes the path of the file, and prints a `BrewfileSyntax` as JSON.
-    ///
-    /// A statement with no `call` is any other Ruby code. Only the direct statements of the file are described: what is
-    /// inside a block or a condition belongs to its statement.
     static let source = #"""
         require "prism"
         require "json"
@@ -108,7 +101,6 @@ enum BrewfileScript {
         """#
 }
 
-/// What the script answers.
 enum BrewfileSyntax: Decodable {
     case otherEncoding
     case invalidRuby(line: Int)
@@ -116,9 +108,7 @@ enum BrewfileSyntax: Decodable {
     case statements(list: [BrewfileStatement])
 }
 
-/// A direct statement of the file.
 struct BrewfileStatement: Decodable {
-    /// `NAME "text", key: value if TEST`
     struct Call: Decodable {
         let name: String
         let texts: [String]
@@ -132,13 +122,10 @@ struct BrewfileStatement: Decodable {
     }
 
     struct Condition: Decodable {
-        /// As written in the file.
         let test: String
         let isUnless: Bool
     }
 
-    /// The first one, starting at 1.
     let line: Int
-    /// Nil for any other Ruby code.
     let call: Call?
 }

@@ -3,11 +3,9 @@
 import CoreGraphics
 import Foundation
 
-/// A screen connected now.
 public struct LiveScreen: Equatable, Sendable {
-    /// `nil` when macOS gave no identifier for it.
     public let uuid: String?
-    /// The part of the screen without the menu bar and the Dock, in the space of `ZoneFrame`.
+    /// Its origin is the top-left corner of the screen with the menu bar, y growing down.
     public let visibleFrame: CGRect
 
     public init(uuid: String?, visibleFrame: CGRect) {
@@ -16,10 +14,9 @@ public struct LiveScreen: Equatable, Sendable {
     }
 }
 
-/// Finds where a saved window goes on the screens connected now.
 enum ScreenResolver {
 
-    /// The frame to give `window`. The first of `screens` is the one with the menu bar.
+    /// The first of `screens` is the one with the menu bar.
     static func frame(of window: SavedWindow, on screens: [LiveScreen]) -> CGRect {
         guard let main = screens.first else { return window.frame }
         let saved = window.screenFrame
@@ -28,7 +25,7 @@ enum ScreenResolver {
 
         // An empty area has no fractions to keep: dividing by its size gives infinite numbers.
         guard !saved.isEmpty else { return FrameFit.keepInside(window.frame, visible: visible) }
-        // Nothing changed: the frame is not even rounded.
+        // Unchanged: the frame is not even rounded.
         guard visible != saved else { return window.frame }
 
         let moved = ScreenMove.relative(window.frame, from: saved, to: visible)
@@ -37,7 +34,7 @@ enum ScreenResolver {
     }
 
     /// The screen with the saved identifier, or else one of the same size, in case it is the same
-    /// screen under a new identifier.
+    /// screen under a new one.
     private static func screen(of window: SavedWindow, in screens: [LiveScreen]) -> LiveScreen? {
         let saved = window.screenFrame
         // Two unknown identifiers are equal in Swift (`nil == nil`), but say nothing about the screens.
@@ -46,7 +43,6 @@ enum ScreenResolver {
         return closest(to: saved, in: sameUUID) ?? closest(to: saved, in: sameSize)
     }
 
-    /// Of several screens with the same identifier or size, the one nearest to the saved place.
     private static func closest(to saved: CGRect, in screens: [LiveScreen]) -> LiveScreen? {
         func distance(_ screen: LiveScreen) -> CGFloat {
             hypot(screen.visibleFrame.minX - saved.minX, screen.visibleFrame.minY - saved.minY)
