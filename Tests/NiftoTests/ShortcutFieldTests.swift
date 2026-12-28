@@ -45,7 +45,7 @@ private final class FakeKeyWindow: NSWindow {
 /// The field in a window that is never shown, with events made by the test.
 @MainActor
 @Suite("ShortcutField", .serialized)
-struct ShortcutFieldTests {
+final class ShortcutFieldTests {
     private let fixture = RecordingFixture()
     private let shown: Shown
     private let recording: ShortcutRecording
@@ -72,6 +72,11 @@ struct ShortcutFieldTests {
         try #require(fields.count == 2)
         (field, secondField) = (fields[0], fields[1])
     }
+
+    /// Swift Testing can release the suite off the main thread. The window is then destroyed later, on the main thread,
+    /// and a weak reference taken to it in between stops the process. Isolated, it stays alive until the main thread
+    /// releases it.
+    isolated deinit {}
 
     private static func all<Found: NSView>(_ type: Found.Type, in view: NSView) -> [Found] {
         if let found = view as? Found { return [found] }
