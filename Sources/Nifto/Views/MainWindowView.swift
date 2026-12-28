@@ -2,11 +2,6 @@
 
 import SwiftUI
 
-/// The main window: the sidebar lists the modules that are on, the detail shows the
-/// selected module's screen.
-///
-/// Navigation lives in the sidebar (HIG: sidebars are for navigation), one row per module,
-/// so the list stays short as modules are added. The toolbar holds only actions.
 struct MainWindowView: View {
     @Environment(ModuleRegistry.self) private var registry
     @Environment(\.openWindow) private var openWindow

@@ -4,7 +4,6 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// Window Layout module: what its page shows, kept while the module is on.
 @Observable
 final class WindowLayoutModule: NiftoModule {
 

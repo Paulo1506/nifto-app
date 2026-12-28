@@ -3,10 +3,8 @@
 import NiftoCore
 import SwiftUI
 
-/// One permission: its state, which modules use it, and a way to fix it.
 struct PermissionRow: View {
     let permission: Permission
-    /// Compact layout for the menu bar panel.
     var compact = false
 
     @Environment(ModuleRegistry.self) private var registry

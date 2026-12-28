@@ -12,9 +12,6 @@ enum PermissionStatus: Equatable {
     case unknown
 }
 
-/// Reads the state of each permission and sends the user to System Settings.
-/// It never asks for a permission by itself. A module that needs accessibility calls `askForAccessibility()`;
-/// for the other permissions, the module asks macOS and says so with `markAsked(_:)`.
 @Observable
 final class PermissionManager {
     private(set) var statuses: [Permission: PermissionStatus] = [:]
@@ -27,7 +24,6 @@ final class PermissionManager {
     @ObservationIgnored private let notifications: NotificationCenter
     @ObservationIgnored private let defaults: UserDefaults
 
-    /// `readLive` reads one permission, and answers `nil` when macOS gives no way to read it.
     /// For accessibility, only the `accessibility` reader counts.
     init(
         readLive: @escaping @MainActor (Permission) -> PermissionStatus? = PermissionManager.liveStatus,
@@ -54,7 +50,7 @@ final class PermissionManager {
     static func liveStatus(_ permission: Permission) -> PermissionStatus? {
         switch permission {
         case .screenRecording: CGPreflightScreenCaptureAccess() ? .granted : .notGranted
-        // Accessibility has its own reader, `AccessibilityReading`: yes or no cannot tell partial access.
+        // Accessibility has its own reader: yes or no cannot tell partial access.
         case .accessibility, .audioCapture: nil
         }
     }
@@ -63,8 +59,7 @@ final class PermissionManager {
         statuses[permission] ?? .unknown
     }
 
-    /// Reads the current states. Call it periodically while permissions are visible,
-    /// since macOS does not notify apps when the user changes them.
+    /// Call it periodically while permissions are visible, since macOS does not notify apps when the user changes them.
     /// A permission macOS gives no way to read keeps its last report.
     func refresh() {
         var current = statuses
@@ -80,18 +75,16 @@ final class PermissionManager {
         if current != statuses { statuses = current }
     }
 
-    /// Called by the module that can prove the state of a permission macOS gives no way to read.
     func report(_ status: PermissionStatus, for permission: Permission) {
         statuses[permission] = status
     }
 
-    /// True once a module asked macOS for this permission; kept across launches.
-    /// Not observed: a module reads it when it refreshes its own state.
+    /// Not observed: a view that reads it is not drawn again when it changes.
     func wasAsked(_ permission: Permission) -> Bool {
         defaults.bool(forKey: Self.askedKey(permission))
     }
 
-    /// Called by the module right before it asks macOS.
+    /// Only accessibility is asked for here: code that asks macOS for another permission calls this right before.
     func markAsked(_ permission: Permission) {
         defaults.set(true, forKey: Self.askedKey(permission))
     }
@@ -100,8 +93,6 @@ final class PermissionManager {
         "permissions.\(permission.rawValue).asked"
     }
 
-    /// Asks macOS for accessibility, then opens its page in System Settings.
-    ///
     /// The page opens every time: macOS does not say whether it showed its alert.
     func askForAccessibility() {
         markAsked(.accessibility)
@@ -109,11 +100,8 @@ final class PermissionManager {
         openSystemSettings(for: .accessibility)
     }
 
-    /// True when this build loses accessibility at each code change, although its switch stays on.
     var isAdHocBuild: Bool { accessibilityReader.isAdHocBuild }
 
-    /// Re-reads states at each `interval` until the calling task is cancelled
-    /// (use it in a view's `.task`).
     func watch(every interval: Duration = .seconds(2)) async {
         while !Task.isCancelled {
             refresh()
@@ -130,7 +118,6 @@ final class PermissionManager {
     }
 }
 
-/// What a permission's row shows, chosen without a view so that it is tested.
 enum PermissionDisplay: Equatable {
     case granted
     case openSettings
@@ -191,7 +178,6 @@ extension Permission {
             case .screenRecording: "Privacy_ScreenCapture"
             case .audioCapture: "Privacy_AudioCapture"
             }
-        // A constant URL: a typo would be a programmer error, caught by the unit test.
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") else {
             preconditionFailure("Invalid System Settings URL for \(self)")
         }

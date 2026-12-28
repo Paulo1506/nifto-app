@@ -3,7 +3,6 @@
 import NiftoCore
 import SwiftUI
 
-/// The small panel that opens from the menu bar icon.
 struct MenuBarContentView: View {
     @Environment(ModuleRegistry.self) private var registry
     @Environment(PermissionManager.self) private var permissions
@@ -101,13 +100,11 @@ private struct ModuleMenuRow: View {
         }
     }
 
-    /// Short live status from the module, whatever the module is.
     private var badge: String? {
         registry.module(entry.id)?.statusBadge
     }
 }
 
-/// "Soon" / "Later" capsule for modules that are not built yet.
 struct PlannedBadge: View {
     let expected: PlannedRelease
 

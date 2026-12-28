@@ -5,12 +5,9 @@ import Carbon.HIToolbox
 import NiftoCore
 import SwiftUI
 
-/// The field that shows an action's shortcut and records a new one, on a click or with the space bar.
-///
 /// In AppKit, because a key press in SwiftUI has no key code.
 struct ShortcutField: NSViewRepresentable {
     let recording: ShortcutRecording
-    /// The shortcut the action has now, `nil` for none.
     let combo: KeyCombo?
 
     func makeNSView(context: Context) -> RecorderNSView {
@@ -22,7 +19,6 @@ struct ShortcutField: NSViewRepresentable {
         view.show(recording, combo: combo)
     }
 
-    /// The width offered, never less than the text needs.
     func sizeThatFits(_ proposal: ProposedViewSize, nsView view: RecorderNSView, context: Context) -> CGSize? {
         let ideal = view.intrinsicContentSize
         guard let width = proposal.width, width.isFinite else { return ideal }
@@ -41,7 +37,6 @@ final class RecorderNSView: NSView {
     private let background = NSTextField()
     private let label = NSTextField(labelWithString: "")
     private let clearButton = NSButton()
-    /// Watches the clicks while listening.
     private var clickMonitor: Any?
 
     init(recording: ShortcutRecording) {
@@ -74,7 +69,6 @@ final class RecorderNSView: NSView {
         watchClicks(recording.state == .listening)
     }
 
-    /// Takes the keyboard, then listens.
     func beginRecording() {
         guard window?.makeFirstResponder(self) == true else { return }
         recording.start()

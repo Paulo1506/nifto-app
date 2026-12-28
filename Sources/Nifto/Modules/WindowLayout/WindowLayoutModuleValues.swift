@@ -3,7 +3,6 @@
 import Foundation
 import NiftoCore
 
-/// How the registry knows the module, apart from its state.
 extension WindowLayoutModule {
     static let descriptor = ModuleDescriptor(
         id: "window-layout",
@@ -15,7 +14,6 @@ extension WindowLayoutModule {
     )
 }
 
-/// The tabs of the module's page.
 enum WindowLayoutTab: Hashable {
     case quick
     case saved
