@@ -43,6 +43,19 @@ struct ZoneFrameTests {
         #expect(Set(Self.expectedFrames.map(\.0)) == Set(WindowZone.allCases))
     }
 
+    @Test(arguments: [
+        (WindowZone.left, CGPoint(x: 10, y: 20)), (.right, CGPoint(x: 80, y: 20)), (.top, CGPoint(x: 10, y: 20)),
+        (.bottom, CGPoint(x: 10, y: 170)), (.fill, CGPoint(x: 10, y: 20)), (.bottomRight, CGPoint(x: 80, y: 170)),
+        (.topRight, CGPoint(x: 80, y: 20)), (.firstThird, CGPoint(x: 10, y: 20)),
+        (.centerThird, CGPoint(x: 45, y: 20)), (.lastThird, CGPoint(x: 80, y: 20)),
+        (.leftTwoThirds, CGPoint(x: 10, y: 20)), (.rightTwoThirds, CGPoint(x: 80, y: 20)),
+    ])
+    func aSmallerWindowGoesToTheEdge(_ zone: WindowZone, _ origin: CGPoint) {
+        let area = CGRect(x: 10, y: 20, width: 100, height: 200)
+        #expect(ZoneFrame.origin(of: CGSize(width: 30, height: 50), in: area, zone: zone) == origin)
+        #expect(ZoneFrame.origin(of: CGSize(width: 130, height: 250), in: area, zone: zone) == area.origin)
+    }
+
     @Test func halvesShareOneMargin() {
         let left = frame(.left, in: Self.screen, margin: 20)
         let right = frame(.right, in: Self.screen, margin: 20)
