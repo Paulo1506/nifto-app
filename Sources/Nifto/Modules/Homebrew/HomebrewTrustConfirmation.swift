@@ -4,7 +4,6 @@ import Foundation
 import NiftoCore
 import SwiftUI
 
-/// What Nifto asks before it trusts, or stops trusting, a source or one of its packages.
 struct TrustQuestion: Identifiable {
     enum Act: Equatable {
         case trust(BrewTrustTarget)
@@ -14,12 +13,10 @@ struct TrustQuestion: Identifiable {
     let id: String
     let act: Act
     let title: LocalizedStringResource
-    /// One paragraph each.
     let messages: [LocalizedStringResource]
     let button: LocalizedStringResource
 
-    /// nil when there is nothing to trust: an official source, a brew that does not ask for trust, a row already
-    /// trusted. A source with only some packages trusted can still be trusted whole.
+    /// A source with only some packages trusted can still be trusted whole.
     static func trust(_ row: SourceRow, in sources: TapsStore.Sources) -> Self? {
         guard let subject = Subject(row, in: sources), !subject.list.trusts(subject.target, in: subject.tap)
         else { return nil }
@@ -54,10 +51,8 @@ struct TrustQuestion: Identifiable {
         }
     }
 
-    /// nil when there is nothing to stop. Also for a package trusted through its source: brew would go on trusting
-    /// it without its own entry, so only the source's row can stop that.
-    ///
-    /// `installed`: every package of the list, to name those of a source.
+    /// `nil` also for a package trusted through its source: brew would go on trusting it without its own entry
+    /// (Homebrew 7.0.21), so only the source's row can stop that.
     static func stopTrusting(
         _ row: SourceRow, in sources: TapsStore.Sources, installed: [BrewPackage]
     ) -> Self? {
@@ -79,9 +74,9 @@ struct TrustQuestion: Identifiable {
             messages: messages, button: "Stop Trusting")
     }
 
-    /// The source to name under Install, whose package brew adds to its trust list when it installs it. nil when
-    /// Nifto says nothing: an official source, a brew that does not ask for trust (it may still add the package to
-    /// its list), a package already trusted, or a source Nifto did not read.
+    /// The source to name under Install, whose package brew adds to its trust list when it installs it (Homebrew
+    /// 7.0.21). nil when Nifto says nothing: an official source, a brew that does not ask for trust (it may still add
+    /// the package to its list), a package already trusted, or a source Nifto did not read.
     static func installTrusts(_ package: BrewPackageRef, in sources: TapsStore.Sources?) -> String? {
         let kind: BrewTrustTarget.Kind =
             switch package.kind {
@@ -110,8 +105,7 @@ struct TrustQuestion: Identifiable {
             : "It stays installed, but Homebrew will hide it until you trust it again."
     }
 
-    /// Only what will change: none when nothing is installed from the source, nor trusted one by one.
-    /// brew hides the installed formulae of a source it does not trust, but still lists the casks.
+    /// brew hides the installed formulae of a source it does not trust, but still lists the casks (Homebrew 7.0.21).
     private static func sourceMessages(
         _ packages: [BrewPackage], removesEntries: Bool
     ) -> [LocalizedStringResource] {
@@ -132,7 +126,6 @@ struct TrustQuestion: Identifiable {
         return messages
     }
 
-    /// What a row or a package is about, when brew asks for trust there.
     private struct Subject {
         let tap: BrewTap
         let target: BrewTrustTarget
@@ -159,8 +152,8 @@ struct TrustQuestion: Identifiable {
     }
 }
 
-/// Asks a trust question. A sheet rather than an alert: an alert's plain button would be its default one, and
-/// Return must not answer before the text is read (HIG › Alerts › Buttons).
+/// A sheet rather than an alert: an alert's plain button would be its default one, and Return must not answer before
+/// the text is read (HIG › Alerts › Buttons).
 struct HomebrewTrustConfirmation: View {
     let model: HomebrewModule
     let question: TrustQuestion

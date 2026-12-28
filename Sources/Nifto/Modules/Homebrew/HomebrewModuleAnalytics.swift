@@ -2,18 +2,16 @@
 
 import NiftoCore
 
-/// Homebrew's analytics setting, read and changed from Settings › Homebrew.
 extension HomebrewModule {
 
-    /// Reads Homebrew's analytics setting (two quick reads, no network). A new read replaces
-    /// one still running, so an older answer never lands last.
+    /// A new read replaces one still running, so an older answer never lands last.
     func loadAnalytics() {
         analyticsLoad?.cancel()
         analyticsLoad = launch { await $0.performLoadAnalytics() }
     }
 
-    /// The new state shows at once; what stays is what brew reports afterwards (its exit code
-    /// alone proves nothing: it skips the write without its git config).
+    /// The choice shows at once, then what brew reports replaces it: its exit code alone proves nothing, it skips the
+    /// write without its git config (`settings.rb:31`, Homebrew 7.0.21).
     func setAnalytics(_ enabled: Bool) {
         guard canChangeAnalytics else { return }
         analyticsLoad?.cancel()
@@ -30,7 +28,6 @@ extension HomebrewModule {
         }
     }
 
-    /// Quiet on failure: Settings says it could not be read; the rest of the module works on.
     func performLoadAnalytics() async {
         let read = try? await client.analytics()
         // `try?` also swallows a cancellation: a module turned off writes nothing.

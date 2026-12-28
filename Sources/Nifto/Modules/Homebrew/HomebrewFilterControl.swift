@@ -3,8 +3,7 @@
 import AppKit
 import SwiftUI
 
-/// The list's filter, All, Updates or Services, each segment as wide as its text needs. SwiftUI's
-/// segmented picker makes them all as wide as the longest one: in French the last one went past the
+/// SwiftUI's segmented picker makes every segment as wide as the longest one: in French the last one went past the
 /// list's 280 pt and was cut.
 struct HomebrewFilterControl: NSViewRepresentable {
     @Binding var filter: HomebrewFilter
@@ -42,7 +41,6 @@ struct HomebrewFilterControl: NSViewRepresentable {
         }
     }
 
-    /// The width of the list, never more: a text too long for it ends with "…".
     func sizeThatFits(
         _ proposal: ProposedViewSize, nsView control: NSSegmentedControl, context: Context
     ) -> CGSize? {

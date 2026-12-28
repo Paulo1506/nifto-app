@@ -5,27 +5,15 @@ import NiftoCore
 import OSLog
 import Observation
 
-/// The one gate for the brew commands the user follows live: one at a time, one output log,
-/// one error message, one way to stop the running command.
-///
-/// A thin gate: it knows nothing about packages or lists and calls nobody back. The caller
-/// runs a `BrewWrite`, gets its `Outcome`, and reloads what the write changed. Reads
-/// (`brew info`, `brew outdated`…) do not go through it: brew's locks are per package, so
-/// they stay allowed while a command runs.
-///
-/// One command may also run in the background, without a trace on screen. The user never waits
-/// behind it: their command stops it first, or takes it over when it is the same one.
+/// Reads do not go through it: brew's locks are per package (Homebrew 7.0.21), so they stay allowed while a command
+/// runs.
 @Observable
 final class BrewSession {
 
-    /// How a command ended.
     enum Outcome {
         case succeeded(CommandResult)
-        /// brew failed; the error is in `errorMessage`.
         case failed
-        /// Stopped by `cancel()` or by cancelling the caller's task. Not an error.
         case cancelled
-        /// Not started: another command was running. Nothing changed.
         case refused
 
         /// brew may have started, so it may have changed something, even if it did not finish.
@@ -44,7 +32,6 @@ final class BrewSession {
     enum State {
         case idle
         case running(BrewWrite)
-        /// A stop was asked and brew has not ended yet: it may take a few seconds to clean up.
         case stopping(BrewWrite)
     }
 
@@ -52,7 +39,6 @@ final class BrewSession {
     private(set) var errorMessage: String?
     private(set) var output = OutputLog()
 
-    /// The command running right now, stopping or not. `nil` when none.
     var runningWrite: BrewWrite? {
         switch state {
         case .idle: nil
@@ -66,7 +52,6 @@ final class BrewSession {
         if case .stopping = state { true } else { false }
     }
 
-    /// The running command, as typed in Terminal.
     var runningCommand: String? { runningWrite?.commandLine }
 
     /// The running brew process, so `cancel()` can stop it without cancelling the caller,
@@ -76,9 +61,7 @@ final class BrewSession {
         self?.output.append(text)
     }
 
-    /// The command running in the background. `nil` when none.
     private var background: BackgroundRun?
-    /// Its output, not shown: its end explains a failure, and all of it goes to `output` when the user joins.
     @ObservationIgnored private var backgroundLog = OutputLog()
 
     private static let logger = Logger(subsystem: "io.github.paulo1506.nifto", category: "homebrew")
@@ -88,10 +71,8 @@ final class BrewSession {
         self.client = client
     }
 
-    /// Runs the command, streaming its output, unless another one is running on the same brew,
-    /// from any session: then it is refused, not queued (a destructive action firing minutes
-    /// later would be a trap). This session's background command does not count: it is stopped first,
-    /// or joined when it is the same.
+    /// Refused when another command runs, not queued: a destructive action firing minutes later would be a trap. This
+    /// session's background command does not count: it is stopped first, or joined when it is the same.
     func run(_ write: BrewWrite) async -> Outcome {
         let isBusy = background == nil ? Self.busyInstallations.contains(client.executable) : isRunning
         guard !isBusy else {
@@ -133,7 +114,6 @@ final class BrewSession {
         }
     }
 
-    /// Starts brew, once the background command has ended.
     private func start(_ write: BrewWrite) -> Task<CommandResult, any Error> {
         stopBackground(because: .userCommand)
         let previous = background?.task
@@ -148,8 +128,6 @@ final class BrewSession {
         }
     }
 
-    /// Stops the running command, if any, as Ctrl+C would: brew gets a chance to stop
-    /// cleanly. The caller's task goes on, and gets `.cancelled` once brew has ended.
     func cancel() {
         guard let current, case .running(let write) = state else { return }
         state = .stopping(write)
@@ -160,7 +138,6 @@ final class BrewSession {
         output.clear()
     }
 
-    /// Shows a message in the banner: a command that ended well but did not do what was asked.
     func show(_ message: String) {
         errorMessage = message
     }
@@ -169,8 +146,7 @@ final class BrewSession {
         errorMessage = nil
     }
 
-    /// Shows the error of a read: `message`, then brew's reason. The output panel only holds the commands `run`
-    /// started, so it must not be named here.
+    /// The output panel only holds the commands `run` started, so it must not be named here.
     func reportRead(
         _ error: any Error, _ message: String = String(localized: "Nifto could not get this information from Homebrew.")
     ) {
@@ -179,7 +155,6 @@ final class BrewSession {
         errorMessage = [message, BrewParser.errorReason(from: errorOutput)].compactMap(\.self).joined(separator: "\n")
     }
 
-    /// Shows an error in the module's banner, explained when it is a known one.
     func report(_ error: any Error) {
         guard !(error is CancellationError) else { return }
         // The error text can hold paths and the user name: private in the system log.
@@ -212,20 +187,15 @@ final class BrewSession {
 
 // MARK: - Background
 
-/// Same file, so it keeps access to the private state.
 extension BrewSession {
 
     enum BackgroundState: Equatable { case idle, checking, stopping }
 
-    /// How a background command ended.
     enum BackgroundOutcome {
         case succeeded(CommandResult)
         case failed(BrewCheckFailure)
-        /// Not started: brew was busy.
         case skippedBusy
-        /// Stopped by the user, who started another command, or stopped once they had joined it.
         case preempted
-        /// Stopped by `stopBackground()` or by cancelling the caller's task.
         case stopped
     }
 
@@ -235,9 +205,7 @@ extension BrewSession {
         let write: BrewWrite
         let task: Task<CommandResult, any Error>
         let coalescer: OutputCoalescer
-        /// `nil` while nobody asked to stop it.
         var stopCause: StopCause?
-        /// The user asked for the same command: it is theirs from then on.
         var isJoined = false
     }
 
@@ -246,8 +214,6 @@ extension BrewSession {
         return background.stopCause == nil ? .checking : .stopping
     }
 
-    /// Runs the command without showing it: neither its output nor its failure is on screen. Skipped, not queued,
-    /// when brew is busy; stopped after `timeLimit`.
     func runInBackground(_ write: BrewWrite, timeLimit: Duration) async -> BackgroundOutcome {
         guard background == nil, !Self.busyInstallations.contains(client.executable) else { return .skippedBusy }
 
@@ -282,7 +248,6 @@ extension BrewSession {
         return backgroundOutcome(of: result)
     }
 
-    /// Stops the background command and returns once brew has ended. A command the user joined goes on.
     func stopBackground() async {
         guard let background, !background.isJoined else { return }
         stopBackground(because: .request)
@@ -296,8 +261,6 @@ extension BrewSession {
         background.task.cancel()
     }
 
-    /// The background command, taken over by the user who asks for the same one: its output so far goes to the panel, and
-    /// the rest follows. `nil` when there is none, or when it is stopping or already joined.
     private func joinBackground(_ write: BrewWrite) -> Task<CommandResult, any Error>? {
         guard let background, background.write == write, background.stopCause == nil, !background.isJoined else {
             return nil

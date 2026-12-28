@@ -3,12 +3,11 @@
 import Foundation
 import NiftoCore
 
-/// The actions on Homebrew's sources. Each change is checked on the sources read after it: brew's exit code
-/// alone does not say that the source is there, or trusted.
+/// Each change is checked on the sources read after it: brew's exit code alone does not say that the source is there,
+/// or trusted (Homebrew 7.0.21).
 extension HomebrewModule {
-    /// Reads the sources. When this read finds a change (made in Terminal), reads the packages again too: brew may
-    /// now show one it hid, or hide another. Not each time, since that read is the longer one and disables the
-    /// buttons meanwhile.
+    /// When this read finds a change (made in Terminal), reads the packages again too: brew may now show one it hid, or
+    /// hide another. Not each time, since that read is the longer one and disables the buttons meanwhile.
     func readSources() {
         launch { module in
             guard await module.taps.read() else { return }
@@ -16,7 +15,6 @@ extension HomebrewModule {
         }
     }
 
-    /// `remote`: the git address, nil for the default one on GitHub. A source already there is not an error.
     func addSource(_ name: String, remote: String?) {
         changeSources(
             { [try .addSource(name, remote: remote)] },
@@ -44,7 +42,6 @@ extension HomebrewModule {
     /// The uninstall or the removal of a source is being worked out: another question would be a second sheet.
     var isPreparingQuestion: Bool { isPreparingUninstall || isPreparingRemoval }
 
-    /// Works out what goes with the source, then shows it for confirmation (`sourceRemoval`). Nothing is removed yet.
     func planRemoval(of tap: BrewTap) {
         guard !isBusy, !isPreparingQuestion else { return }
         isPreparingRemoval = true
@@ -81,8 +78,6 @@ extension HomebrewModule {
 
     // MARK: Running and checking
 
-    /// Runs the commands, once `ready` said they can, then shows in the banner what `problem` finds in the sources
-    /// read after them.
     private func changeSources(
         onlyIf ready: @escaping (HomebrewModule) async -> Bool = { _ in true },
         _ commands: @escaping () throws -> [BrewWrite], problem: @escaping (TapsStore.Sources) -> String?

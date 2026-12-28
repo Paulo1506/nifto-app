@@ -4,7 +4,6 @@ import AppKit
 import NiftoCore
 import SwiftUI
 
-/// What can be done with a row of the Sources table: its context menu, and the ⋯ menu under the table.
 struct HomebrewSourceMenu: View {
     enum Place {
         /// What does not apply is left out (HIG › Context menus: "Hide unavailable menu items, don't dim them").
@@ -18,7 +17,6 @@ struct HomebrewSourceMenu: View {
     let row: SourceRow?
     let place: Place
     let ask: (TrustQuestion) -> Void
-    /// Selects this package in the list.
     let showPackage: (HomebrewRow.ID) -> Void
 
     var body: some View {
@@ -88,7 +86,6 @@ struct HomebrewSourceMenu: View {
 
     // MARK: An item
 
-    /// - Parameter action: nil when it does not apply to the row.
     @ViewBuilder
     private func item(_ title: LocalizedStringKey, action: (() -> Void)?) -> some View {
         if let action {

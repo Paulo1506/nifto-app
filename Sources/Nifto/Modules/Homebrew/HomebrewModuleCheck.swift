@@ -4,13 +4,12 @@ import Foundation
 import NiftoCore
 import OSLog
 
-/// The automatic check: `brew update` in the background, once a day when the user asked for it.
 extension HomebrewModule {
     private static let checkLogger = Logger(subsystem: "io.github.paulo1506.nifto", category: "homebrew.check")
-    /// Leaves room for the package brew may reinstall from source after a major macOS update.
+    /// Leaves room for the package brew may reinstall from source after a major macOS update
+    /// (`cmd/update-report.rb:351`, Homebrew 7.0.21).
     private static let checkTimeLimit = Duration.seconds(600)
 
-    /// What the automatic check has to do now.
     var checkDecision: BrewCheckDecision { BrewCheckSchedule.decide(checkClock, every: checkRecord.interval) }
 
     private var checkClock: BrewCheckClock {
@@ -28,7 +27,6 @@ extension HomebrewModule {
         return checkDecision
     }
 
-    /// The loop, and what makes it decide again. They run until cancelled, and do not keep the module alive.
     func startAutomaticCheck() -> [Task<Void, Never>] {
         let loop = AutomaticCheckLoop(
             decide: { [weak self] in self?.decideCheck() ?? .off },
@@ -76,10 +74,8 @@ extension HomebrewModule {
         await readAgain(reads)
     }
 
-    /// What a check that ended leaves to read again.
     private enum CheckReads { case nothing, packages, everything }
 
-    /// Records how the check ended. `nil`: nothing to read, not even what failed meanwhile.
     private func settle(
         _ outcome: BrewSession.BackgroundOutcome, before: Date?, settings: BrewEnvSettings?
     ) async -> CheckReads? {
@@ -106,7 +102,6 @@ extension HomebrewModule {
         }
     }
 
-    /// Reads what the check may have changed, or made fail.
     private func readAgain(_ reads: CheckReads) async {
         if reads == .everything {
             await refresh(BrewWrite.update.changes, sourcesChanged: false)
@@ -118,8 +113,7 @@ extension HomebrewModule {
         }
     }
 
-    /// Records how an update that ended with exit code 0 went, which only the date proves. Returns whether it found
-    /// something new.
+    /// After an exit code 0, only the date proves that the update worked.
     private func recordEnd(of result: CommandResult, before: Date?, after: Date?) -> Bool {
         guard let after, BrewFreshness.hasMoved(from: before, to: after, now: .now) else {
             let lines = BrewCheckFailure.lastLines(of: result.standardOutput + result.standardError)

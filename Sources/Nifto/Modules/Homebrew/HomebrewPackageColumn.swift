@@ -3,14 +3,9 @@
 import NiftoCore
 import SwiftUI
 
-/// The list: the Homebrew and Sources lines, fixed on top, then the installed packages and what a
-/// search found, each with its state. Select one or several lines (⌘-click, ⇧-click, as in Finder)
-/// to see them in the details, where the actions are.
 struct HomebrewPackageColumn: View {
     let model: HomebrewModule
-    /// The toolbar's search. Cleared when it hides a package picked in the details.
     @Binding var query: String
-    /// The list's filter: All, Updates or Services.
     @Binding var filter: HomebrewFilter
     @Binding var selection: Set<HomebrewItem>
 
@@ -21,8 +16,6 @@ struct HomebrewPackageColumn: View {
     /// (pinned or upgraded from their details), until the selection, the filter or the search
     /// changes: their details stay in place instead of jumping to the Homebrew line.
     @State private var keptInView: Set<HomebrewRow.ID> = []
-    /// The part that has the keyboard. ↑ from the first package goes to the Sources line, then to
-    /// the Homebrew line; ↓ comes back.
     @FocusState private var focus: Part?
 
     private enum Part {
@@ -53,7 +46,6 @@ struct HomebrewPackageColumn: View {
                             emptyState
                                 .frame(maxWidth: .infinity, minHeight: 60)
                         }
-                        // A search shows the installed packages first, then those it can install.
                         ForEach(rows.filter(\.isInstalled)) { packageRow($0) }
                     } header: {
                         header(rows)
@@ -109,10 +101,9 @@ struct HomebrewPackageColumn: View {
         }
     }
 
-    /// The lines above the list. Outside it, so they never scroll away: the first carries the
-    /// running command and Stop (HIG › Progress indicators: progress "in a consistent location").
+    /// Outside the list, so they never scroll away: the first carries the running command and Stop (HIG › Progress
+    /// indicators: progress "in a consistent location").
     private func fixedLines(firstShown: HomebrewRow.ID?) -> some View {
-        // A package selected with one of them is the one the details show.
         let selectsSources = selection.packageIDs.isEmpty && selection.contains(.sources)
         let selectsOverview = selection.packageIDs.isEmpty && !selectsSources
         return VStack(spacing: 0) {
@@ -136,7 +127,6 @@ struct HomebrewPackageColumn: View {
         }
     }
 
-    /// Selects the line and gives it the keyboard.
     private func select(_ item: HomebrewItem) {
         selection = [item]
         focus =
@@ -147,8 +137,6 @@ struct HomebrewPackageColumn: View {
             }
     }
 
-    /// ↑ and ↓ between the fixed lines and the list. With a modifier (⇧↑ extends the selection),
-    /// or where the list moves by itself, the key is left to it.
     private func move(_ press: KeyPress, firstShown: HomebrewRow.ID?) -> KeyPress.Result {
         guard press.modifiers.isDisjoint(with: Self.movingModifiers) else { return .ignored }
         let next =
@@ -176,9 +164,6 @@ struct HomebrewPackageColumn: View {
         }
     }
 
-    /// Keeps the list in step with the selection. A package picked in the details may be hidden
-    /// by the search or the filter: the list then shows it, and scrolls to it once its row
-    /// exists (the rows change on the next update, which keeps the selection).
     private func follow(_ items: Set<HomebrewItem>, shown: [HomebrewRow.ID], proxy: ScrollViewProxy) {
         // Clicking an empty spot clears the selection: the Homebrew line takes it back.
         guard !items.isEmpty else {
@@ -255,8 +240,6 @@ struct HomebrewPackageColumn: View {
         if rows.count == 1, let homepage = rows.first?.package.homepage {
             Link(destination: homepage) { Text("Open Website") }
         }
-        // Last before Uninstall, in a group of its own: the service commands act on the
-        // service, not on the package.
         ServiceMenuItems(model: model, rows: rows)
         if !installed.isEmpty {
             Divider()
@@ -266,7 +249,6 @@ struct HomebrewPackageColumn: View {
     }
 }
 
-/// The Services filter with no row: not read yet, unreadable, or no formula has a service.
 private struct ServicesEmptyState: View {
     let content: ServicesStore.Content
 
@@ -289,9 +271,6 @@ private struct ServicesEmptyState: View {
     }
 }
 
-/// The end of a search cut short: how much shows, and a link to the rest, as Notes ends a cut
-/// section with "Show More". HIG Search fields: "Provide the most relevant search results first
-/// to minimize the need for someone to scroll". Not a package: it cannot be selected.
 private struct MoreResultsRow: View {
     let more: HomebrewModule.MoreResults
     let isLoading: Bool
@@ -315,10 +294,8 @@ private struct MoreResultsRow: View {
     }
 }
 
-/// Pin and Unpin for the selected rows, each counting only the packages it applies to: a mixed
-/// selection shows both. One row names the version brew pins: its installed one, not the
-/// app's own version shown for a cask that updates itself. Shown only when they apply (HIG
-/// Context menus: "Hide unavailable menu items, don't dim them").
+/// One row names the version brew pins: its installed one, not the app's own version shown for a cask that updates
+/// itself. Shown only when they apply (HIG › Context menus: "Hide unavailable menu items, don't dim them").
 private struct PinMenuItems: View {
     let model: HomebrewModule
     let rows: [HomebrewRow]

@@ -2,12 +2,6 @@
 
 import SwiftUI
 
-/// The Homebrew screen: the list on the leading side, the details of what it selects on the
-/// trailing side. HIG › Sidebars: "consider using a split view interface that includes a content
-/// list between the sidebar items and detail view". The Homebrew line above the list shows
-/// Homebrew's state, maintenance and health; it is selected at launch, so the details are never
-/// blank and never open or close. Search sits in the toolbar (HIG: a search field in the toolbar
-/// searches the window's content); the command output stays under the details, out of the way.
 struct HomebrewView: View {
     let model: HomebrewModule
 
@@ -90,13 +84,11 @@ struct HomebrewView: View {
         .sheet(item: Binding(get: { model.sourceRemoval }, set: { if $0 == nil { model.cancelRemoval() } })) {
             SourceRemovalConfirmation(model: model, removal: $0)
         }
-        // File › Find a Package… (⌘F) puts the cursor in the search field; View › Show Output.
         .focusedSceneValue(\.packageSearchFocus, $searchFocused)
         .focusedSceneValue(\.showsCommandOutput, $showsOutput)
     }
 }
 
-/// A titled block of the overview, like a group in System Settings.
 struct HomebrewSection<Content: View>: View {
     let title: LocalizedStringKey
     let content: Content
@@ -115,7 +107,6 @@ struct HomebrewSection<Content: View>: View {
 }
 
 extension View {
-    /// The rounded box a section's content sits in.
     func homebrewBox() -> some View {
         padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)

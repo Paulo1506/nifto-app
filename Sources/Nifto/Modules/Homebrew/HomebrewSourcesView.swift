@@ -4,16 +4,12 @@ import AppKit
 import NiftoCore
 import SwiftUI
 
-/// The details of the Sources line: the sources added to Homebrew, or why they do not show.
-/// homebrew/core and homebrew/cask are there only when they were added too: by default brew reads them
-/// without adding them.
 struct HomebrewSourcesView: View {
     let model: HomebrewModule
-    /// Both from the detail column: the link in a package's details fills them before this view shows. Not in the
-    /// table: they stay while an error takes its place.
+    /// Held by the parent, not here: they may be set before this view shows. Not in the table either: they stay while
+    /// an error takes its place.
     @Binding var selection: Set<SourceRow.ID>
     @Binding var expanded: Set<SourceRow.ID>
-    /// Selects this package in the list.
     let showPackage: (HomebrewRow.ID) -> Void
 
     @State private var addsSource = false
@@ -42,8 +38,6 @@ struct HomebrewSourcesView: View {
         .sheet(item: $question) { HomebrewTrustConfirmation(model: model, question: $0) }
     }
 
-    /// The commands on the sources, under the table (HIG › Buttons › macOS: "usually within or beneath" the
-    /// view they affect).
     private var bar: some View {
         VStack(spacing: 0) {
             Divider()
@@ -155,7 +149,6 @@ struct HomebrewSourcesView: View {
     }
 }
 
-/// A sentence above the table.
 private struct SourcesNote: View {
     let note: SourceRows.Note
 

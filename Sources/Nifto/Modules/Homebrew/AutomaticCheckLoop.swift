@@ -6,12 +6,9 @@ import Network
 import NiftoCore
 import OSLog
 
-/// Runs the automatic check when it is due, for as long as the module is on.
-///
-/// It sleeps until the date decided, never more than 15 minutes, to notice what does not nudge it: a change of the
-/// Mac's clock, or of the setting by `defaults write`.
 final class AutomaticCheckLoop {
     private static let logger = Logger(subsystem: "io.github.paulo1506.nifto", category: "homebrew.check")
+    /// To notice what does not nudge the loop: a change of the Mac's clock, or of the setting by `defaults write`.
     private static let longestSleep = Duration.seconds(900)
 
     private let decide: () -> BrewCheckDecision
@@ -24,7 +21,6 @@ final class AutomaticCheckLoop {
         self.work = work
     }
 
-    /// Returns once its task is cancelled.
     func run() async {
         while !Task.isCancelled {
             let decision = decide()
@@ -50,18 +46,15 @@ final class AutomaticCheckLoop {
         }
     }
 
-    /// Something the decision depends on changed: decides again now, or once the work in progress has ended.
     func nudge() {
         sleep?.cancel()
     }
 }
 
-/// What the Mac says that the automatic check depends on.
 final class AutomaticCheckConditions {
 
     nonisolated struct Connection: Sendable {
         var isOffline = false
-        /// Low Data Mode.
         var isConstrained = false
     }
 
@@ -74,7 +67,6 @@ final class AutomaticCheckConditions {
     private let connections: any AsyncSequence<Connection, Never>
     private let notifications: NotificationCenter
     private let workspaceNotifications: NotificationCenter
-    /// How long the Mac has been asleep since a fixed moment.
     private let timeAsleep: () -> Duration
     private var knownTimeAsleep = Duration.zero
 
@@ -109,7 +101,6 @@ final class AutomaticCheckConditions {
         wokeAt = .now
     }
 
-    /// Calls `onChange` after each change, until the tasks returned are cancelled.
     func watch(_ onChange: @escaping () -> Void) -> [Task<Void, Never>] {
         // A notification is not `Sendable`: only the fact that it came crosses over.
         let wakes = workspaceNotifications.notifications(named: NSWorkspace.didWakeNotification).map { _ in () }
@@ -134,7 +125,6 @@ final class AutomaticCheckConditions {
     }
 }
 
-/// What the automatic check remembers between launches, and the user's choice to run it.
 struct AutomaticCheckRecord {
     private enum Key {
         static let isEnabled = "homebrew.automaticCheck"
@@ -162,7 +152,6 @@ struct AutomaticCheckRecord {
         defaults.data(forKey: Key.lastFailure).flatMap { try? JSONDecoder().decode(BrewCheckFailure.self, from: $0) }
     }
 
-    /// The time between two checks. A debug build can shorten it, to try the check without waiting a day.
     var interval: TimeInterval {
         #if DEBUG
             let seconds = defaults.double(forKey: Key.debugInterval)
@@ -179,7 +168,6 @@ struct AutomaticCheckRecord {
         resetFailureCount()
     }
 
-    /// The next failure will be the first in a row.
     mutating func resetFailureCount() {
         defaults.removeObject(forKey: Key.failureCount)
     }

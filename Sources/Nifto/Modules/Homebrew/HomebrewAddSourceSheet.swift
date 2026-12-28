@@ -3,8 +3,7 @@
 import NiftoCore
 import SwiftUI
 
-/// Asks for a source's name and, outside GitHub, its address. It closes when the command starts, so that Stop, on
-/// the Homebrew line, stays reachable.
+/// It closes when the command starts, so that Stop, on the Homebrew line, stays reachable.
 struct HomebrewAddSourceSheet: View {
     let model: HomebrewModule
     @Binding var isPresented: Bool
@@ -80,7 +79,6 @@ struct HomebrewAddSourceSheet: View {
         if case .failure(let problem) = result { problem } else { nil }
     }
 
-    /// Nothing before the first character.
     private var nameReason: String? {
         guard !name.isEmpty else { return nil }
         return switch problem {
@@ -111,7 +109,7 @@ struct HomebrewAddSourceSheet: View {
         }
     }
 
-    /// Sources not read: brew's own default, which is to require it.
+    /// Sources not read: brew's own default, which is to require it (Homebrew 7.0.21).
     private var requiresTrust: Bool {
         model.taps.sources?.requiresTrust ?? true
     }
@@ -123,7 +121,6 @@ struct HomebrewAddSourceSheet: View {
     }
 }
 
-/// Why the source cannot be added yet.
 private struct SourceProblemText: View {
     let reason: String
 

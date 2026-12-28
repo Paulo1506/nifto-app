@@ -3,10 +3,6 @@
 import NiftoCore
 import SwiftUI
 
-/// Stops the running brew command, after asking when stopping may leave something half done.
-/// Lives on the Homebrew line above the package list, next to the running command, whether the
-/// output is shown or not. HIG (Progress indicators): "When it's feasible, let people halt processing", with the
-/// progress shown "in a consistent location".
 struct BrewStopButton: View {
     let session: BrewSession
 
@@ -23,7 +19,6 @@ struct BrewStopButton: View {
     }
 
     var body: some View {
-        // While brew cleans up before it stops, which can take a few seconds, the button says so.
         Button(session.isStopping ? "Stopping…" : "Stop") {
             guard let write = session.runningWrite else { return }
             question = BrewStopQuestion(write.action)
@@ -35,11 +30,8 @@ struct BrewStopButton: View {
         }
         .disabled(session.isStopping)
         .help(Text("Stops the running command, as Control-C would in Terminal"))
-        // HIG (Alerts): "Always use the title 'Cancel' for a button that cancels an alert's
-        // action", and it is not the default; Escape cancels. Stop has the destructive style, as
-        // it may leave a package half done, which the user did not choose: SwiftUI then makes no
-        // button the default, so Return does not stop brew before the message is read ("avoid
-        // making any button the default button").
+        // Destructive: stopping may leave a package half done, which the user did not choose. SwiftUI then makes no
+        // button the default, so Return does not stop brew before the message is read (HIG › Alerts).
         .alert(
             shownQuestion?.title ?? "",
             // Gone by itself once nothing runs any more. It stays while one action runs its

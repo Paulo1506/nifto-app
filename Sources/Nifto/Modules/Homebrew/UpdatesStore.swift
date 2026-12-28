@@ -4,7 +4,6 @@ import Foundation
 import NiftoCore
 import Observation
 
-/// The packages brew can update, beside the Homebrew module, which reads them with the packages.
 @Observable
 final class UpdatesStore {
     private enum Content {
@@ -14,7 +13,6 @@ final class UpdatesStore {
     }
 
     private var content = Content.read([])
-    /// The message this store put in the banner, to remove it once it is no longer true.
     @ObservationIgnored private var message: String?
 
     private let session: BrewSession

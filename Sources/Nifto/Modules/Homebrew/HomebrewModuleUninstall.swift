@@ -3,10 +3,7 @@
 import NiftoCore
 
 extension HomebrewModule {
-    /// What uninstalling these packages would do: their sizes, the packages that need them, their
-    /// services. nil when the module was turned off meanwhile.
     func planUninstall(_ packages: [BrewPackage]) async -> UninstallPlan? {
-        // All at once, each off the main thread.
         async let sizes = withTaskGroup(of: (BrewPackage.ID, Int64?).self) { group in
             for package in packages {
                 group.addTask { (package.id, await self.diskUsage(of: package)) }
@@ -17,14 +14,13 @@ extension HomebrewModule {
         var brewDependents: [BrewPackage.ID: [UninstallPlan.Dependent]] = [:]
         var unchecked: Set<BrewPackage.ID> = []
         for package in packages where package.kind == .formula {
-            // brew fails to read the casks as soon as one needs a formula of an untrusted source: what it
-            // said of the formulae still counts.
+            // brew fails to read the casks as soon as one needs a formula of an untrusted source (Homebrew 7.0.21):
+            // what it said of the formulae still counts.
             async let formulae = try? client.dependents(of: package.name, kind: .formula)
             async let casks = try? client.dependents(of: package.name, kind: .cask)
             let answers = await [formulae, casks]
-            // A failed read is not "needed by nothing": the confirmation says it failed, and unless something
-            // is known to need the package, it is never forced (`UninstallPlan.writes`), so brew's own
-            // check still refuses it.
+            // A failed read is not "needed by nothing": the confirmation says it failed, and unless something is known
+            // to need the package, it is never forced, so brew's own check still refuses it.
             if answers.contains(nil) { unchecked.insert(package.id) }
             brewDependents[package.id] = answers.compactMap(\.self).joined().map { ref in
                 // Not in the list when it was installed since the list was read: its short name, then.

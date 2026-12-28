@@ -3,7 +3,6 @@
 import NiftoCore
 import SwiftUI
 
-/// Homebrew page of the Settings window.
 struct HomebrewSettingsView: View {
     let model: HomebrewModule
 
@@ -26,7 +25,6 @@ struct HomebrewSettingsView: View {
     }
 }
 
-/// Homebrew's anonymous analytics, read from brew and written with `brew analytics on|off`.
 private struct AnalyticsSection: View {
     let model: HomebrewModule
 
@@ -59,7 +57,7 @@ private struct AnalyticsSection: View {
         }
     }
 
-    /// Why the switch is as it is, most specific reason first.
+    /// The most specific reason first.
     private var explanation: LocalizedStringKey {
         if model.analytics == .loaded(.keptOffByVariable) {
             "Kept off by the HOMEBREW_NO_ANALYTICS variable, for example in a brew.env file."
