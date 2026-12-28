@@ -5,6 +5,7 @@ import SwiftUI
 
 struct HomebrewSettingsView: View {
     let model: HomebrewModule
+    @Environment(\.appearsActive) private var appearsActive
 
     var body: some View {
         Form {
@@ -18,10 +19,46 @@ struct HomebrewSettingsView: View {
                 }
             }
 
+            UpdatesSection(isBlocked: model.isCheckBlockedByBrew)
             AnalyticsSection(model: model)
         }
         .formStyle(.grouped)
-        .onAppear { model.loadAnalytics() }
+        .onAppear {
+            model.loadAnalytics()
+            model.readBrewSettings()
+        }
+        .onChange(of: appearsActive) { _, active in
+            if active { model.readBrewSettings() }
+        }
+    }
+}
+
+private struct UpdatesSection: View {
+    let isBlocked: Bool
+    @AppStorage(AutomaticCheckRecord.isEnabledKey) private var isOn = false
+
+    var body: some View {
+        Section {
+            Toggle("Check automatically", isOn: isBlocked ? .constant(false) : $isOn)
+                .disabled(isBlocked)
+        } header: {
+            Text("Updates")
+        } footer: {
+            Text(explanation)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var explanation: LocalizedStringKey {
+        if isBlocked {
+            "Kept off by the HOMEBREW_NO_AUTO_UPDATE variable, for example in a brew.env file."
+        } else {
+            """
+            Once a day, Nifto updates Homebrew's list of packages to count the updates available. \
+            It never updates your packages.
+            """
+        }
     }
 }
 

@@ -126,8 +126,9 @@ final class AutomaticCheckConditions {
 }
 
 struct AutomaticCheckRecord {
+    static let isEnabledKey = "homebrew.automaticCheck"
+
     private enum Key {
-        static let isEnabled = "homebrew.automaticCheck"
         static let lastAttempt = "homebrew.check.lastAttempt"
         static let lastFailure = "homebrew.check.lastFailure"
         static let lastWasBusy = "homebrew.check.lastWasBusy"
@@ -141,7 +142,7 @@ struct AutomaticCheckRecord {
         self.defaults = defaults
     }
 
-    var isEnabled: Bool { defaults.bool(forKey: Key.isEnabled) }
+    var isEnabled: Bool { defaults.bool(forKey: Self.isEnabledKey) }
     var lastAttempt: Date? { defaults.object(forKey: Key.lastAttempt) as? Date }
     /// The last attempt found another brew updating Homebrew. Apart from `lastFailure`, which is there to be shown.
     var lastWasBusy: Bool { defaults.bool(forKey: Key.lastWasBusy) }

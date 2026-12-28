@@ -40,6 +40,7 @@ Work in progress towards v0.1 (Homebrew module).
   - Trust a hidden package from the overview, right under the Homebrew section; Install says when it trusts a package.
   - Package details show their source: following it opens that source in the Sources table.
   - Remove a source, uninstalling its packages first: the − button or the ⋯ menu under the Sources table, a right click or the Delete key. The question lists the packages that go with it, and one that another package needs keeps the source.
+  - Settings › Homebrew: optionally **check for updates once a day**; packages are never updated automatically. When `HOMEBREW_NO_AUTO_UPDATE` is set in a brew.env file, Nifto does not check, and the switch says so.
   - Settings › Homebrew: **send anonymous statistics to Homebrew** on or off (`brew analytics`), Homebrew's own setting, shared with brew in Terminal. When a `HOMEBREW_NO_ANALYTICS` variable keeps them off, the switch says so.
 - Menu bar commands for the main window: File › Find a Package… (⌘F), View › Hide Sidebar (⌃⌘S) and Show / Hide Output.
 - The Homebrew and Sources lines work from the keyboard: ↑ from the first package selects Sources, then Homebrew; ↓ goes back to the list.
