@@ -5,25 +5,21 @@ import NiftoCore
 import Observation
 import os
 
-/// Registers global shortcuts with macOS. The tests give the centre a fake one.
 protocol HotKeyRegistering: AnyObject {
-    /// Registers with macOS; false when it was refused.
     func register(_ combo: KeyCombo, id: UInt32) -> Bool
     func unregister(id: UInt32)
-    /// Starts listening. Called once, before the first registration. `pressed` gets the id of each hot key pressed.
+    /// Called once, before the first registration.
     func start(pressed: @escaping (UInt32) -> Void)
 }
 
-/// The global shortcuts of every module: one centre for the whole app, so that ids never cross.
+/// One centre for the whole app, so that ids never cross.
 ///
 /// Only an active shortcut holds its combination. One that failed is kept, and tried again by `resume()`.
 @Observable
 final class HotKeyCenter {
     enum Registration: Equatable {
         case active
-        /// macOS refused it, or another owner holds the combination.
         case failed
-        /// The owner has no shortcut.
         case none
     }
 
@@ -46,7 +42,7 @@ final class HotKeyCenter {
         self.registrar = registrar
     }
 
-    /// Every combination chosen, those that failed included.
+    /// The shortcuts that failed are included.
     var combos: [ShortcutOwner: KeyCombo] {
         entries.mapValues(\.combo)
     }
@@ -56,7 +52,7 @@ final class HotKeyCenter {
         return entry.isActive ? .active : .failed
     }
 
-    /// Replaces the owner's shortcut; `nil` removes it. Returns the new state, provisional while paused.
+    /// The state returned is provisional while paused.
     @discardableResult
     func set(_ combo: KeyCombo?, for owner: ShortcutOwner, action: @escaping () -> Void) -> Registration {
         // Writing over the entry would keep the old key, and with it the owner's old name.
@@ -68,7 +64,7 @@ final class HotKeyCenter {
         return registration(of: owner)
     }
 
-    /// Removes every shortcut of a module. With none to remove, it changes nothing, so no view redraws.
+    /// With none to remove, it changes nothing, so no view redraws.
     func unregisterAll(moduleID: String) {
         for owner in entries.keys where owner.moduleID == moduleID {
             remove(owner)
@@ -100,7 +96,6 @@ final class HotKeyCenter {
         }
     }
 
-    /// Registers `combo` unless another active owner holds it. While paused, only checks that.
     private func activate(_ combo: KeyCombo, id: UInt32, for owner: ShortcutOwner) -> Bool {
         let held = entries.filter(\.value.isActive).mapValues(\.combo)
         guard ShortcutConflicts.owner(of: combo, recordingFor: owner, taken: held) == nil else { return false }
@@ -125,7 +120,6 @@ final class HotKeyCenter {
     }
 }
 
-/// The live registrar, on Carbon's `RegisterEventHotKey`.
 final class CarbonHotKeys: HotKeyRegistering {
     private static let logger = Logger(subsystem: "io.github.paulo1506.nifto", category: "shortcuts")
     /// "NFTO", Nifto's mark on its hot key ids.
@@ -177,7 +171,6 @@ final class CarbonHotKeys: HotKeyRegistering {
 }
 
 extension KeyModifiers {
-    /// The same modifiers, as Carbon writes them.
     fileprivate var carbonFlags: UInt32 {
         var flags = 0
         if contains(.control) { flags |= controlKey }
@@ -187,7 +180,6 @@ extension KeyModifiers {
         return UInt32(flags)
     }
 
-    /// The modifiers in Carbon's `flags`, without the others, such as 🌐.
     init(carbonFlags flags: Int) {
         self = []
         if flags & controlKey != 0 { insert(.control) }
@@ -206,7 +198,6 @@ nonisolated private final class PressSender: Sendable {
     }
 }
 
-/// The Carbon event handler: passes on the id of the hot key pressed, and nothing else.
 nonisolated private func sendPress(
     _: EventHandlerCallRef?, event: EventRef?, userData: UnsafeMutableRawPointer?
 ) -> OSStatus {

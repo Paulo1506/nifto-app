@@ -6,7 +6,6 @@ import NiftoCore
 import Observation
 import os
 
-/// The part of a shortcut's name that is the same on every keyboard.
 nonisolated enum KeySymbols {
     /// In the order of Apple's menus, whatever the order they were pressed in.
     private static let modifierSymbols: [(KeyModifiers, String)] = [
@@ -29,15 +28,11 @@ nonisolated enum KeySymbols {
         modifierSymbols.filter { modifiers.contains($0.0) }.map(\.1).joined()
     }
 
-    /// `nil` for a key that prints a character, the space bar included.
     static func fixed(keyCode: UInt32) -> String? {
         keySymbols[Int(keyCode)]
     }
 }
 
-/// Names shortcuts as the user's keyboard prints them: the same key is A on a QWERTY keyboard and Q on an AZERTY one.
-///
-/// A view that shows a name is drawn again when the user changes the keyboard layout.
 @Observable
 final class KeyNames {
     private static let logger = Logger(subsystem: "io.github.paulo1506.nifto", category: "shortcuts")
@@ -49,7 +44,6 @@ final class KeyNames {
     @ObservationIgnored private let translateShifted: @MainActor (UInt32) -> String?
     @ObservationIgnored private let notifications: NotificationCenter
 
-    /// `translate` gives the character a key prints on the current layout, `translateShifted` the one it prints with ⇧.
     init(
         translate: @escaping @MainActor (UInt32) -> String? = KeyNames.liveCharacter,
         translateShifted: @escaping @MainActor (UInt32) -> String? = KeyNames.liveShiftedCharacter,
@@ -67,7 +61,6 @@ final class KeyNames {
         notifications.removeObserver(self)
     }
 
-    /// The modifiers, then the key: "⌃⌥A". "?" stands for a key that prints nothing and has no symbol.
     func name(of combo: KeyCombo) -> String {
         KeySymbols.modifiers(combo.modifiers) + keyName(combo.keyCode)
     }
@@ -94,15 +87,13 @@ final class KeyNames {
         layoutGeneration += 1
     }
 
-    /// The character `keyCode` prints without modifiers, `nil` if none. Control characters are included: a menu's
-    /// key equivalent can be one.
+    /// Control characters are included: a menu's key equivalent can be one.
     ///
     /// On a layout without Latin letters, such as Russian, macOS answers for the last one used that has them.
     static func liveCharacter(_ keyCode: UInt32) -> String? {
         character(keyCode, modifierKeyState: 0)
     }
 
-    /// The character `keyCode` prints with ⇧.
     static func liveShiftedCharacter(_ keyCode: UInt32) -> String? {
         // The format `UCKeyTranslate` asks for: Carbon's modifier flags, shifted right by 8 bits.
         character(keyCode, modifierKeyState: UInt32(shiftKey >> 8))

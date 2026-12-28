@@ -3,16 +3,12 @@
 import SwiftUI
 
 extension FocusedValues {
-    /// The search field of the window in front, when it has one: setting it to `true` puts the
-    /// cursor there.
     @Entry var packageSearchFocus: FocusState<Bool>.Binding?
-    /// Whether the window in front shows the command output, when it has one.
     @Entry var showsCommandOutput: Binding<Bool>?
 }
 
-/// The commands of the main window in the menu bar. HIG (The menu bar): commands are in the menu
-/// bar too, not only in the window; an item that does not apply to the window in front is
-/// dimmed, not hidden, so the menu keeps its shape.
+/// An item that does not apply to the window in front is dimmed, not hidden, so the menu keeps its shape (HIG › The
+/// menu bar).
 struct MainWindowCommands: Commands {
     @FocusedValue(\.packageSearchFocus) private var packageSearchFocus
     @FocusedValue(\.showsCommandOutput) private var showsCommandOutput
@@ -25,7 +21,6 @@ struct MainWindowCommands: Commands {
                 .keyboardShortcut("f")
                 .disabled(packageSearchFocus == nil)
         }
-        // Show/Hide Sidebar (⌃⌘S), from the window's split view.
         SidebarCommands()
         // HIG (The menu bar › View menu): a title that says what the item does now ("Show
         // Output", "Hide Output"), not a checkmark.

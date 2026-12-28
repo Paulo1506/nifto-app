@@ -4,10 +4,8 @@ import AppKit
 import NiftoCore
 import Observation
 
-/// Records the shortcut of one action. The field shows it and gives it the key presses; the page shows `message`.
-///
-/// Nifto's shortcuts are paused while it listens: macOS would run the action of a registered one instead of giving
-/// its keys to the field.
+/// Nifto's shortcuts are paused while it listens: macOS would run the action of a registered one instead of giving its
+/// keys to the field.
 @Observable
 final class ShortcutRecording {
     enum State: Equatable {
@@ -16,9 +14,7 @@ final class ShortcutRecording {
     }
 
     private(set) var state = State.idle
-    /// The line to show near the field: what to type, or why the last press was refused. `nil` when idle.
     private(set) var message: LocalizedStringResource?
-    /// The modifiers held down while listening, before the key that completes the shortcut.
     private(set) var heldModifiers: KeyModifiers = []
 
     @ObservationIgnored private let owner: ShortcutOwner
@@ -28,12 +24,9 @@ final class ShortcutRecording {
     @ObservationIgnored private let readNiftoMenuTaken: () -> Set<KeyCombo>
     @ObservationIgnored private let beep: () -> Void
     @ObservationIgnored private let onChange: (KeyCombo?) -> Void
-    /// What macOS held when the recording started.
     @ObservationIgnored private var macOSTaken: Set<KeyCombo> = []
-    /// What Nifto's menus held when the recording started.
     @ObservationIgnored private var niftoMenuTaken: Set<KeyCombo> = []
 
-    /// `onChange` stores the new shortcut and gives it to the centre; `nil` when the user removed it.
     init(
         owner: ShortcutOwner, center: HotKeyCenter, keyNames: KeyNames,
         macOSTaken: @escaping @MainActor () -> Set<KeyCombo> = SystemShortcuts.current,
@@ -59,7 +52,6 @@ final class ShortcutRecording {
         message = "Type the shortcut for “\(owner.name)”. Escape cancels, Delete clears it."
     }
 
-    /// The modifiers now held down. They record nothing by themselves.
     func hold(_ modifiers: KeyModifiers) {
         guard state == .listening else { return }
         heldModifiers = modifiers
@@ -80,7 +72,6 @@ final class ShortcutRecording {
         return outcome
     }
 
-    /// Removes the shortcut, recording or not.
     func clear() {
         // As Delete does while recording: resuming gives the freed combination to an action that waits for it.
         let hasPaused = center.pause()
@@ -88,7 +79,6 @@ final class ShortcutRecording {
         if hasPaused { center.resume() }
     }
 
-    /// Stops listening and keeps the shortcut: Escape, or the user went elsewhere.
     func endWithoutChange() {
         // While idle, a pause belongs to another field.
         guard state == .listening else { return }
@@ -98,7 +88,6 @@ final class ShortcutRecording {
         center.resume()
     }
 
-    /// What the field shows.
     func fieldText(for combo: KeyCombo?) -> String {
         switch state {
         case .idle: shortcutText(combo)
@@ -107,7 +96,6 @@ final class ShortcutRecording {
         }
     }
 
-    /// What VoiceOver says for the field.
     func accessibilityLabel(for combo: KeyCombo?) -> String {
         if let message { return String(localized: message) }
         return String(localized: "Shortcut for \(owner.name): \(shortcutText(combo)), click to change it")

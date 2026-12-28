@@ -2,10 +2,6 @@
 
 import AppKit
 
-/// Owns the modules, so that quitting can reach them: Nifto asks before cutting short a
-/// command that may leave something half done, then stops every module and quits once their
-/// work has ended. Quitting comes from ⌘Q, the Nifto menu or the menu bar panel: all of them
-/// go through `applicationShouldTerminate`.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let navigation: AppNavigation
     let permissions: PermissionManager
@@ -41,10 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateLater
     }
 
-    /// HIG (Alerts): the title says what stops, the button names the action ("Stop and Quit"),
-    /// and "Cancel" cancels. Stopping may leave a package half done, which the user did not
-    /// choose: the destructive style, and no default button, so Return quits nothing before
-    /// the message is read. Escape cancels. The same choices as Stop in the Homebrew window.
+    /// Stopping may leave a package half done, which the user did not choose: the destructive style, and no default
+    /// button, so Return quits nothing before the message is read (HIG › Alerts).
     private static func confirm(_ question: QuitQuestion) -> Bool {
         let alert = NSAlert()
         alert.messageText = question.title

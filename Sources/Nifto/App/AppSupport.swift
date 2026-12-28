@@ -16,28 +16,24 @@ enum AppInfo {
 
     static let repositoryURL = URL(string: "https://github.com/Paulo1506/nifto-app")
 
-    /// System Settings › General › Language & Region, where macOS sets a language per app.
     static let languageSettingsURL = URL(string: "x-apple.systempreferences:com.apple.Localization-Settings.extension")
 }
 
 extension String {
-    /// The localized text with its grammar agreement applied (`^[3 file](inflect: true)` →
-    /// "3 files"). `String(localized:)` returns that markup as written; the attributed form
-    /// applies it.
+    /// `String(localized:)` returns the markup of a grammar agreement as written (`^[3 file](inflect: true)`); the
+    /// attributed form applies it.
     init(inflecting resource: LocalizedStringResource) {
         self = String(AttributedString(localized: resource).characters)
     }
 }
 
-/// Nifto lives in the menu bar (no Dock icon). While one of its windows is open,
-/// it becomes a regular app so the window can be found with ⌘Tab and the Dock.
+/// While one of its windows is open, Nifto becomes a regular app, so the window can be found with ⌘Tab and the Dock.
 ///
-/// It listens to AppKit's window notifications rather than counting SwiftUI
-/// `onAppear`/`onDisappear`, which do not always match a window really opening or closing.
+/// AppKit's window notifications rather than SwiftUI's `onAppear`/`onDisappear`, which do not always match a window
+/// really opening or closing.
 enum AppActivation {
     private static var observers: [any NSObjectProtocol] = []
 
-    /// Call once at launch.
     static func startObserving() {
         guard observers.isEmpty else { return }
         observers = [
@@ -51,10 +47,8 @@ enum AppActivation {
         DispatchQueue.main.async { updatePolicy(closing: nil) }
     }
 
-    /// Calls `handler` with the notification's window each time `name` is posted.
-    ///
-    /// The block is synchronous on purpose: on `willClose`, the window is still open, and
-    /// `updatePolicy` must run before it disappears. An async sequence would run it later.
+    /// The block is synchronous on purpose: on `willClose`, the window is still open, and `updatePolicy` must run
+    /// before it disappears. An async sequence would run it later.
     private static func observe(
         _ name: Notification.Name,
         handler: @escaping @MainActor @Sendable (NSWindow?) -> Void
@@ -66,11 +60,8 @@ enum AppActivation {
         }
     }
 
-    /// Opens a window and brings it to the front.
-    ///
-    /// macOS may refuse to activate Nifto when the user did not click in it (a module that opens
-    /// its page by itself): the window is then ordered in front anyway, so it is seen, and the
-    /// keyboard stays in the app being used.
+    /// macOS may refuse to activate Nifto when the user did not click in it (a module that opens its page by itself):
+    /// the window is then ordered in front anyway, so it is seen, and the keyboard stays in the app being used.
     static func open(_ id: String, with openWindow: OpenWindowAction) {
         NSApp.setActivationPolicy(.regular)
         openWindow(id: id)
@@ -91,14 +82,11 @@ enum AppActivation {
     }
 }
 
-/// Start Nifto at login, through the system Login Items list.
 enum LaunchAtLogin {
-    /// Registered, even if macOS still waits for the user's approval.
     static var isEnabled: Bool {
         [.enabled, .requiresApproval].contains(SMAppService.mainApp.status)
     }
 
-    /// The user must allow Nifto in System Settings before it starts at login.
     static var needsApproval: Bool {
         SMAppService.mainApp.status == .requiresApproval
     }

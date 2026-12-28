@@ -3,10 +3,8 @@
 import AppKit
 import SwiftUI
 
-/// Nifto's mark: the N inside its ring of modules, one of them lit.
-///
-/// Drawn from `MenuBarIcon.pdf` (generated from `Resources/Icons/MenuBarIcon.svg`) as a
-/// template image, so it takes the color of the menu bar or of the surrounding text.
+/// Drawn from `MenuBarIcon.pdf` (generated from `Resources/Icons/MenuBarIcon.svg`) as a template image, so it takes the
+/// color of the menu bar or of the surrounding text.
 struct NiftoMark: View {
     var size: CGFloat = 18
 

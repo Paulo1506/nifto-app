@@ -3,8 +3,6 @@
 import NiftoCore
 import SwiftUI
 
-/// Settings window, laid out like System Settings: a sidebar with the general pages,
-/// then one page per module that is on and has settings.
 struct SettingsView: View {
     @Environment(ModuleRegistry.self) private var registry
 
@@ -23,7 +21,6 @@ struct SettingsView: View {
             }
         }
 
-        /// This page, or General when it names a module that is off or has no settings.
         func resolved(hasSettings: (String) -> Bool) -> Self {
             guard case .module(let id) = self else { return self }
             return hasSettings(id) ? self : .general

@@ -4,7 +4,6 @@ import Carbon.HIToolbox
 import NiftoCore
 import os
 
-/// The shortcuts of macOS itself, as System Settings › Keyboard › Keyboard Shortcuts holds them.
 enum SystemShortcuts {
     private static let logger = Logger(subsystem: "io.github.paulo1506.nifto", category: "shortcuts")
     /// The code macOS gives to a shortcut that has no key.
@@ -18,7 +17,7 @@ enum SystemShortcuts {
         kVK_F11, kVK_F12, kVK_F13, kVK_F14, kVK_F15, kVK_F16, kVK_F17, kVK_F18, kVK_F19,
     ]
 
-    /// The shortcuts turned on now. Apple asks not to call it often: read it when a recording starts, not at each press.
+    /// Apple asks not to call it often: read it when a recording starts, not at each press.
     static func current() -> Set<KeyCombo> {
         var list: Unmanaged<CFArray>?
         let status = CopySymbolicHotKeys(&list)
@@ -29,7 +28,6 @@ enum SystemShortcuts {
         return combos(from: entries)
     }
 
-    /// The combinations in the entries of `CopySymbolicHotKeys` that a shortcut of Nifto could also use.
     static func combos(from entries: [[String: Any]]) -> Set<KeyCombo> {
         Set(entries.compactMap(combo))
     }

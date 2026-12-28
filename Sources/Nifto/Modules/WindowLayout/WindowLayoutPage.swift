@@ -2,11 +2,9 @@
 
 import SwiftUI
 
-/// The module's page: a tab view, one tab for the quick layouts, one for the saved ones.
 struct WindowLayoutPage: View {
     let model: WindowLayoutModule
 
-    /// The selected tab, read from the module and written to it.
     var selection: Binding<WindowLayoutTab> {
         Binding(get: { model.selectedTab }, set: { model.selectedTab = $0 })
     }

@@ -2,8 +2,6 @@
 
 import SwiftUI
 
-/// The end of a module row: the on/off switch, a "Soon" / "Later" badge for a planned module, or,
-/// when the module cannot run on this Mac, a link that fixes it ("Get Homebrew").
 struct ModuleSwitch: View {
     let entry: ModuleEntry
     var controlSize: ControlSize = .regular
@@ -40,7 +38,6 @@ struct ModuleSwitch: View {
     }
 }
 
-/// Why a module is unavailable ("Homebrew is not installed"), under its name; nothing otherwise.
 struct UnmetRequirementText: View {
     let moduleID: String
     @Environment(ModuleRegistry.self) private var registry
