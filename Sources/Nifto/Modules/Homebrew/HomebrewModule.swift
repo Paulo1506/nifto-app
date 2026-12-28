@@ -19,6 +19,7 @@ final class HomebrewModule: NiftoModule {
     let services: ServicesStore
     let taps: TapsStore
     let updates: UpdatesStore
+    let brewSettings: BrewSettingsStore
     private(set) var brewVersion: String?
     private(set) var installed: [BrewPackage] = [] {
         didSet {
@@ -91,6 +92,7 @@ final class HomebrewModule: NiftoModule {
         self.services = ServicesStore(client: client, session: session)
         self.taps = TapsStore(client: client)
         self.updates = UpdatesStore(session: session)
+        self.brewSettings = BrewSettingsStore(client: client)
     }
 
     // MARK: NiftoModule
@@ -337,7 +339,7 @@ extension HomebrewModule {
     }
 
     private func loadPackages() async {
-        async let settings = client.envSettings()
+        async let settings = brewSettings.read()
         await whileLoading {
             do {
                 try await readPackages()
@@ -348,7 +350,7 @@ extension HomebrewModule {
             }
         }
         // Even when no package could be read, unless this reload was cancelled: replaced by a newer one, or module off.
-        let date = await client.lastSuccessfulUpdate(settings: try? await settings)
+        let date = await client.lastSuccessfulUpdate(settings: await settings)
         guard !Task.isCancelled else { return }
         lastUpdate = date
     }

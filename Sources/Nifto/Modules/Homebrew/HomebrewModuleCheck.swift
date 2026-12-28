@@ -12,12 +12,18 @@ extension HomebrewModule {
 
     var checkDecision: BrewCheckDecision { BrewCheckSchedule.decide(checkClock, every: checkRecord.interval) }
 
+    var isCheckBlockedByBrew: Bool { brewSettings.lastKnown.noAutoUpdate }
+
+    func readBrewSettings() {
+        launch { await $0.brewSettings.read() }
+    }
+
     private var checkClock: BrewCheckClock {
         BrewCheckClock(
             now: .now, launchedAt: launchedAt, wokeAt: checkConditions.wokeAt, lastSuccess: lastUpdate,
             lastAttempt: checkRecord.lastAttempt, failureCount: checkRecord.failureCount,
             lastWasBusy: checkRecord.lastWasBusy, postponedAt: checkPostponedAt,
-            enabled: checkRecord.isEnabled, lowPower: checkConditions.isLowPower,
+            enabled: checkRecord.isEnabled && !isCheckBlockedByBrew, lowPower: checkConditions.isLowPower,
             constrained: checkConditions.connection.isConstrained, offline: checkConditions.connection.isOffline)
     }
 
@@ -47,7 +53,7 @@ extension HomebrewModule {
     }
 
     private func runCheck() async {
-        let settings = try? await client.envSettings()
+        let settings = await brewSettings.read()
         let before = await client.lastSuccessfulUpdate(settings: settings)
         guard !Task.isCancelled else { return }
         // Updated in Terminal since the last reload: then perhaps nothing is due any more. The packages are read again

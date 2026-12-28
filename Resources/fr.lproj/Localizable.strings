@@ -253,6 +253,11 @@
 "%@ is pinned: it will be unpinned, then uninstalled." = "%@ est épinglé : il sera détaché, puis désinstallé.";
 "%@ are pinned: they will be unpinned, then uninstalled." = "%@ sont épinglés : ils seront détachés, puis désinstallés.";
 
+/* Settings › Homebrew: automatic check */
+"Check automatically" = "Rechercher automatiquement";
+"Once a day, Nifto updates Homebrew's list of packages to count the updates available. It never updates your packages." = "Une fois par jour, Nifto met à jour la liste des paquets de Homebrew pour compter les mises à jour disponibles. Il ne met jamais à jour vos paquets.";
+"Kept off by the HOMEBREW_NO_AUTO_UPDATE variable, for example in a brew.env file." = "Désactivé par la variable HOMEBREW_NO_AUTO_UPDATE, par exemple dans un fichier brew.env.";
+
 /* Settings › Homebrew: analytics */
 "Privacy" = "Confidentialité";
 "Send anonymous statistics to Homebrew" = "Envoyer des statistiques anonymes à Homebrew";
