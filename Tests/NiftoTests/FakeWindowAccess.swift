@@ -25,8 +25,13 @@ final class FakeWindowAccess: WindowAccessing {
     var canResize = true
     var frame: CGRect
     var minimumSize = CGSize.zero
+    var maximumSize = CGSize(width: CGFloat.infinity, height: .infinity)
+    /// From this height, a cut of 20 points or less is accepted without effect.
+    var fullHeight = CGFloat.infinity
     /// How many size writes are accepted without effect.
     var ignoredSizeWrites = 0
+    /// A new size is seen only after this many more reads.
+    var readsBeforeNewSize = 0
     var movesDespiteItsError = false
     var shiftOnResize: CGFloat = 0
     /// The moves are accepted, and not seen by the reads.
@@ -43,6 +48,10 @@ final class FakeWindowAccess: WindowAccessing {
     private(set) var callsAfterError = 0
     private(set) var pauses = 0
 
+    var positionWrites: Int { writes.count { if case .position = $0 { true } else { false } } }
+
+    private var reads = 0
+    private var lateSizes: [(read: Int, size: CGSize)] = []
     private var hasThrown = false
     private var successes: [Operation: Int] = [:]
 
@@ -83,6 +92,11 @@ final class FakeWindowAccess: WindowAccessing {
 
     func frame(of window: WindowHandle) throws(WindowAccessError) -> CGRect {
         try answer(.frame)
+        reads += 1
+        while let late = lateSizes.first, late.read <= reads {
+            frame.size = late.size
+            lateSizes.removeFirst()
+        }
         return frame
     }
 
@@ -93,10 +107,16 @@ final class FakeWindowAccess: WindowAccessing {
             ignoredSizeWrites -= 1
             return
         }
+        guard readsBeforeNewSize == 0 else {
+            lateSizes.append((reads + readsBeforeNewSize, size))
+            return
+        }
         let largest = if let cutSize, pauses < pausesBeforeFullSize { cutSize } else { size }
+        let isCutIgnored = frame.height >= fullHeight && (0...20).contains(frame.height - size.height)
+        let height = isCutIgnored ? frame.height : min(size.height, largest.height, maximumSize.height)
         frame.size = CGSize(
-            width: max(min(size.width, largest.width), minimumSize.width),
-            height: max(min(size.height, largest.height), minimumSize.height))
+            width: max(min(size.width, largest.width, maximumSize.width), minimumSize.width),
+            height: max(height, minimumSize.height))
         frame.origin.x += shiftOnResize
     }
 

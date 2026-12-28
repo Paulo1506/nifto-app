@@ -260,7 +260,7 @@ struct WindowPlacerTests {
         access.errors = [.setPosition: error]
         access.successesBeforeError = 1
         #expect(placer(access).placeFront(in: .bottomRight, margin: 0) == expected)
-        #expect(access.writes.count { if case .position = $0 { true } else { false } } == 2)
+        #expect(access.positionWrites == 2)
     }
 
     @Test func refusedSizeStillMoves() {

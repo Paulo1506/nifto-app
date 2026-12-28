@@ -52,6 +52,20 @@ public enum ZoneFrame {
             width: width, height: height)
     }
 
+    public static func origin(of size: CGSize, in area: CGRect, zone: WindowZone) -> CGPoint {
+        CGPoint(
+            x: start(of: size.width, from: area.minX, length: area.width, share: zone.columns),
+            y: start(of: size.height, from: area.minY, length: area.height, share: zone.rows))
+    }
+
+    private static func start(
+        of size: CGFloat, from origin: CGFloat, length: CGFloat, share: ClosedRange<CGFloat>
+    ) -> CGFloat {
+        let spare = length - size
+        guard spare > 0, share.lowerBound > 0 else { return origin }
+        return share.upperBound == 1 ? origin + spare : origin + (spare / 2).rounded()
+    }
+
     private static func edges(
         of share: ClosedRange<CGFloat>, from origin: CGFloat, length: CGFloat, margin: CGFloat
     ) -> (min: CGFloat, max: CGFloat) {

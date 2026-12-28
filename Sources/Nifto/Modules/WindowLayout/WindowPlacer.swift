@@ -26,6 +26,16 @@ enum PlaceOutcome {
 }
 
 struct WindowPlacer {
+    private struct Target {
+        let frame: CGRect
+        var zone: WindowZone?
+
+        func origin(for size: CGSize) -> CGPoint {
+            guard let zone else { return frame.origin }
+            return ZoneFrame.origin(of: size, in: frame, zone: zone)
+        }
+    }
+
     private let access: any WindowAccessing
     private let screens: () -> [ScreenFrames]
     private let pause: () -> Void
@@ -43,7 +53,8 @@ struct WindowPlacer {
     func placeFront(in zone: WindowZone, margin: CGFloat) -> PlaceOutcome {
         placeFront { frame, screens in
             guard let screen = Self.screen(of: frame, in: screens) else { return nil }
-            return ZoneFrame.compute(zone, in: screen.visible, margin: margin, windowSize: frame.size)
+            let area = ZoneFrame.compute(zone, in: screen.visible, margin: margin, windowSize: frame.size)
+            return Target(frame: area, zone: zone)
         }
     }
 
@@ -54,25 +65,27 @@ struct WindowPlacer {
             let other =
                 toNextScreen
                 ? ScreenOrder.next(after: current, in: frames) : ScreenOrder.previous(before: current, in: frames)
-            return other.map { ScreenMove.relative(frame, from: screens[current].visible, to: screens[$0].visible) }
+            return other.map {
+                Target(frame: ScreenMove.relative(frame, from: screens[current].visible, to: screens[$0].visible))
+            }
         }
     }
 
     func place(_ window: WindowHandle, at frame: CGRect) -> PlaceOutcome {
         do {
             if let outcome = try refusal(of: window) { return outcome }
-            return try move(window, to: frame)
+            return try move(window, to: Target(frame: frame))
         } catch {
             return PlaceOutcome(error)
         }
     }
 
-    private func placeFront(at target: (CGRect, [ScreenFrames]) -> CGRect?) -> PlaceOutcome {
+    private func placeFront(at target: (CGRect, [ScreenFrames]) -> Target?) -> PlaceOutcome {
         do {
             guard let window = try access.frontWindow() else { return .noWindow }
             if let outcome = try refusal(of: window) { return outcome }
-            guard let frame = target(try access.frame(of: window), screens()) else { return .notPlaceable }
-            return try move(window, to: frame)
+            guard let target = target(try access.frame(of: window), screens()) else { return .notPlaceable }
+            return try move(window, to: target)
         } catch {
             return PlaceOutcome(error)
         }
@@ -87,7 +100,8 @@ struct WindowPlacer {
         ScreenPick.holdingMost(of: frame, screens: screens.map(\.frame)).map { screens[$0] } ?? screens.first
     }
 
-    private func move(_ window: WindowHandle, to frame: CGRect) throws(WindowAccessError) -> PlaceOutcome {
+    private func move(_ window: WindowHandle, to target: Target) throws(WindowAccessError) -> PlaceOutcome {
+        let frame = target.frame
         let start = try access.frame(of: window)
         let allScreens = screens()
         let screen = Self.screen(of: frame, in: allScreens)
@@ -99,25 +113,32 @@ struct WindowPlacer {
         }
 
         if canResize { try setSize(frame.size, of: window) }
-        let isMoveAccepted = try setPosition(frame.origin, of: window)
+        let origin = target.origin(for: try access.frame(of: window).size)
+        let isMoveAccepted = try setPosition(origin, of: window)
         if canResize {
             try setSize(frame.size, of: window)
-            if Self.screen(of: start, in: allScreens)?.frame != screen?.frame {
+            let changesScreen = Self.screen(of: start, in: allScreens)?.frame != screen?.frame
+            let sizeNow = try access.frame(of: window).size
+            if changesScreen || target.origin(for: sizeNow) != frame.origin {
                 try growToSize(frame.size, window)
             }
+            if let screen { try cutFullHeight(to: frame.size, of: window, on: screen) }
         }
 
         let actual = try access.frame(of: window)
-        guard isMoveAccepted || actual.origin == frame.origin else { return .notPlaceable }
+        guard isMoveAccepted || actual.origin == origin else { return .notPlaceable }
+        // An app that moves its window late still shows the old place: only the size read back is used.
+        var settled = CGRect(origin: target.origin(for: actual.size), size: actual.size)
         if actual.width > frame.width || actual.height > frame.height, let screen {
-            // An app that moves its window late still shows the old place: only the size read back is used.
-            let asked = CGRect(origin: frame.origin, size: actual.size)
-            _ = try setPosition(FrameFit.keepInside(asked, visible: screen.visible).origin, of: window)
+            settled = FrameFit.keepInside(settled, visible: screen.visible)
+        }
+        if settled.origin != origin || actual.size != frame.size {
+            _ = try setPosition(settled.origin, of: window)
         }
         return .placed
     }
 
-    // Just after a move to a larger screen, the size can stay cut to the old one for a few milliseconds.
+    // After a move to a larger screen, the size can stay cut to the old one for a few milliseconds.
     private func growToSize(_ size: CGSize, _ window: WindowHandle) throws(WindowAccessError) {
         for _ in 0..<5 {
             let actual = try access.frame(of: window).size
@@ -125,6 +146,16 @@ struct WindowPlacer {
             pause()
             try setSize(size, of: window)
         }
+    }
+
+    // On a window as tall as the screen, macOS 27.0.1 can ignore a cut of 20 points or less, and reports no error.
+    private func cutFullHeight(
+        to size: CGSize, of window: WindowHandle, on screen: ScreenFrames
+    ) throws(WindowAccessError) {
+        let height = try access.frame(of: window).height
+        guard height > size.height, height >= screen.visible.height else { return }
+        try setSize(CGSize(width: size.width, height: size.height - 40), of: window)
+        _ = try isAccepted { () throws(WindowAccessError) in try access.setSize(size, of: window) }
     }
 
     private func setSize(_ size: CGSize, of window: WindowHandle) throws(WindowAccessError) {
