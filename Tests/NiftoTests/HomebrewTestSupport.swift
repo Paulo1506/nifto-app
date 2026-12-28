@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import Foundation
 import NiftoCore
 import NiftoTestSupport
 
@@ -7,10 +8,18 @@ import NiftoTestSupport
 
 // What the Homebrew test suites share: the module on a fake brew, and that brew's answers.
 
-/// A module that runs `brew` instead of Homebrew.
+/// A module that runs `brew` instead of Homebrew. Its automatic check never runs: only `start()` begins it.
 func makeModule(_ brew: FakeBrew) -> HomebrewModule {
-    HomebrewModule(client: BrewClient(executable: brew.url))
+    HomebrewModule(client: BrewClient(executable: brew.url), defaults: noSettings)
 }
+
+/// Settings in a folder that does not exist, so that no test can reach the user's.
+private let noSettings: UserDefaults = {
+    guard let defaults = UserDefaults(suiteName: "/nonexistent/nifto-tests") else {
+        fatalError("UserDefaults refused a path as a suite name")
+    }
+    return defaults
+}()
 
 /// The same, once it has read the installed and outdated packages.
 func loadedModule(_ brew: FakeBrew) async -> HomebrewModule {

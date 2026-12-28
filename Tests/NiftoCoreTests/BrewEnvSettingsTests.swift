@@ -38,6 +38,12 @@ struct BrewEnvSettingsTests {
         #expect(settings("HOMEBREW_BUNDLE_INSTALL_CLEANUP: set\n") == expected)
     }
 
+    @Test func readsInstallsWithoutTheAPI() {
+        let expected = BrewEnvSettings(
+            noRequireTapTrust: false, noAutoUpdate: false, bundleCleanupForced: false, noInstallFromAPI: true)
+        #expect(settings("HOMEBREW_NO_INSTALL_FROM_API: set\n") == expected)
+    }
+
     @Test func ignoresFalseAndLongerNames() {
         #expect(settings("") == .none)
         #expect(settings("HOMEBREW_NO_AUTO_UPDATE: false\n") == .none)
