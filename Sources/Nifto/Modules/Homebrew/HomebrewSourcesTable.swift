@@ -3,17 +3,15 @@
 import NiftoCore
 import SwiftUI
 
-/// The sources, each opening on its packages (HIG › Lists and tables: an outline view shows hierarchical data).
 struct HomebrewSourcesTable: View {
     let model: HomebrewModule
     let rows: [SourceRow]
-    /// Whether brew has a trust list. Not worked out from the rows: with none, the column would be missing, then
-    /// push Packages out of view once the first source shows.
+    /// Not worked out from the rows: with none, the column would be missing, then push Packages out of view once the
+    /// first source shows.
     let showsTrust: Bool
     @Binding var selection: Set<SourceRow.ID>
     @Binding var expanded: Set<SourceRow.ID>
     let ask: (TrustQuestion) -> Void
-    /// Selects this package in the list.
     let showPackage: (HomebrewRow.ID) -> Void
 
     var body: some View {

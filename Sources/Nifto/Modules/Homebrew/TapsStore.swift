@@ -5,34 +5,28 @@ import NiftoCore
 import OSLog
 import Observation
 
-/// Homebrew's sources (taps) and what brew trusts in them, beside the Homebrew module. It only reads:
-/// the commands that change them are the module's.
 @Observable
 final class TapsStore {
 
-    /// What one read found.
     struct Sources: Equatable {
         let taps: [BrewTap]
         /// nil: this brew has no `trust` command.
         let trust: BrewTrustList?
         let settings: BrewEnvSettings
-        /// Terminal may use another trust list than Nifto (`BrewClient.hasTwoTrustLists`).
+        /// Terminal may use another trust list than Nifto.
         let hasTwoTrustLists: Bool
 
-        /// Whether brew runs nothing from a source that is not official until the user trusts it, or one of its packages.
         var requiresTrust: Bool { trust != nil && !settings.noRequireTapTrust }
 
         func trust(of tap: BrewTap) -> BrewTapTrust {
             BrewTapTrust.of(tap, list: trust, trustRequired: !settings.noRequireTapTrust)
         }
 
-        /// The source `target` is, or comes from.
         func tap(of target: BrewTrustTarget) -> BrewTap? {
             taps.first { $0.id == target.tapName.lowercased() }
         }
 
-        /// Whether brew trusts this very target: a source as a whole, or a package by its own entry. A
-        /// package trusted only through its source is not listed, nor is anything of a source that is gone.
+        /// A package trusted only through its source is not listed, nor is anything of a source that is gone.
         func lists(_ target: BrewTrustTarget) -> Bool {
             guard let tap = tap(of: target) else { return false }
             return switch target.kind {
@@ -41,7 +35,6 @@ final class TapsStore {
             }
         }
 
-        /// Whether the source is installed, however its name is written ("User/homebrew-repo" is "user/repo").
         func contains(source name: String) -> Bool {
             let name = BrewTapName.canonical(name)
             return taps.contains { BrewTapName.canonical($0.name) == name }
@@ -58,7 +51,6 @@ final class TapsStore {
     private(set) var content = Content.notRead
     private var readsRunning = 0
     @ObservationIgnored private var readsStarted = 0
-    /// The number of the read `content` comes from.
     @ObservationIgnored private var shownRead = 0
 
     private let client: BrewClient
@@ -78,13 +70,10 @@ final class TapsStore {
         if case .read(let sources) = content { sources } else { nil }
     }
 
-    /// Reads the sources. Quiet on failure: `content` says so.
+    /// An answer shows unless a read started later already gave its own. So once this returns, `content` is at least as
+    /// recent as the call: a command can be checked on it.
     ///
-    /// An answer shows unless a read started later already gave its own. So once this returns, `content` is
-    /// at least as recent as the call: a command can be checked on it.
-    ///
-    /// Returns whether this answer changed sources already shown, or shown as unreadable. Compared as the answer
-    /// takes its place, so that two reads running together do not both report the same change.
+    /// Compared as the answer takes its place, so that two reads running together do not both report the same change.
     @discardableResult
     func read() async -> Bool {
         readsStarted += 1
@@ -106,7 +95,6 @@ final class TapsStore {
         return before != .notRead && sources != nil && content != before
     }
 
-    /// The three brew commands at the same time.
     private func readSources() async throws -> Sources {
         let client = client
         async let taps = Self.readAgainIfUnclear { try await client.taps() }
@@ -119,7 +107,6 @@ final class TapsStore {
             taps: taps, trust: trust, settings: settings, hasTwoTrustLists: hasTwoTrustLists)
     }
 
-    /// One more try when brew's answer is not the JSON expected.
     private static func readAgainIfUnclear<Answer: Sendable>(
         _ read: @Sendable () async throws -> Answer
     ) async throws -> Answer {

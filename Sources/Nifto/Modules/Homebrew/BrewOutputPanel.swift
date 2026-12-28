@@ -4,10 +4,6 @@ import AppKit
 import NiftoCore
 import SwiftUI
 
-/// The output of the brew commands the user started. Shared by every Homebrew section: they
-/// all run their commands through the same session. The command running now, with Stop, is
-/// shown on the Homebrew line above the package list, the one place for it whether this panel
-/// is shown or hidden.
 struct BrewOutputPanel: View {
     let session: BrewSession
 

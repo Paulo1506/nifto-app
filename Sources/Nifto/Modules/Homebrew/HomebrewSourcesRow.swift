@@ -3,12 +3,9 @@
 import NiftoCore
 import SwiftUI
 
-/// The Sources line, under the Homebrew line: how many sources were added to Homebrew, and a dot when
-/// one of them hides installed packages. Selecting it shows the sources in the details.
 struct HomebrewSourcesRow: View {
     let model: HomebrewModule
     let isSelected: Bool
-    /// Has the keyboard focus. Selected too, it is drawn as a selected row of a focused list.
     var hasFocus = false
     let select: () -> Void
 
@@ -56,7 +53,6 @@ private struct HiddenPackagesDot: View {
     }
 }
 
-/// Draws a line fixed above the list as a row of that list: its margins, and its selection.
 struct FixedLineBackground: ViewModifier {
     let isSelected: Bool
     let hasFocus: Bool
@@ -73,7 +69,6 @@ struct FixedLineBackground: ViewModifier {
             .foregroundStyle(isEmphasized ? Color(nsColor: .alternateSelectedControlTextColor) : .primary)
             .environment(\.backgroundProminence, isEmphasized ? .increased : .standard)
             .background {
-                // A selected row, with the system's accent color when it has the keyboard.
                 if isSelected {
                     RoundedRectangle(cornerRadius: 8)
                         .fill(

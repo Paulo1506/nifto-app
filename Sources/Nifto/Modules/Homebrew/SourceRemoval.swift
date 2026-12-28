@@ -4,13 +4,10 @@ import Foundation
 import NiftoCore
 import SwiftUI
 
-/// What removing a source would do, worked out before asking the user.
 struct SourceRemoval: Identifiable {
     let id = UUID()
     let tap: BrewTap
-    /// nil when no package of the list comes from the source.
     let plan: UninstallPlan?
-    /// Installed formulae of the source that brew refuses to load.
     let hidden: [BrewHiddenPackage]
     /// false only when brew has no `trust` command, not when the sources could not be read.
     let brewHasTrust: Bool
@@ -45,16 +42,14 @@ struct SourceRemoval: Identifiable {
 }
 
 extension SourceRow {
-    /// The source this row can remove: none for a package, nor for an official source. homebrew/core and
-    /// homebrew/cask on a mirror may not count as official, but `BrewWrite.removeSource` refuses them too.
+    /// homebrew/core and homebrew/cask on a mirror may not count as official, but their removal is refused too.
     var removableSource: BrewTap? {
         guard case .source(let tap) = kind, !tap.isOfficial, !BrewTapName.isCoreTap(tap.name) else { return nil }
         return tap
     }
 }
 
-/// Asks before removing a source, and names the packages that go with it. No default button, as in the other
-/// questions; not the destructive style, since the user chose this act (HIG › Alerts › Buttons).
+/// No default button; not the destructive style, since the user chose this act (HIG › Alerts › Buttons).
 struct SourceRemovalConfirmation: View {
     let model: HomebrewModule
     let removal: SourceRemoval

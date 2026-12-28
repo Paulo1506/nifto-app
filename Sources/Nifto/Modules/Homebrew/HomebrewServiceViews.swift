@@ -55,9 +55,6 @@ struct ServiceStateLabel: View {
     }
 }
 
-/// The Service group of a formula's details: its state, whether it starts with the session, and
-/// the commands. HIG Toggles, macOS: "To present a single setting that can be on or off, prefer a
-/// checkbox"; the commands are buttons, as in Activity Monitor.
 struct ServiceSection: View {
     let model: HomebrewModule
     let row: HomebrewRow
@@ -112,9 +109,8 @@ struct ServiceSection: View {
     }
 }
 
-/// Start or Stop as the state calls for, Restart, and the log. Start shows when the service does
-/// not run, Stop while launchd keeps it loaded: a service in error or crashing in a loop can be
-/// both, and only Stop ends the loop.
+/// Start shows when the service does not run, Stop while launchd keeps it loaded: a service in error or crashing in a
+/// loop can be both, and only Stop ends the loop.
 private struct ServiceButtons: View {
     let model: HomebrewModule
     let service: BrewService
@@ -136,7 +132,6 @@ private struct ServiceButtons: View {
                 if model.services.isRunningCommand(on: service) {
                     ProgressView().controlSize(.small)
                 }
-                // The log stays at hand while a command runs.
                 ServiceLogButton(service: service, title: "Show Log")
             }
             if model.session.isRunning, !model.services.isRunningCommand(on: service) {
@@ -148,13 +143,10 @@ private struct ServiceButtons: View {
     }
 }
 
-/// Opens the service's log in the app that opens `.log` files (Console on a Mac as it comes).
-/// Dimmed, with the reason, while the service has not written one.
 struct ServiceLogButton: View {
     let service: BrewService
     let title: LocalizedStringResource
 
-    /// The service, if it has written the log shown: the context menu hides the item otherwise.
     static func existingLog(of service: BrewService) -> BrewService? {
         guard let path = service.shownLogPath, FileManager.default.fileExists(atPath: path) else { return nil }
         return service
@@ -173,7 +165,6 @@ struct ServiceLogButton: View {
     }
 }
 
-/// When a timed service runs: every so many seconds, or a cron line as brew gives it.
 private struct ScheduleRow: View {
     let schedule: BrewService.Schedule
 
@@ -191,8 +182,8 @@ private struct ScheduleRow: View {
     }
 }
 
-/// A service started with sudo: brew cannot read or change it without the administrator's
-/// password, so Nifto gives the command to run in Terminal.
+/// A service started with sudo: brew cannot read or change it without the administrator's password (Homebrew 7.0.21),
+/// so Nifto gives the command to run in Terminal.
 struct AdministratorServiceNote: View {
     let name: String
 
@@ -206,11 +197,9 @@ struct AdministratorServiceNote: View {
 }
 
 extension BrewService {
-    /// What stops a service started with sudo, to run in Terminal.
     static func administratorStopCommand(_ name: String) -> String { "sudo brew services stop \(name)" }
 }
 
-/// A command in monospaced type, with Copy.
 struct CommandToCopy: View {
     let command: String
 
@@ -228,14 +217,10 @@ struct CommandToCopy: View {
     }
 }
 
-/// What the service group of the context menu offers for the selected rows: only the commands
-/// that apply (HIG Context menus: "Hide unavailable menu items, don't dim them"). For one row the
-/// titles name "the service", as Restart Service does; for several rows, as Pin counts packages,
-/// they count the services each command acts on, since "the service" would name none of them.
+/// Only the commands that apply (HIG › Context menus: "Hide unavailable menu items, don't dim them").
 struct ServiceMenuChoices {
     let toStart: [BrewService]
     let toStop: [BrewService]
-    /// Restart and the log: for one row only.
     let toRestart: BrewService?
     let log: BrewService?
     private let isSeveral: Bool
@@ -250,7 +235,6 @@ struct ServiceMenuChoices {
         log = one.flatMap(ServiceLogButton.existingLog(of:))
     }
 
-    /// Nothing to offer: the group, and its divider, are left out.
     var isEmpty: Bool { toStart.isEmpty && toStop.isEmpty && toRestart == nil && log == nil }
 
     var startTitle: String {
@@ -266,9 +250,6 @@ struct ServiceMenuChoices {
     }
 }
 
-/// The service group of the context menu, after a divider of its own. HIG Context menus: "you
-/// can use separators to group items in a context menu", and "you don't want more than about
-/// three groups": the package's commands, the service's, then Uninstall.
 struct ServiceMenuItems: View {
     let model: HomebrewModule
     let rows: [HomebrewRow]
@@ -296,12 +277,8 @@ struct ServiceMenuItems: View {
     }
 }
 
-/// Services in error, under Updates in the overview: seen at launch, without choosing the
-/// Services filter. HIG Layout, Best practices: "place the most important items near the top".
-/// Shown only while one is in error.
 struct HomebrewServicesSection: View {
     let model: HomebrewModule
-    /// Chooses the Services filter with these services selected.
     let show: ([BrewService]) -> Void
 
     var body: some View {

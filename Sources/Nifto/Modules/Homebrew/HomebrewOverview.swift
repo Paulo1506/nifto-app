@@ -3,13 +3,9 @@
 import NiftoCore
 import SwiftUI
 
-/// The Homebrew line above the list: its version and what it is doing. Selecting it shows the
-/// overview in the details. The command running now, from any part of the screen, shows here
-/// with Stop: it stays in view whatever is selected and whether the output is shown or hidden.
 struct HomebrewOverviewRow: View {
     let model: HomebrewModule
     let isSelected: Bool
-    /// Has the keyboard focus. Selected too, it is drawn as a selected row of a focused list.
     var hasFocus = false
     let select: () -> Void
 
@@ -46,8 +42,6 @@ struct HomebrewOverviewRow: View {
     }
 }
 
-/// What Homebrew is doing: the running command, the update being read, or when it was last
-/// updated.
 private struct HomebrewActivity: View {
     let model: HomebrewModule
 
@@ -58,7 +52,6 @@ private struct HomebrewActivity: View {
                 Text(verbatim: command).monospaced().lineLimit(1).truncationMode(.middle)
             }
         } else if model.isUpdatingHomebrew {
-            // brew update is done; the list of updates is being read.
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
                 Text("Updating Homebrew…").lineLimit(1)
@@ -71,8 +64,6 @@ private struct HomebrewActivity: View {
     }
 }
 
-/// The details of the Homebrew line: Homebrew itself, the packages brew hides, the updates, the services in
-/// error, maintenance and health.
 struct HomebrewOverview: View {
     let model: HomebrewModule
     let showServices: ([BrewService]) -> Void
@@ -101,8 +92,6 @@ struct HomebrewOverview: View {
     }
 }
 
-/// Homebrew's version, the number of packages, and the button that updates Homebrew and its
-/// list of versions.
 private struct HomebrewStateSection: View {
     let model: HomebrewModule
 
@@ -126,7 +115,6 @@ private struct HomebrewStateSection: View {
     }
 }
 
-/// The packages with an update, and the button that upgrades them all.
 private struct HomebrewUpdatesSection: View {
     let model: HomebrewModule
 
@@ -166,12 +154,9 @@ private struct HomebrewUpdatesSection: View {
     }
 }
 
-/// Installed packages brew does not show: without it they would be missing from the list with no explanation.
-/// One whose source is not trusted can be trusted here; any other keeps brew's own reason.
 private struct HiddenPackagesNote: View {
     let model: HomebrewModule
     let ask: (TrustQuestion) -> Void
-    /// Selects the Sources line.
     let showSources: () -> Void
     @State private var isExpanded = false
 

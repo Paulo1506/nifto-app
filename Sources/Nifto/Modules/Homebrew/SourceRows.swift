@@ -3,16 +3,13 @@
 import Foundation
 import NiftoCore
 
-/// A line of the Sources table: a source, or one package of a source.
 struct SourceRow: Identifiable {
     enum Trust: Equatable {
         case official, trusted
-        /// Only this many of the source's packages, one by one.
         case someTrusted(Int)
         case notTrusted, notRequired
     }
 
-    /// A package has its full name ("user/repo/name").
     enum Kind {
         case source(BrewTap)
         case formula(String)
@@ -23,26 +20,18 @@ struct SourceRow: Identifiable {
     /// a formula and a cask may have the same name.
     let id: String
     let kind: Kind
-    /// "user/repo" for a source, the short name for a package.
     let name: String
     /// nil when brew has no `trust` command.
     let trust: Trust?
-    /// The formulae and casks of a source; 0 for a package.
     let packageCount: Int
-    /// For a package only, one brew hides included.
     let isInstalled: Bool
-    /// How many installed packages of the source brew hides; 0 or 1 for a package.
     let hidden: Int
-    /// The `brew` commands a source adds.
     let commandCount: Int
 
-    /// What `children` is worked out from.
     fileprivate let sources: TapsStore.Sources
     fileprivate let installedIDs: Set<SourceRow.ID>
     fileprivate let hiddenIDs: Set<SourceRow.ID>
 
-    /// The packages of a source by name, a formula before a cask of the same name. nil for a package, an official
-    /// source and a source without packages: there is nothing to open.
     var children: [Self]? {
         guard case .source(let tap) = kind, !tap.isOfficial else { return nil }
         let formulae = tap.formulaNames.map { package($0, kind: .formula, of: tap) }
@@ -58,7 +47,6 @@ struct SourceRow: Identifiable {
         }
     }
 
-    /// What the name may not show whole: a source with its address, a package with its source.
     var help: String {
         switch kind {
         case .source(let tap):
@@ -89,10 +77,8 @@ struct SourceRow: Identifiable {
     }
 }
 
-/// Builds what the Sources table shows from what was read, without a view.
 enum SourceRows {
 
-    /// The official sources first, then by name. Both sets hold ids of package rows.
     static func rows(
         _ sources: TapsStore.Sources, installed: Set<SourceRow.ID>, hidden: Set<SourceRow.ID>
     ) -> [SourceRow] {
@@ -112,7 +98,6 @@ enum SourceRows {
             }
     }
 
-    /// However the name is written ("User/homebrew-repo" is "user/repo").
     static func id(ofSource name: String) -> SourceRow.ID {
         "s:" + BrewTapName.canonical(name)
     }
@@ -121,8 +106,7 @@ enum SourceRows {
         (isCask ? "c:" : "f:") + name.lowercased()
     }
 
-    /// The source a package's details name, nil for Homebrew's own packages. Only the name decides: a "homebrew/…"
-    /// source on another address counts as Homebrew's too.
+    /// Only the name decides: a "homebrew/…" source on another address counts as Homebrew's too.
     static func source(ofPackage name: String) -> String? {
         guard let source = BrewTapName.tap(ofPackage: name), !source.lowercased().hasPrefix("homebrew/") else {
             return nil
@@ -130,13 +114,12 @@ enum SourceRows {
         return source
     }
 
-    /// The row ids of the packages brew hides, under the name brew refuses: `brew list` may still give a former one.
+    /// Under the name brew refuses: `brew list` may still give a former one.
     static func hiddenNames(_ hidden: [BrewHiddenPackage]) -> Set<SourceRow.ID> {
         Set(hidden.map { id(ofPackage: $0.trustTarget?.name ?? $0.ref.name, isCask: $0.ref.kind == .cask) })
     }
 
-    /// The selected row, nil when none or several are. A package of a closed source does not count: the table no
-    /// longer shows it, but keeps it in its selection.
+    /// A package of a closed source does not count: the table no longer shows it, but keeps it in its selection.
     static func selected(
         _ selection: Set<SourceRow.ID>, in rows: [SourceRow], expanded: Set<SourceRow.ID>
     ) -> SourceRow? {
@@ -145,12 +128,11 @@ enum SourceRows {
         return selected.count == 1 ? selected.first : nil
     }
 
-    /// The installed packages of a source. Homebrew's own have a short name, which names no source.
+    /// Homebrew's own have a short name, which names no source.
     static func packages(in tap: BrewTap, from installed: [BrewPackage]) -> [BrewPackage] {
         installed.filter { isPackage($0.name, of: tap) }
     }
 
-    /// Whether a package's full name puts it in this source, however it is written.
     static func isPackage(_ name: String, of tap: BrewTap) -> Bool {
         BrewTapName.tap(ofPackage: name).map(BrewTapName.canonical) == tap.id
     }
@@ -168,12 +150,10 @@ enum SourceRows {
 
     // MARK: Notes
 
-    /// What the user should know before reading the table.
     enum Note: Hashable {
         case notRequired, notAvailable, twoLists, onlyOfficial
     }
 
-    /// The notes above the table, in the order shown.
     static func notes(_ sources: TapsStore.Sources) -> [Note] {
         var notes: [Note] = []
         if sources.trust == nil {

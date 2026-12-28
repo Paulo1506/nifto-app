@@ -3,8 +3,6 @@
 import NiftoCore
 import SwiftUI
 
-/// Maintenance: one analysis, one "Clean Up…" that removes old versions, the cache and the
-/// unused dependencies together, after a confirmation that lists them.
 struct HomebrewMaintenanceSection: View {
     let model: HomebrewModule
 
@@ -56,7 +54,6 @@ struct HomebrewMaintenanceSection: View {
             // brew prints no total when what it would remove adds up to zero bytes.
             String(localized: "Old versions and the cache can be deleted.")
         case .downloads(let freed?):
-            // Only downloaded files, which go only when the user ticks the box.
             String(localized: "The cache holds about \(freed) of downloaded files.")
         case .downloads(nil):
             String(localized: "The cache holds downloaded files.")
@@ -66,7 +63,6 @@ struct HomebrewMaintenanceSection: View {
     }
 }
 
-/// `brew doctor`: the result in a sentence, the details in the output.
 struct HomebrewHealthSection: View {
     let model: HomebrewModule
 

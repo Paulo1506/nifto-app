@@ -3,18 +3,12 @@
 import NiftoCore
 import SwiftUI
 
-/// The details of what the list selects: Homebrew's overview, its sources, one package, or what
-/// can be done to several. Actions on a package sit with its details, and on several, in place of
-/// them, so each action has one place.
 struct HomebrewDetailColumn: View {
     let model: HomebrewModule
-    /// Following a name selects that package; the list then shows it.
     @Binding var selection: Set<HomebrewItem>
-    /// Chooses the Services filter with these services selected (the overview's Show).
     let showServices: ([BrewService]) -> Void
 
-    /// The Sources table's selection and open rows. A source followed from a package waits here until the sources
-    /// are read; the table then drops it if it is gone.
+    /// A source followed from a package waits here until the sources are read; the table then drops it if it is gone.
     @State private var sourceSelection: Set<SourceRow.ID> = []
     @State private var expandedSources: Set<SourceRow.ID> = []
 
@@ -40,7 +34,6 @@ struct HomebrewDetailColumn: View {
         }
     }
 
-    /// Selects the Sources line, with this source selected and open in the table.
     private func showSource(_ name: String) {
         let id = SourceRows.id(ofSource: name)
         sourceSelection = [id]
@@ -49,8 +42,6 @@ struct HomebrewDetailColumn: View {
     }
 }
 
-/// What can be done to several packages at once. Each button counts only the packages it
-/// applies to.
 private struct SeveralPackages: View {
     let model: HomebrewModule
     let rows: [HomebrewRow]
@@ -106,9 +97,7 @@ private struct SeveralPackages: View {
             .disabled(toUpgrade.isEmpty || model.isBusy)
     }
 
-    // Also in the context menu; here too, so no command lives only there (HIG Context menus:
-    // "Always make context menu items available in the main interface, too"). Like Upgrade,
-    // each acts on the packages it applies to and is dimmed when there are none.
+    // Also in the context menu: no command lives only there (HIG › Context menus).
     private var pin: some View {
         Button("Pin") { model.pin(rows.toPin.map(\.package.ref)) }
             .disabled(rows.toPin.isEmpty || model.isBusy)
@@ -136,7 +125,6 @@ private struct SeveralPackages: View {
     }
 }
 
-/// Uninstall…: first works out what else would go, which takes a moment, then asks.
 private struct UninstallButton: View {
     let model: HomebrewModule
     let ids: Set<HomebrewRow.ID>
@@ -217,8 +205,6 @@ private struct PackageDetails: View {
         }
     }
 
-    /// The default action is the one the state calls for: upgrade a package that has an update,
-    /// install one that is not.
     @ViewBuilder
     private var actions: some View {
         HStack {
@@ -305,14 +291,12 @@ private struct PackageDetails: View {
             } header: {
                 Text("Used By: \(users.count)")
             } footer: {
-                // brew also counts the packages that need it through another one, and those it hides.
+                // brew also counts the packages that need it through another one (Homebrew 7.0.21).
                 Text("Homebrew checks again before uninstalling.")
             }
         }
     }
 
-    /// Package names. An installed one is a button that selects it, so the user can follow
-    /// the chain; the others are plain text.
     private func names(_ names: [String]) -> some View {
         ForEach(names, id: \.self) { name in
             if let target = model.dependencyLookup.package(named: name) {
@@ -330,10 +314,7 @@ private struct PackageDetails: View {
     }
 }
 
-/// Pinning is a state of the package, so it is a checkbox with its details, like Finder's
-/// "Locked" (HIG Toggles, macOS: "To present a single setting that can be on or off, prefer a
-/// checkbox"). It shows brew's state: checking it runs `brew pin`, and the box follows once
-/// the list is read again.
+/// A checkbox, not a button: pinning is a state of the package (HIG › Toggles).
 private struct PinToggle: View {
     let model: HomebrewModule
     let row: HomebrewRow
@@ -353,10 +334,9 @@ private struct PinToggle: View {
     }
 }
 
-/// What the pin holds back, under the checkbox: the update brew skips; for an app that updates
-/// itself, that the pin only stops Homebrew; for a package others use, that they may need a
-/// newer version. Both warnings come from `brew pin --help`; brew refuses to install a package
-/// whose pinned dependency is outdated ("You must `brew unpin`…", formula_installer.rb).
+/// The warnings for an app that updates itself and for a package others use come from `brew pin --help`; brew refuses
+/// to install a package whose pinned dependency is outdated ("You must `brew unpin`…", `formula_installer.rb:513`,
+/// Homebrew 7.0.21).
 private struct PinNote: View {
     let row: HomebrewRow
     let isUsedByOthers: Bool
@@ -365,7 +345,6 @@ private struct PinNote: View {
     private var updatesItself: Bool { row.isInstalled && row.package.details.updatesItself }
     private var warnsUsers: Bool { row.isInstalled && isUsedByOthers }
 
-    /// Nothing to say: the details then give the section no footer.
     var isEmpty: Bool { !skipsAVersion && !updatesItself && !warnsUsers }
 
     var body: some View {
@@ -384,8 +363,6 @@ private struct PinNote: View {
     }
 }
 
-/// Disk space of an installed package, measured when shown and again when its installed
-/// version changes (upgraded): the measure walks every file, so it is never stored.
 private struct PackageSize: View {
     let model: HomebrewModule
     let package: BrewPackage

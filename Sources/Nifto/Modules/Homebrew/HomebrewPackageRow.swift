@@ -3,11 +3,8 @@
 import NiftoCore
 import SwiftUI
 
-/// A package on two lines: its name, then its type and version; its state on the trailing side.
 struct HomebrewPackageRow: View {
     let row: HomebrewRow
-    /// Under the Services filter: the service's state instead of the package's, with the update
-    /// arrow when there is one.
     var showsService = false
 
     var body: some View {
@@ -48,13 +45,10 @@ struct HomebrewPackageRow: View {
     }
 }
 
-/// A package's state. Orange only for an update: it is the one that asks for action (HIG: use
-/// color to convey meaning, not as decoration).
+/// Orange only for an update: it is the one that asks for action (HIG: use color to convey meaning, not as decoration).
 struct StateLabel: View {
-    /// Where the state shows. The list is dense: a pinned package says "Pinned", and an update
-    /// is its icon alone, so the version beside it has room. Its shape says it too, not only its
-    /// color (HIG › Color); the title stays for VoiceOver and shows on hover. The details say
-    /// "pinned" with their checkbox, and keep the words of an update, which teach the icon.
+    /// The list is dense: an update is its icon alone, so the version beside it has room. Its shape says it too, not
+    /// only its color (HIG › Color); the title stays for VoiceOver and shows on hover.
     enum Placement {
         case list
         case details
@@ -82,7 +76,6 @@ struct StateLabel: View {
             Label("Update available", systemImage: "arrow.up.circle.fill")
                 .foregroundStyle(.orange)
         case .installed where row.package.details.updatesItself:
-            // brew leaves these apps alone: they update themselves.
             Text("Updates itself").foregroundStyle(.secondary)
         case .installed:
             Text("Installed").foregroundStyle(.secondary)

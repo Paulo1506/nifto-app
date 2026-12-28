@@ -5,12 +5,8 @@ import NiftoCore
 import Observation
 import SwiftUI
 
-/// Homebrew module: state and actions. Views only read this and call its methods.
-///
-/// Actions are plain (non-async) methods: each one starts a task that the module keeps,
-/// so `stop()` can cancel everything still running when the module is turned off.
-/// Commands the user follows live go through `session`; after each one, the module reloads
-/// what it declared it changes (`BrewWrite.changes`).
+/// Actions are plain (non-async) methods: each one starts a task that the module keeps, so `stop()` can cancel
+/// everything still running when the module is turned off.
 @Observable
 final class HomebrewModule: NiftoModule {
 
@@ -19,13 +15,9 @@ final class HomebrewModule: NiftoModule {
     // MARK: State read by the views
 
     let client: BrewClient
-    /// Runs the commands shown in the output panel, one at a time, and holds the error banner.
     let session: BrewSession
-    /// The formulae's services, read with the packages.
     let services: ServicesStore
-    /// The sources of packages, read when a view asks for them or after a command about them.
     let taps: TapsStore
-    /// The packages with an update, read with the packages.
     let updates: UpdatesStore
     private(set) var brewVersion: String?
     private(set) var installed: [BrewPackage] = [] {
@@ -34,35 +26,24 @@ final class HomebrewModule: NiftoModule {
             dependents = dependencyLookup.dependents(in: installed)
         }
     }
-    /// Finds the installed formula a dependency names ("Depends on" in the details).
     private(set) var dependencyLookup = BrewDependencyLookup([])
-    /// For each installed package, those that need it directly ("Used by" in the details).
     private(set) var dependents: [String: [String]] = [:]
     /// Installed packages brew leaves out of `installed`, because it refuses to load them.
     private(set) var hidden: [BrewHiddenPackage] = []
     var outdated: [BrewOutdatedPackage] { updates.packages }
-    /// When brew last had a fresh catalogue, updated by Nifto or in Terminal.
     var lastUpdate: Date?
-    /// What the last search that ended found: the names, and the details of those not installed.
     private(set) var searchResults: SearchResults?
     /// The search asked for, which may still run while `searchResults` shows an older one.
     private var searchRequest: SearchRequest?
     private(set) var cleanupPreview: BrewCleanupPreview?
-    /// The same analysis with every downloaded file (`--prune=all`).
     private(set) var fullCleanupPreview: BrewCleanupPreview?
     private(set) var autoremovePreview: [String]?
-    /// Result of the last `brew doctor`, `nil` until it ran.
     private(set) var doctorResult: DoctorResult?
-    /// What uninstalling the selection would do, shown for confirmation. `nil`: nothing to confirm.
     private(set) var uninstallPlan: UninstallPlan?
-    /// What removing a source would do, shown for confirmation. `nil`: nothing to confirm.
     var sourceRemoval: SourceRemoval?
-    /// Homebrew's analytics setting, read when Settings › Homebrew shows.
     var analytics: AnalyticsSetting = .notLoaded
-    /// The last change asked in Settings did not happen: brew failed, or read back otherwise.
     var analyticsChangeFailed = false
 
-    /// Number of read operations in progress (several can overlap).
     private var loadingCount = 0
     var isLoading: Bool { loadingCount > 0 }
     var isBusy: Bool { isLoading || session.isRunning }
@@ -70,7 +51,6 @@ final class HomebrewModule: NiftoModule {
     private(set) var isUpdatingHomebrew = false
     /// Searches still running: a search replaced by a newer one ends first.
     private var searchingCount = 0
-    // Each control below shows its own progress, in place of its icon.
     var isSearching: Bool { searchingCount > 0 }
     private(set) var isPreparingUninstall = false
     var isPreparingRemoval = false
@@ -91,11 +71,9 @@ final class HomebrewModule: NiftoModule {
     /// When this module started, with Nifto or later: the first check leaves it time to read the packages.
     @ObservationIgnored let launchedAt: Date
     @ObservationIgnored var checkRecord: AutomaticCheckRecord
-    /// When the last check gave way to a command of the user.
     @ObservationIgnored var checkPostponedAt: Date?
 
-    /// The registry creates the module only once `requirement()` found brew, so the client is
-    /// always there. Were brew removed in between, its commands would fail with a clear error.
+    /// brew was found before this runs. Were it removed in between, its commands would fail with a clear error.
     convenience init() {
         let fallback = BrewClient(executable: URL(filePath: BrewClient.knownLocations[0]))
         self.init(client: BrewClient.locate() ?? fallback, defaults: .standard)
@@ -122,27 +100,21 @@ final class HomebrewModule: NiftoModule {
         checkTasks = startAutomaticCheck()
     }
 
-    /// Cancels every running action, the reload included (`performReload` passes the
-    /// cancellation on). Each task removes itself from `tasks` once it has actually ended (its
-    /// brew process terminated), not before.
+    /// Each task removes itself from `tasks` once it has actually ended (its brew process terminated), not before.
     func stop() {
         for task in checkTasks + tasks.values { task.cancel() }
         checkTasks = []
         searchTask = nil
     }
 
-    /// brew gets the interrupt, as with Control-C, and Nifto waits until it has cleaned up and
-    /// ended; meanwhile the Homebrew line says "Stopping…". Without it, brew ran on alone after
-    /// Nifto quit and failed partway (measured: exit 1 when Nifto quit during a download, exit 0
-    /// when it stayed open).
+    /// Waits until brew has cleaned up and ended. Without it, brew ran on alone after Nifto quit and failed partway
+    /// (measured: exit 1 when Nifto quit during a download, exit 0 when it stayed open).
     func stopForQuit() async {
         session.cancel()
         stop()
         await waitUntilIdle()
     }
 
-    /// Waits until every action started so far has ended, cancelled ones included.
-    /// Views never need it; quitting and tests do.
     func waitUntilIdle() async {
         while let task = tasks.values.first {
             await task.value
@@ -155,33 +127,25 @@ final class HomebrewModule: NiftoModule {
 
     // MARK: Actions called by the views
 
-    /// Reloads installed and outdated packages (fast, no network).
     func reload() {
         launch { await $0.performReload() }
     }
 
-    /// Updates Homebrew and its catalogue (`brew update`, network), then lists outdated
-    /// packages: without the fresh catalogue, that list would be out of date.
     func updateHomebrew() {
         launch { await $0.performUpdateHomebrew() }
     }
 
-    /// Searches formulae and casks, by name and by description. A new search cancels the
-    /// previous one.
     func search(_ query: String) {
         let request = SearchRequest(query: query.trimmingCharacters(in: .whitespaces), limit: Self.searchDetailLimit)
         run(request, reusing: nil)
     }
 
-    /// The search field is empty: no search is on screen any more, and none runs again.
     func clearSearch() {
         searchTask?.cancel()
         searchRequest = nil
         searchResults = nil
     }
 
-    /// Fetches the details of more of the names the search on screen found, without searching
-    /// brew again (Show More).
     func showMoreResults() {
         guard var request = searchRequest, let results = searchResults, request.isAnswered(by: results) else { return }
         request.limit = results.limit + Self.searchDetailLimit
@@ -192,7 +156,6 @@ final class HomebrewModule: NiftoModule {
         launch { await $0.performPreviewCleanup() }
     }
 
-    /// Upgrades the given packages, or every outdated one when `packages` is empty.
     func upgrade(_ packages: [BrewPackageRef] = []) {
         let kinds = Set(packages.map(\.kind))
         services.noteUpgrade(of: installedPackages(upgradedBy: packages))
@@ -201,7 +164,6 @@ final class HomebrewModule: NiftoModule {
         }
     }
 
-    /// Keeps the packages at their installed version, formulae and casks in one command each.
     func pin(_ packages: [BrewPackageRef]) {
         runPackageCommand { try packages.byKind().map { try BrewWrite.pin($0.names, kind: $0.kind) } }
     }
@@ -214,8 +176,6 @@ final class HomebrewModule: NiftoModule {
         runPackageCommand { [try BrewWrite.install(package.name, kind: package.kind)] }
     }
 
-    /// Measures the selected packages and looks for installed packages that need them, then
-    /// shows the result for confirmation (`uninstallPlan`). Nothing is removed yet.
     func prepareUninstall(_ ids: Set<BrewPackage.ID>) {
         let packages = installed.filter { ids.contains($0.id) }
         guard !packages.isEmpty, !isPreparingQuestion else { return }
@@ -227,8 +187,6 @@ final class HomebrewModule: NiftoModule {
         uninstallPlan = nil
     }
 
-    /// Uninstalls what the user confirmed. `includingNeeded`: also the packages others need
-    /// ("Uninstall All"); otherwise only the safe ones (they kept the others).
     func confirmUninstall(includingNeeded: Bool) {
         guard let plan = uninstallPlan else { return }
         uninstallPlan = nil
@@ -238,11 +196,8 @@ final class HomebrewModule: NiftoModule {
             { try plan.writes(includingNeeded: includingNeeded) })
     }
 
-    /// Removes old versions and the cache, then the unused dependencies the last analysis
-    /// listed, by name (the user saw them before confirming). Their services brew would leave
-    /// behind are stopped first, only once the cleanup succeeded, and the dependencies go only
-    /// if the stop took. `pruneAllCache`: every downloaded file too, chosen in the confirmation
-    /// each time.
+    /// The services of the unused dependencies are stopped only once the cleanup succeeded, and the dependencies go
+    /// only if the stop took.
     func cleanup(pruneAllCache: Bool) {
         guard let choice = cleanupChoice(pruneAll: pruneAllCache) else { return }
         let toStop = choice.servicesToStop
@@ -254,7 +209,7 @@ final class HomebrewModule: NiftoModule {
             })
     }
 
-    /// `brew doctor` exits with 1 when it has warnings: that is a result, not a failure.
+    /// `brew doctor` exits with 1 when it has warnings (Homebrew 7.0.21): that is a result, not a failure.
     func doctor() {
         launch { module in
             module.doctorResult = nil
@@ -265,11 +220,7 @@ final class HomebrewModule: NiftoModule {
 
     // MARK: Helpers
 
-    /// Runs the commands one after the other through the session, stopping at the first one
-    /// that does not succeed, or that `gate` holds back, then reloads once what the commands
-    /// that ran declared they change. Also after a failure or a stop: a half-done "Upgrade All"
-    /// still changed packages. Not when the module is turned off (`stop()`): nothing is left
-    /// to show. Returns how the last command that was tried ended (`nil` when there was none).
+    /// Reloads also after a failure or a stop: a half-done "Upgrade All" still changed packages.
     @discardableResult
     func perform(
         _ writes: [BrewWrite], before gate: (BrewWrite) async -> Bool = { _ in true }
@@ -292,11 +243,7 @@ final class HomebrewModule: NiftoModule {
         return last
     }
 
-    /// Reloads what changed. Packages and updates come from one load. The cleanup analysis is
-    /// refreshed only once it has been loaded (the Maintenance section loads it when the window
-    /// first shows): it runs brew four times, in parallel. The sources are read again only
-    /// once a view asked for them, or after a command about them (`sourcesChanged`), whose result is
-    /// checked on that read.
+    /// The cleanup analysis is refreshed only once it has been loaded: it runs brew four times, in parallel.
     func refresh(_ areas: BrewArea, sourcesChanged: Bool) async {
         if areas.contains(.homebrew) { brewVersion = nil }
         let readsSources = areas.contains(.taps) && (taps.wasRead || sourcesChanged)
@@ -322,15 +269,12 @@ final class HomebrewModule: NiftoModule {
         }
     }
 
-    /// Runs `request`, in place of any search still running. `matches`: the names brew already
-    /// found for it, to fetch details without searching brew again.
     private func run(_ request: SearchRequest, reusing matches: BrewSearchMatches?) {
         searchRequest = request
         searchTask?.cancel()
         searchTask = launch { await $0.performSearch(request, reusing: matches) }
     }
 
-    /// Counts the operation as loading while it runs, and reports its error.
     private func whileLoading(_ work: () async throws -> Void) async {
         loadingCount += 1
         defer { loadingCount -= 1 }
@@ -341,8 +285,6 @@ final class HomebrewModule: NiftoModule {
         }
     }
 
-    /// Builds the commands (refusing an invalid name without running brew), then runs them,
-    /// once `ready` said they can, each one only if `gate` lets it.
     private func runPackageCommand(
         onlyIf ready: @escaping (HomebrewModule) async -> Bool = { _ in true },
         _ commands: @escaping () throws -> [BrewWrite],
@@ -361,8 +303,6 @@ final class HomebrewModule: NiftoModule {
         }
     }
 
-    /// Starts a task the module keeps until it ends, or until `stop()` cancels it (also used by
-    /// the module's extensions in other files).
     @discardableResult
     func launch(_ work: @escaping (HomebrewModule) async -> Void) -> Task<Void, Never> {
         let id = UUID()
@@ -378,7 +318,6 @@ final class HomebrewModule: NiftoModule {
 
 // MARK: - Work
 
-/// The work behind each action. Same file, so it keeps access to the private state.
 extension HomebrewModule {
     /// Cancels any reload already in progress and starts a new one, so the result always
     /// reflects the latest changes (e.g. right after an upgrade). Cancelling the caller
@@ -447,9 +386,6 @@ extension HomebrewModule {
         await perform([.update])
     }
 
-    /// Lists the names brew finds (or reuses `matches`), then fetches the details of those not
-    /// installed, `request.limit` per search and per kind (the installed ones are already
-    /// listed): the list is a preview, refined by typing or Show More.
     private func performSearch(_ request: SearchRequest, reusing matches: BrewSearchMatches?) async {
         guard BrewValidation.isValidSearchQuery(request.query) else {
             searchResults = nil

@@ -3,13 +3,7 @@
 import NiftoCore
 import SwiftUI
 
-/// Asks before uninstalling, and names what will go: each package with its size, and, when
-/// other installed packages need one of them, which ones could stop working.
-///
-/// HIG (Alerts › Buttons): the buttons name the action ("Uninstall", "Keep abseil") rather
-/// than "OK". No button is the default, so Return removes nothing: "If you want to encourage
-/// people to read an alert and not just automatically press Return to dismiss it, avoid
-/// making any button the default button." Escape and Cancel back out.
+/// No button is the default, so Return removes nothing (HIG › Alerts › Buttons).
 struct UninstallConfirmation: View {
     let model: HomebrewModule
     let plan: UninstallPlan
@@ -22,7 +16,6 @@ struct UninstallConfirmation: View {
                 riskyContent
             }
         } buttons: {
-            // HIG: "you don't want to make a Cancel button the default button".
             Button("Cancel", role: .cancel) { model.cancelUninstall() }
                 .keyboardShortcut(.cancelAction)
             if plan.needed.isEmpty {
@@ -98,9 +91,6 @@ struct UninstallConfirmation: View {
     }
 }
 
-/// Asks before cleaning up, and lists both parts of the job: old versions and cache, then
-/// the unused dependencies, named one by one since those are real packages being removed, with
-/// the state of a service brew would leave behind.
 struct CleanupConfirmation: View {
     let model: HomebrewModule
     let onDismiss: () -> Void
@@ -114,8 +104,7 @@ struct CleanupConfirmation: View {
             ConfirmationSheet {
                 CleanupDetails(choice: choice)
             } option: {
-                // Here rather than in Settings: the choice is made where it applies, and the
-                // message above follows it.
+                // Here rather than in Settings: the choice is made where it applies.
                 Toggle("Also delete all downloaded files in the cache", isOn: $pruneAllCache)
                     .toggleStyle(.checkbox)
             } buttons: {
@@ -123,15 +112,13 @@ struct CleanupConfirmation: View {
                 Button("Cancel", role: .cancel, action: onDismiss)
                     .keyboardShortcut(.cancelAction)
                 cleanUpButton(choice)
-                    // Only downloaded files to delete: nothing goes until the box is ticked.
                     .disabled(!choice.canCleanUp)
             }
         }
     }
 
-    /// The user chose to clean up, not to stop a service: the destructive style only when one
-    /// is stopped or left loaded. HIG › Alerts › Buttons: "Use the destructive style to identify
-    /// a button that performs a destructive action people didn't deliberately choose".
+    /// The user chose to clean up, not to stop a service: the destructive style only when one is stopped or left loaded
+    /// (HIG › Alerts › Buttons).
     @ViewBuilder
     private func cleanUpButton(_ choice: CleanupChoice) -> some View {
         if choice.affectsServices {
@@ -148,12 +135,9 @@ struct CleanupConfirmation: View {
     }
 }
 
-/// What the cleanup confirmation lists: the message, the notes about services, then a block for
-/// old versions and cache and one for the unused dependencies.
 private struct CleanupDetails: View {
     let choice: CleanupChoice
 
-    /// The analysis that matches the box, so the list shows what will go.
     private var preview: BrewCleanupPreview { choice.preview }
 
     var body: some View {
@@ -189,7 +173,6 @@ private struct CleanupDetails: View {
             PackageBox {
                 ForEach(choice.unusedNames, id: \.self) { name in
                     PackageLine(name: name) {
-                        // Which line the notes above are about.
                         if let service = choice.serviceLeftBehind(by: name) {
                             ServiceStateLabel(service: service)
                         } else {
@@ -201,10 +184,8 @@ private struct CleanupDetails: View {
         }
     }
 
-    /// One sentence per part that goes, so the message never names what is not there.
     private var message: Text {
         guard choice.canCleanUp else {
-            // Only downloaded files are left: the box below is the one way to delete them.
             if let freed = choice.full?.freedSpace {
                 return Text("The cache holds about \(freed) of downloaded files.")
             }
@@ -215,7 +196,6 @@ private struct CleanupDetails: View {
         return sentences.dropFirst().reduce(sentences[0]) { Text("\($0) \($1)") }
     }
 
-    /// Names only what the list holds.
     private var filesTitle: Text {
         switch (preview.oldVersions.isEmpty, preview.cachedFiles.isEmpty) {
         case (false, false): Text("Old versions and cache")
@@ -248,10 +228,8 @@ private struct CleanupDetails: View {
 
 // MARK: Shared parts
 
-/// An alert-sized sheet: a text block, then an option and the buttons at the trailing edge.
-/// The text block scrolls past 480 pt, so the sheet fits the default 640 pt window (12 old
-/// versions, 8 dependencies and two administrator services took 823 pt); the option and the
-/// buttons stay in view.
+/// The text block scrolls past 480 pt, so the sheet fits the default 640 pt window (12 old versions, 8 dependencies and
+/// two administrator services took 823 pt).
 struct ConfirmationSheet<Content: View, Option: View, Buttons: View>: View {
     @ViewBuilder let content: Content
     @ViewBuilder let option: Option
@@ -291,7 +269,6 @@ struct ConfirmationSheet<Content: View, Option: View, Buttons: View>: View {
     }
 }
 
-/// Why some packages of a plan cannot simply go: others need them, and may stop working.
 struct UsedByOthers: View {
     let plan: UninstallPlan
 
@@ -325,8 +302,6 @@ struct UsedByOthers: View {
     }
 }
 
-/// `brew uses` failed for some packages of a plan: the sheet does not claim they are safe (HIG › Alerts: do
-/// not hide how serious a situation is). brew still refuses those it is not told to force.
 struct UncheckedNote: View {
     let plan: UninstallPlan
 
@@ -341,7 +316,6 @@ struct UncheckedNote: View {
         }
     }
 
-    /// Two sentences, each translated: one line of code each.
     private var message: String {
         let unchecked = String(
             localized: "Nifto could not check whether other packages use \(plan.names(plan.unchecked)).")
@@ -354,8 +328,6 @@ struct UncheckedNote: View {
     }
 }
 
-/// What the user should know before the packages of a plan go. Uninstalling packages and removing a source say
-/// it in the same words.
 struct UninstallNotes: View {
     let plan: UninstallPlan
 
@@ -365,8 +337,6 @@ struct UninstallNotes: View {
         UncheckedNote(plan: plan)
     }
 
-    /// brew refuses to uninstall a pinned package: Nifto unpins it first, and says so here, so
-    /// one confirmation covers both.
     @ViewBuilder
     private var pinnedNote: some View {
         if plan.pinned.count == 1, let item = plan.pinned.first {
@@ -378,8 +348,6 @@ struct UninstallNotes: View {
         }
     }
 
-    /// brew uninstall leaves a service running and registered, out of sight: Nifto stops it
-    /// first, and says so here.
     private var serviceNote: ServiceStopNote {
         ServiceStopNote(
             stopped: plan.servicesToStop.map(\.package.displayName),
@@ -387,7 +355,6 @@ struct UninstallNotes: View {
     }
 }
 
-/// The packages of a plan, one line each, with their size.
 struct UninstallLines: View {
     let plan: UninstallPlan
 
@@ -404,13 +371,8 @@ struct UninstallLines: View {
     }
 }
 
-/// brew uninstall leaves a service loaded and registered, out of sight: the services
-/// Nifto stops first, and those an administrator started, which stay loaded, with the command
-/// that stops them, to copy. Uninstalling, cleaning up and removing a source say it in the same words.
 struct ServiceStopNote: View {
-    /// The formulae whose service is stopped before they go.
     let stopped: [String]
-    /// The formulae whose service an administrator started.
     let administrator: [String]
 
     var body: some View {
@@ -432,7 +394,6 @@ struct ServiceStopNote: View {
     }
 }
 
-/// The list of what an action will touch, in a light inset box.
 struct PackageBox<Content: View>: View {
     @ViewBuilder let content: Content
 
@@ -450,8 +411,6 @@ struct PackageBox<Content: View>: View {
     }
 }
 
-/// A name, and what it is at the trailing edge. A long name gives way to the detail, which
-/// may be a service's state.
 struct PackageLine<Detail: View>: View {
     let name: String
     @ViewBuilder let detail: Detail
