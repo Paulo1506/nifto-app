@@ -6,21 +6,17 @@ import Testing
 
 @testable import Nifto
 
-/// A recording for the action "Left", with a fake keyboard, a fake macOS and a record of what it asks.
 final class RecordingFixture {
     static let moduleID = "window-layout"
 
     let hotKeys = FakeHotKeys()
     let center: HotKeyCenter
     let owner = ShortcutOwner(moduleID: moduleID, actionID: "left", name: "Left")
-    /// What macOS holds; read again at each call.
     var macOSTaken: Set<KeyCombo> = []
-    /// What Nifto's menus hold; read again at each call.
     var niftoMenuTaken: Set<KeyCombo> = []
     private(set) var macOSReads = 0
     private(set) var beeps = 0
     private(set) var changes: [KeyCombo?] = []
-    /// What the module does with a new value.
     var onChange: (KeyCombo?) -> Void = { _ in }
 
     init() {
@@ -32,7 +28,6 @@ final class RecordingFixture {
     nonisolated static let other = KeyCombo(keyCode: 3, modifiers: [.control, .option])
     let otherOwner = ShortcutOwner(moduleID: moduleID, actionID: "middle", name: "Center Third")
 
-    /// Whether the shortcuts work: false while the centre is paused.
     var shortcutsWork: Bool { !hotKeys.registered.isEmpty }
 
     func makeRecording() -> ShortcutRecording {
@@ -53,7 +48,6 @@ final class RecordingFixture {
 }
 
 extension ShortcutRecording {
-    /// The line as the user reads it.
     var messageText: String? { message.map { String(localized: $0) } }
 }
 
@@ -76,7 +70,6 @@ struct ShortcutRecordingTests {
         #expect(!fixture.shortcutsWork)
     }
 
-    /// A second click on the field: the reason of the refusal stays readable.
     @Test func startingAgainChangesNothing() {
         let recording = fixture.makeRecording()
         recording.start()
@@ -96,7 +89,6 @@ struct ShortcutRecordingTests {
         #expect(fixture.beeps == 0)
     }
 
-    /// The centre then registers the new shortcut once, when it resumes.
     @Test func theNewShortcutIsStoredBeforeResuming() {
         var pausedAtTheChange = false
         fixture.onChange = { [fixture] combo in
@@ -204,7 +196,6 @@ struct ShortcutRecordingTests {
         #expect(recording.handle(left) == .refused(.takenByMacOS))
     }
 
-    /// The menus and the keyboard layout can change between two recordings.
     @Test func menuKeysAreReadAtEachStart() {
         let recording = fixture.makeRecording()
         recording.start()
@@ -221,7 +212,6 @@ struct ShortcutRecordingTests {
         #expect(recording.handle(RecordingFixture.other) == .refused(.takenByNifto(fixture.otherOwner)))
     }
 
-    /// Recording again the shortcut the action already has is not a conflict.
     @Test func ownShortcutIsAccepted() {
         fixture.center.set(left, for: fixture.owner) {}
         let recording = fixture.makeRecording()

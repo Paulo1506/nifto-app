@@ -55,8 +55,6 @@ struct BrewParserTests {
         #expect(studio.installedOnRequest)
     }
 
-    /// A homepage comes from the formula or cask (third-party taps included) and is opened
-    /// on click: only web links are kept, never `file:` or another app's URL scheme.
     @Test func keepsOnlyWebHomepages() throws {
         func homepage(_ value: String) throws -> URL? {
             let json = """
@@ -99,7 +97,6 @@ struct BrewParserTests {
         #expect(node.installedOnRequest)
     }
 
-    /// When brew changes a field's type, the error names the field to fix.
     @Test func reportsWhichFieldHasTheWrongType() {
         #expect(throws: BrewParser.ParseError.invalidJSON(details: "wrong type at formulae")) {
             try BrewParser.installedPackages(from: Data(#"{"formulae": "none", "casks": []}"#.utf8))
@@ -127,7 +124,6 @@ struct BrewParserTests {
         #expect(outdated[1].isPinned)
     }
 
-    /// `brew upgrade` skips a pinned cask: it must not count as an update to install.
     @Test func readsAPinnedCaskInOutdated() throws {
         let json = """
             {"formulae": [], "casks": [{"name": "firefox", "installed_versions": ["140.0"],
@@ -146,9 +142,8 @@ struct BrewParserTests {
         #expect(BrewParser.names(from: text) == ["wget", "wget2", "wgetpaste"])
     }
 
-    /// `brew search --desc` (Homebrew 7.0.20, output not to a terminal): a header, then
-    /// "name: description"; casks add their app names in parentheses, and a cask without a
-    /// description says so. Only the name is kept: details come from `brew info`.
+    /// `brew search --desc` (Homebrew 7.0.20, output not to a terminal): a header, then "name: description"; casks add
+    /// their app names in parentheses, and a cask without a description says so.
     @Test func parsesDescriptionSearchOutput() {
         let formulae = "==> Formulae\nbriss: Crop PDF files\nsentry-cli: Command-line utility to interact with Sentry\n"
         #expect(BrewParser.descriptionSearchNames(from: formulae) == ["briss", "sentry-cli"])
@@ -166,8 +161,6 @@ struct BrewParserTests {
             ])
     }
 
-    /// Each search gets its share: names first, then what only the descriptions found, each
-    /// cut to the limit after leaving out what is not wanted (installed packages).
     @Test func eachSearchGetsItsShareOfTheResults() {
         let matches = BrewSearchMatches(
             byName: BrewSearchResults(formulae: ["a", "b", "c", "d"], casks: []),
@@ -178,9 +171,6 @@ struct BrewParserTests {
         #expect(matches.count(of: .formula) { $0 != "a" } == 6)
     }
 
-    /// The name search writes a tap's formula with its tap, the description search by its short
-    /// name when it is unique (`brew search --formula sentry` lists getsentry/tools/sentry-wizard,
-    /// `--desc` lists sentry-wizard): one package, counted and fetched once.
     @Test func aTapFormulaBothSearchesFindIsOneMatch() {
         let matches = BrewSearchMatches(
             byName: BrewSearchResults(formulae: ["getsentry/tools/sentry-wizard"], casks: []),
@@ -190,7 +180,6 @@ struct BrewParserTests {
         #expect(matches.count(of: .formula) { _ in true } == 2)
     }
 
-    /// A line that does not start with a package name (a warning, a hint) is not a result.
     @Test func descriptionSearchSkipsLinesThatAreNotPackages() {
         let text = "==> Formulae\nWarning: something changed\nnot a name: text\nnocolon\nqpdf: Tools for PDF\n"
         #expect(BrewParser.descriptionSearchNames(from: text) == ["qpdf"])
@@ -205,7 +194,6 @@ struct BrewParserTests {
         let preview = BrewParser.cleanupPreview(from: text)
         #expect(preview.items.count == 2)
         #expect(preview.freedSpace == "100MB")
-        // The confirmation names each old version with its size, and counts the downloads.
         #expect(preview.oldVersions.map(\.path) == ["/opt/homebrew/Cellar/node/24.0.0"])
         #expect(preview.oldVersions.first?.size == "80MB")
         #expect(preview.oldVersions.first?.oldVersion?.name == "node")
@@ -213,7 +201,6 @@ struct BrewParserTests {
         #expect(preview.cachedFiles.map(\.size) == ["20MB"])
     }
 
-    /// A path may hold spaces and brackets: the size is the last bracketed part.
     @Test func cleanupItemKeepsAPathWithBrackets() {
         let text = "Would remove: /opt/homebrew/Caskroom/my app (beta)/2.0 (3 files, 1.1GB)"
         let item = BrewParser.cleanupPreview(from: text).items.first
@@ -222,8 +209,6 @@ struct BrewParserTests {
         #expect(item?.oldVersion?.name == "my app (beta)")
     }
 
-    /// A cask lists where its apps go, to measure them before an uninstall. Other artifact
-    /// kinds have other shapes and must not break the parsing.
     @Test func readsTheAppsOfACask() throws {
         let json = #"""
             {"formulae": [], "casks": [{"token": "android-studio", "full_token": "android-studio",
@@ -279,8 +264,6 @@ struct BrewParserTests {
             BrewParser.analytics(state: Self.analyticsOff, config: Self.config) == .off)
     }
 
-    /// `brew config` lists the variable when it is set, also from a brew.env file: brew then
-    /// keeps analytics off whatever `brew analytics on` records.
     @Test func seesAVariableThatKeepsAnalyticsOff() {
         let config = Self.config + "HOMEBREW_NO_ANALYTICS: set\n"
         #expect(
@@ -288,7 +271,6 @@ struct BrewParserTests {
                 == .keptOffByVariable)
     }
 
-    /// Plain text can change wording: an answer Nifto does not know is no answer, not "off".
     @Test func anUnknownAnalyticsAnswerIsNoAnswer() {
         #expect(BrewParser.analytics(state: "Analytics: maybe\n", config: Self.config) == nil)
         #expect(BrewParser.analytics(state: "", config: Self.config) == nil)

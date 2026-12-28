@@ -7,7 +7,6 @@ import Testing
 
 @testable import Nifto
 
-/// Installed packages brew leaves out of `brew info --installed`, found through `brew list`.
 @MainActor
 @Suite("Homebrew hidden packages", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewHiddenPackagesTests {
@@ -42,8 +41,6 @@ struct HomebrewHiddenPackagesTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// A reload cancelled while it checks hidden packages leaves the note as it was, instead
-    /// of blanking it until the next reload.
     @Test func aCancelledReloadKeepsTheNote() async throws {
         let gate = FileManager.default.temporaryDirectory.appending(path: "nifto-gate-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: gate) }
@@ -72,7 +69,6 @@ struct HomebrewHiddenPackagesTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The list is still shown when the check for hidden packages fails.
     @Test func aFailedHiddenCheckKeepsTheList() async throws {
         let brew = try FakeBrew(BrewScript.wgetOutdated("list) echo 'Error: boom' >&2; exit 1 ;;"))
         let module = makeModule(brew)
@@ -86,7 +82,6 @@ struct HomebrewHiddenPackagesTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The orange dot of the Sources line: only when brew's reason names a source to trust.
     @Test func theDotFollowsHiddenPackagesFromSources() async throws {
         let fromSource = try await moduleHiding(
             "Refusing to load formula getsentry/tools/sentry from untrusted tap getsentry/tools.")
@@ -98,7 +93,6 @@ struct HomebrewHiddenPackagesTests {
         #expect(!other.hasHiddenFromSources)
     }
 
-    /// A loaded module whose brew refuses the installed sentry-cli for this reason.
     private func moduleHiding(_ reason: String) async throws -> HomebrewModule {
         let brew = try FakeBrew(
             BrewScript.wgetOutdated(

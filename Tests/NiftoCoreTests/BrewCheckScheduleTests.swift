@@ -4,7 +4,6 @@ import Foundation
 import NiftoCore
 import Testing
 
-/// When the automatic check runs, from dates alone.
 @Suite("BrewCheckSchedule")
 struct BrewCheckScheduleTests {
 

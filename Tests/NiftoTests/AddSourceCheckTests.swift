@@ -4,7 +4,6 @@ import Testing
 
 @testable import Nifto
 
-/// What the user types to add a source, without a view.
 @Suite("Homebrew add source check")
 struct AddSourceCheckTests {
 

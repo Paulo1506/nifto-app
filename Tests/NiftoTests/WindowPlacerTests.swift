@@ -211,7 +211,6 @@ struct WindowPlacerTests {
         #expect(access.pauses == 0)
     }
 
-    /// A saved place partly outside the screen is given back as it was.
     @Test func aFrameTakenAsAskedIsNotMovedInside() {
         let access = FakeWindowAccess()
         let frame = CGRect(x: 900, y: 100, width: 300, height: 200)

@@ -7,7 +7,6 @@ import Testing
 
 @testable import Nifto
 
-/// Which question a row of the Sources table or a hidden package gets, what it says, and what Install says.
 @MainActor
 @Suite("Trust questions")
 struct TrustQuestionTests {
@@ -172,7 +171,6 @@ struct TrustQuestionTests {
         #expect(try messages(source, in: both, []) == [last])
     }
 
-    /// Names are compared in lowercase, whatever the spelling given.
     @Test func aSourceNameMayHaveCapitals() throws {
         let name = "Acme/Caps/Thing"
         let sources = TapsStore.Sources(

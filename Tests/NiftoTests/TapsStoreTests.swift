@@ -7,7 +7,6 @@ import Testing
 
 @testable import Nifto
 
-/// Reading the sources: what is kept, and which read wins.
 @MainActor
 @Suite("Homebrew sources, reading", .serialized, .timeLimit(.minutes(1)))
 struct TapsStoreTests {
@@ -113,7 +112,6 @@ struct TapsStoreTests {
 
     // MARK: Reads that overlap
 
-    /// Two reads, the first still waiting for brew when the second starts.
     private func overlappingReads(_ brew: SourcesBrew) async throws -> HomebrewModule {
         try brew.answer("taps.1", SourcesBrew.tap("old/one"))
         try brew.answer("taps.2", SourcesBrew.tap("new/one"))
@@ -142,8 +140,6 @@ struct TapsStoreTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The check that follows a command relies on it: the answer of its own read shows, even if another
-    /// read started meanwhile.
     @Test func anOlderReadShowsUntilTheNewerOneEnds() async throws {
         let brew = try SourcesBrew()
         let module = try await overlappingReads(brew)
@@ -176,7 +172,6 @@ struct TapsStoreTests {
 
     // MARK: Packages, after a change in Terminal
 
-    /// A module whose sources were read once.
     private func moduleShowingSources(_ brew: SourcesBrew) async -> HomebrewModule {
         let module = makeModule(brew.fake)
         module.readSources()
@@ -184,7 +179,6 @@ struct TapsStoreTests {
         return module
     }
 
-    /// How many times brew listed the installed packages.
     private func packageReads(_ brew: SourcesBrew) -> Int {
         brew.fake.calls.count { $0 == "info --json=v2 --installed" }
     }
@@ -279,7 +273,6 @@ struct TapsStoreTests {
 }
 
 extension TapsStore {
-    /// brew's reason when the last read failed.
     fileprivate var unreadableReason: String? {
         if case .unreadable(let reason) = content { reason } else { nil }
     }

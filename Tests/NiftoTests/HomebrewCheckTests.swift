@@ -7,7 +7,7 @@ import Testing
 
 @testable import Nifto
 
-/// The automatic check, on a fake brew whose catalogue is three days old: a check is due as soon as it is turned on.
+/// The fake brew's catalogue is three days old: a check is due as soon as it is turned on.
 @MainActor
 @Suite("Homebrew automatic check", .serialized, .timeLimit(.minutes(1)))
 final class HomebrewCheckTests {
@@ -18,7 +18,6 @@ final class HomebrewCheckTests {
     private static let hour: TimeInterval = 3_600
 
     private let temporary: TemporaryDefaults
-    /// The cache folder of the fake brew.
     let cache = FileManager.default.temporaryDirectory.appending(path: "nifto-check-\(UUID().uuidString)")
     let catalogue: URL
     /// While it exists, the scripts that look at it wait or fail.
@@ -46,7 +45,6 @@ final class HomebrewCheckTests {
 
     func turnOn() { defaults.set(true, forKey: Self.enabledKey) }
 
-    /// `update`: what `brew update` does, then the other commands.
     func makeBrew(update: String, others: String = "", before: String = "") throws -> FakeBrew {
         try FakeBrew(
             BrewScript.wgetOutdated(
@@ -57,7 +55,6 @@ final class HomebrewCheckTests {
                 """, before: before))
     }
 
-    /// What `brew update` does when it worked.
     func good(_ words: String = "Updated 1 tap (homebrew/core).") -> String {
         "touch '\(catalogue.path)'; echo '\(words)'"
     }
@@ -82,7 +79,6 @@ final class HomebrewCheckTests {
 
     func makeCheckedModule(_ brew: FakeBrew) -> HomebrewModule { makeCheckedModule(brew.url) }
 
-    /// A module that has read everything, with the check still off.
     func startedModule(_ brew: FakeBrew) async throws -> HomebrewModule {
         let module = makeCheckedModule(brew)
         module.start()
@@ -91,12 +87,10 @@ final class HomebrewCheckTests {
         return module
     }
 
-    /// Returns once brew has started `update`.
     func waitForUpdate(_ brew: FakeBrew) async throws {
         try #require(try await waitUntil { brew.calls.contains("update") })
     }
 
-    /// The calls made after `update` started.
     func callsAfterUpdate(_ brew: FakeBrew) throws -> [String] {
         let calls = brew.calls
         return Array(calls[(try #require(calls.firstIndex(of: "update")) + 1)...])
@@ -163,7 +157,6 @@ final class HomebrewCheckTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The search on screen runs again only when a new catalogue may find something else.
     @Test(arguments: [("Already up-to-date.", false), ("Updated 1 tap (homebrew/core).", true)])
     func nothingNewMeansNoSearch(_ words: String, _ searchesAgain: Bool) async throws {
         let brew = try makeBrew(update: good(words), others: "search) echo wget ;;")
@@ -187,7 +180,6 @@ final class HomebrewCheckTests {
 
     // MARK: Reads that fail meanwhile
 
-    /// Every kind of read, and a check that has nothing else to read again: it found nothing new, or failed.
     @Test(arguments: ["info", "outdated"], [true, false])
     func aReadThatFailedDuringTheCheckIsMadeAgain(_ read: String, _ works: Bool) async throws {
         try Data().write(to: gate)
@@ -334,7 +326,6 @@ extension HomebrewCheckTests {
         #expect(record.lastFailure == nil)
     }
 
-    /// The list shown is as new as the date beside it.
     @Test func anUpdateMadeElsewhereCounts() async throws {
         try Data().write(to: gate)
         let brew = try makeBrew(

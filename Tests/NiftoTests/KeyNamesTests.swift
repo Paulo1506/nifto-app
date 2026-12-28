@@ -10,7 +10,6 @@ import Testing
 @testable import Nifto
 
 extension KeyNames {
-    /// Names keys without reading the keyboard of this Mac, nor listening to it.
     static func fake(
         translate: @escaping @MainActor (UInt32) -> String? = { _ in nil },
         translateShifted: @escaping @MainActor (UInt32) -> String? = { _ in nil },
@@ -20,7 +19,6 @@ extension KeyNames {
     }
 }
 
-/// A keyboard whose layout the test changes.
 private final class FakeKeyboard {
     var character = "q"
 }
@@ -73,7 +71,6 @@ struct KeyNamesTests {
         #expect(KeySymbols.fixed(keyCode: keyCode) == nil)
     }
 
-    /// The same key prints another letter on another keyboard.
     @Test func namesUseTheLayout() {
         #expect(name(ofKey: 0, printing: "a") == "⌃⌥A")
         #expect(name(ofKey: 0, printing: "q") == "⌃⌥Q")
@@ -110,7 +107,6 @@ struct KeyNamesTests {
         #expect(KeyNames.liveShiftedCharacter(UInt32.max) == nil)
     }
 
-    /// Whoever shows a name is told to draw it again, without knowing about keyboard layouts.
     @Test func layoutChangeRedrawsNames() {
         let notifications = NotificationCenter()
         let keyboard = FakeKeyboard()

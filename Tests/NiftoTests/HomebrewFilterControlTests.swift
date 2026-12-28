@@ -6,7 +6,6 @@ import Testing
 
 @testable import Nifto
 
-/// The list's filter, laid out as in the window.
 @MainActor
 @Suite("Homebrew filter control")
 struct HomebrewFilterControlTests {

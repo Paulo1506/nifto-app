@@ -76,7 +76,6 @@ struct BrewServiceTests {
         #expect(services["backup"]?.schedule == .interval(seconds: 3600))
         #expect(services["nightly"]?.schedule == .cron("0 3 * * *"))
         #expect(services["colima"]?.schedule == nil)
-        // A service in error opens its error log; the others their output.
         #expect(services["docker"]?.shownLogPath == "/opt/homebrew/var/log/docker.err")
         #expect(services["postgresql@17"]?.shownLogPath == "/opt/homebrew/var/log/postgresql@17.log")
     }
@@ -94,7 +93,6 @@ struct BrewServiceTests {
         BrewService(name: name, status: status, isLoaded: loaded, isRegistered: registered)
     }
 
-    /// One cell of the table: a control, a service's state, and the commands expected.
     struct Cell: Sendable, CustomTestStringConvertible {
         let control: BrewServiceControl
         let service: BrewService
@@ -109,7 +107,6 @@ struct BrewServiceTests {
         var testDescription: String { "\(control) on \(service.status), loaded \(service.isLoaded)" }
     }
 
-    /// The table of the lot sheet (§7), one cell per case: break one, its case fails.
     @Test(
         arguments: [
             // Start: `restart` on a loaded service (launchd refuses a second bootstrap), else start or run.
@@ -152,7 +149,6 @@ struct BrewServiceTests {
             Self.service(.stopped, loaded: false, registered: false, name: "c"),
             Self.service(.error(exitCode: 1), loaded: true, registered: false, name: "d"),
         ])
-        // `restart` names one service each: brew would `run` every target, unregistering b.
         #expect(
             writes.map(\.commandLine) == [
                 "brew services run a c", "brew services restart b", "brew services restart d",
@@ -166,8 +162,6 @@ struct BrewServiceTests {
         #expect(checked.first?.action == .service(.stop, ["colima"]))
     }
 
-    /// What is read back after the commands: brew exits 0 on "already started" and on
-    /// "Unable to stop".
     @Test func tellsWhetherTheServiceIsAsAsked() {
         let running = Self.service(.running(pid: 1), loaded: true, registered: false)
         let stopped = Self.service(.stopped, loaded: false, registered: true)

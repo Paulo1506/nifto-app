@@ -5,7 +5,7 @@ import ApplicationServices
 
 @testable import Nifto
 
-/// One window in front. Every write is logged, those that fail too.
+/// Every write is logged, those that fail too.
 final class FakeWindowAccess: WindowAccessing {
     enum Write: Equatable {
         case size(CGFloat, CGFloat)
@@ -28,11 +28,9 @@ final class FakeWindowAccess: WindowAccessing {
     /// How many size writes are accepted without effect.
     var ignoredSizeWrites = 0
     var movesDespiteItsError = false
-    /// How far the app shifts its window at each new size.
     var shiftOnResize: CGFloat = 0
     /// The moves are accepted, and not seen by the reads.
     var movesLate = false
-    /// How far from the place asked for the app puts its window.
     var moveOffset: CGFloat = 0
     /// The largest size taken until `pausesBeforeFullSize` pauses are over.
     var cutSize: CGSize?
@@ -40,10 +38,8 @@ final class FakeWindowAccess: WindowAccessing {
     var isEnhancedUIOn = false
     var enhancedUIWriteError: WindowAccessError?
     var errors: [Operation: WindowAccessError] = [:]
-    /// How many calls succeed before the one that throws.
     var successesBeforeError = 0
     private(set) var writes: [Write] = []
-    /// The reads and writes made after the first error.
     private(set) var callsAfterError = 0
     private(set) var pauses = 0
 

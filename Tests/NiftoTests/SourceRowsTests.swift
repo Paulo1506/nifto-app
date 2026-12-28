@@ -5,11 +5,10 @@ import Testing
 
 @testable import Nifto
 
-/// The rows and the notes of the Sources table, without a view.
 @Suite("Homebrew source rows")
 struct SourceRowsTests {
 
-    // MARK: Fixture: the four sources of `BrewTapTests`, and one with commands only.
+    // MARK: Fixture
 
     private static let emptyList = BrewTrustList(formulae: [], casks: [])
     private static let sentryCLIAlone = BrewTrustList(formulae: ["getsentry/tools/sentry-cli"], casks: [])
@@ -87,7 +86,6 @@ struct SourceRowsTests {
         #expect(acme.children?.map(\.id) == ["f:acme/x/tool", "c:acme/x/tool"])
     }
 
-    /// The link in a package's details finds the row to select, however the source is written.
     @Test func aSourceNameFindsItsRow() throws {
         let rows = SourceRows.rows(Self.sources(), installed: [], hidden: [])
         let row = try #require(rows.first { $0.name == "getsentry/tools" })

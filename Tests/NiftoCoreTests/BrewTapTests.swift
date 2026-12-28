@@ -37,12 +37,10 @@ struct BrewTapTests {
         try BrewParser.taps(from: Data(json.utf8))
     }
 
-    /// The only tap of a one-element array.
     private static func tap(_ fields: String) throws -> BrewTap {
         try #require(try taps("[{\(fields)}]").first)
     }
 
-    /// A tap built without JSON; `remote` is a custom one when given.
     private static func tap(
         _ name: String, isOfficial: Bool = false, isTrusted: Bool = false, customRemote: String? = nil
     ) -> BrewTap {
@@ -146,7 +144,6 @@ struct BrewTapTests {
             formulae: Self.bothForms.formulae.union(["acme/x/a/b", "acme/x/"]), casks: Self.bothForms.casks)
         #expect(longer.packageEntryCount(of: acme) == 3)
 
-        // The same name as a formula and as a cask is two packages.
         let twoKinds = BrewTrustList(formulae: ["acme/x/tool"], casks: ["acme/x/tool"])
         #expect(twoKinds.packageEntryCount(of: acme) == 2)
 
@@ -185,7 +182,6 @@ struct BrewTapTests {
         #expect(list.trusts(source, in: trustedAcme))
     }
 
-    /// The list is lowercase; the target, the source's name and its address may not be.
     @Test func matchesEntriesInAnyLetterCase() throws {
         let acme = Self.tap("Acme/X", customRemote: "https://GitLab.com/Acme/homebrew-X.git")
         #expect(Self.bothForms.packageEntryCount(of: acme) == 3)

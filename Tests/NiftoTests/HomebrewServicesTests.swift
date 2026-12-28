@@ -7,17 +7,13 @@ import Testing
 
 @testable import Nifto
 
-/// Services through the module, on a fake brew whose `brew services info` answers from a file
-/// that its other commands rewrite, as launchd's state changes.
+/// `brew services info` answers from a file that the fake brew's other commands rewrite, as launchd's state changes.
 @MainActor
 @Suite("Homebrew services", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewServicesTests {
 
-    /// A fake brew with colima (which has a service) and wget (which has none) installed.
     final class ServiceBrew {
-        /// What `brew services info` prints; the other commands may rewrite it.
         let state = FileManager.default.temporaryDirectory.appendingPathComponent("services-\(UUID().uuidString)")
-        /// colima's installed version, which an upgrade may change.
         let version = FileManager.default.temporaryDirectory.appendingPathComponent("version-\(UUID().uuidString)")
         let brew: FakeBrew
 
@@ -59,7 +55,6 @@ struct HomebrewServicesTests {
         }
     }
 
-    /// colima's service as `brew services info --json` gives it.
     static func colima(
         status: String, loaded: Bool, registered: Bool, pid: Int? = nil, exitCode: Int? = nil, user: String? = nil
     ) -> String {
@@ -102,8 +97,6 @@ struct HomebrewServicesTests {
         #expect(module.row(id: colima.id)?.service?.name == "colima")
     }
 
-    /// An answer brew cannot give (an older brew, a broken install): the filter says so instead of
-    /// "No Services", and the packages still show.
     @Test func anUnreadableAnswerIsNotNoServices() async throws {
         let fake = try ServiceBrew(service: "Error: Unknown command: services")
         let module = makeModule(fake.brew)
@@ -128,7 +121,6 @@ struct HomebrewServicesTests {
 
     // MARK: Filter
 
-    /// Only formulae with a service, and the search applies to them too.
     @Test func theServicesFilterKeepsTheFormulaeWithAService() async throws {
         let fake = try ServiceBrew(service: Self.stopped)
         let module = await loaded(fake)
@@ -139,8 +131,6 @@ struct HomebrewServicesTests {
         #expect(module.rows(query: "", filter: .all).count == 2)
     }
 
-    /// Choosing Services while wget (no service) is selected: the Homebrew line takes the
-    /// selection back, as for Updates.
     @Test func aPackageWithoutAServiceLeavesTheSelection() async throws {
         let fake = try ServiceBrew(service: Self.stopped)
         let module = await loaded(fake)
@@ -169,8 +159,7 @@ struct HomebrewServicesTests {
         #expect(module.session.errorMessage == nil)
     }
 
-    /// brew prints "already running" and exits 0: the state read back did not change, and the
-    /// banner says so with brew's own words (rule 3.11).
+    /// brew prints "already running" and exits 0.
     @Test func aCommandBrewIgnoresShowsItsMessage() async throws {
         let fake = try ServiceBrew(
             service: Self.stopped,
@@ -185,8 +174,7 @@ struct HomebrewServicesTests {
         #expect(message.contains("already running"))
     }
 
-    /// Checking the box on a running service: brew cannot register without starting, so it is
-    /// stopped, then started (registered).
+    /// brew cannot register a service without starting it.
     @Test func checkingTheBoxOnARunningServiceStopsThenStartsIt() async throws {
         let fake = try ServiceBrew(
             service: Self.running,
@@ -202,8 +190,7 @@ struct HomebrewServicesTests {
         #expect(module.session.errorMessage == nil)
     }
 
-    /// Quitting while a service command runs asks first: `stop` may wait up to 30 s. Cut short,
-    /// a stop may leave the service running, and a start leave it stopped.
+    /// `stop` may wait up to 30 s. Cut short, a stop may leave the service running, and a start leave it stopped.
     @Test(arguments: [
         (BrewServiceControl.stop, "services stop --keep --max-wait=30 colima", "may still be running."),
         (BrewServiceControl.start, "services run colima", "may be left stopped."),
@@ -229,7 +216,6 @@ struct HomebrewServicesTests {
 
     // MARK: Uninstall
 
-    /// brew uninstall would leave the service running and registered: it is stopped first.
     @Test func uninstallingStopsTheServiceFirst() async throws {
         let fake = try ServiceBrew(
             service: Self.registered,
@@ -250,8 +236,7 @@ struct HomebrewServicesTests {
         #expect(stop < uninstall)
     }
 
-    /// The stop printed "Unable to stop" and exited 0: the service is still loaded, so the
-    /// formula is not uninstalled, and the banner gives brew's message.
+    /// brew prints "Unable to stop" and exits 0.
     @Test func aServiceThatStaysLoadedKeepsItsFormula() async throws {
         let fake = try ServiceBrew(
             service: Self.registered,
@@ -268,8 +253,6 @@ struct HomebrewServicesTests {
         #expect(module.session.errorMessage?.contains("Unable to stop") == true)
     }
 
-    /// Only the confirmed packages have their service stopped ("Keep colima" keeps the
-    /// needed ones), never one an administrator started: brew asks for sudo.
     @Test func onlyTheConfirmedServicesAreStopped() {
         let needed = Self.formula("colima")
         let safe = Self.formula("redis")
@@ -296,8 +279,6 @@ struct HomebrewServicesTests {
             latestVersion: nil, isPinned: false, installedOnRequest: true, homepage: nil)
     }
 
-    /// The stop warned, and the read after it failed: nothing proves the service stopped, so
-    /// the formula is not uninstalled.
     @Test func aServiceThatCannotBeReadBackKeepsItsFormula() async throws {
         let fake = try ServiceBrew(
             service: Self.registered,
@@ -315,8 +296,7 @@ struct HomebrewServicesTests {
         #expect(module.session.errorMessage == "Nifto could not read the services from Homebrew.")
     }
 
-    /// brew refuses to stop a service an administrator started (it asks for sudo): Nifto does
-    /// not try, and uninstalls the formula, as the confirmation said.
+    /// brew refuses to stop a service an administrator started: it asks for sudo.
     @Test func anAdministratorServiceIsNotStopped() async throws {
         let fake = try ServiceBrew(
             service: Self.colima(status: "none", loaded: true, registered: true, user: "root"),

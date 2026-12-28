@@ -8,7 +8,6 @@ import Testing
 
 @testable import Nifto
 
-/// The parts of the automatic check, without brew: the loop, what wakes it, what it remembers.
 @MainActor
 @Suite("Automatic check, parts", .serialized, .timeLimit(.minutes(1)))
 struct AutomaticCheckLoopTests {
@@ -19,7 +18,6 @@ struct AutomaticCheckLoopTests {
         temporary = try TemporaryDefaults()
     }
 
-    /// A loop whose work makes it wait again, and the number of times it ran.
     private final class Probe {
         var decision: BrewCheckDecision
         private(set) var runs = 0
@@ -164,7 +162,6 @@ struct AutomaticCheckLoopTests {
         BrewCheckFailure(reason: reason, date: date, lastLines: ["Error: no"])
     }
 
-    /// Read back by another record, as after Nifto was quit and opened again.
     @Test func failuresAreCountedUntilASuccess() {
         let date = Date(timeIntervalSince1970: 1_800_000_000.123)
         var record = AutomaticCheckRecord(defaults: temporary.defaults)
@@ -213,6 +210,5 @@ struct AutomaticCheckLoopTests {
 }
 
 extension AsyncStream {
-    /// Gives nothing and never ends.
     static var never: Self { Self { _ in } }
 }

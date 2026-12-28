@@ -6,9 +6,7 @@ import NiftoTestSupport
 
 @testable import Nifto
 
-// What the Homebrew test suites share: the module on a fake brew, and that brew's answers.
-
-/// A module that runs `brew` instead of Homebrew. Its automatic check never runs: only `start()` begins it.
+/// The module's automatic check never runs: only `start()` begins it.
 func makeModule(_ brew: FakeBrew) -> HomebrewModule {
     HomebrewModule(client: BrewClient(executable: brew.url), defaults: noSettings)
 }
@@ -21,7 +19,6 @@ private let noSettings: UserDefaults = {
     return defaults
 }()
 
-/// The same, once it has read the installed and outdated packages.
 func loadedModule(_ brew: FakeBrew) async -> HomebrewModule {
     let module = makeModule(brew)
     module.reload()
@@ -32,7 +29,6 @@ func loadedModule(_ brew: FakeBrew) async -> HomebrewModule {
 /// The formula most tests act on, installed and outdated in `BrewScript.wgetOutdated`.
 let wget = BrewPackageRef(name: "wget", kind: .formula)
 
-/// Shell code for a `FakeBrew`, answering as brew does.
 enum BrewScript {
     /// Answers the read commands like a real brew with one outdated formula (wget).
     /// `extra` handles the other subcommands (`case` branches); `before` runs first, to
@@ -49,7 +45,6 @@ enum BrewScript {
             """# + extra + "\nesac"
     }
 
-    /// A formula record for `info`, installed or not.
     static func formula(_ name: String, installed: Bool) -> String {
         let versions = installed ? #"[{"version": "1", "installed_on_request": true}]"# : "[]"
         return #"{"name": "\#(name)", "full_name": "\#(name)", "desc": "Async I/O lib", "homepage": null, "#

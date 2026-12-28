@@ -52,7 +52,6 @@ struct SavedLayoutTests {
         #expect(defaults.array(forKey: Self.key)?.count == 1)
     }
 
-    /// Puts `item` before a valid layout, then checks that it is counted, and still there after a save.
     private func expectKept<Item: Equatable>(_ item: Item) throws {
         let code = layout("Code")
         defaults.set([item, try JSONEncoder().encode(code)] as [Any], forKey: Self.key)

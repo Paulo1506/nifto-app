@@ -11,7 +11,6 @@ struct ApplyPlanTests {
     private static let notes = "com.apple.Notes"
     private static let safari = "com.apple.Safari"
 
-    /// The usable part of the screen every saved window was on, unless a test says otherwise.
     private static let area = CGRect(x: 0, y: 25, width: 1440, height: 875)
     private static let window = CGRect(x: 360, y: 200, width: 720, height: 350)
 
@@ -30,7 +29,6 @@ struct ApplyPlanTests {
         LiveWindow(id: id, bundleID: app, title: title, isFullScreen: isFullScreen)
     }
 
-    /// Both apps are installed and running, on the screen of the saved windows, unless a test says otherwise.
     private func steps(
         _ windows: [SavedWindow], opensClosedApps: Bool = true, running: Set<String> = [notes, safari],
         installed: Set<String> = [notes, safari], live: [LiveWindow] = [],
@@ -41,7 +39,6 @@ struct ApplyPlanTests {
             running: running, installed: installed, windows: live, screens: screens)
     }
 
-    /// The frame `window` gets on `screens`, its app having one open window.
     private func frame(of window: SavedWindow, on screens: [LiveScreen]) throws -> CGRect {
         let steps = steps([window], live: [live(7)], screens: screens)
         guard case .place(saved: 0, live: 7, let frame) = try #require(steps.first), steps.count == 1 else {
@@ -242,7 +239,6 @@ struct ApplyPlanTests {
         #expect(steps == [.skip(saved: 0, reason: .appNotFound)])
     }
 
-    /// Being open is enough: `installed` only matters for a closed app.
     @Test func runningAppNeedsNoInstall() {
         let steps = steps([saved()], installed: [], live: [live(10)])
         #expect(steps == [.place(saved: 0, live: 10, frame: Self.window)])

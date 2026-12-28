@@ -4,7 +4,6 @@ import Foundation
 import NiftoCore
 import Testing
 
-/// Why `brew update` failed, read from what brew and git print.
 @Suite("BrewCheckFailure")
 struct BrewCheckFailureTests {
 

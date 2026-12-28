@@ -7,7 +7,6 @@ import Testing
 
 @testable import Nifto
 
-/// Casks that need a formula: `brew uninstall` counts them, so the questions must too.
 @MainActor
 @Suite("Homebrew casks that need a formula", .serialized, .timeLimit(.minutes(1)))
 struct CaskDependentsTests {
@@ -67,7 +66,6 @@ struct CaskDependentsTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The cask duo is not the selected formula duo: it stays, and needs it.
     @Test func aCaskNamedLikeTheFormulaIsAnotherPackage() async throws {
         let brew = try FakeBrew(Self.script(casks: "duo) echo duo ;;"))
         let module = await loadedModule(brew)
@@ -93,7 +91,6 @@ struct CaskDependentsTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The source's own cask goes too, before the formula it needs.
     @Test func aCaskOfTheSameSourceDoesNotBlockItsRemoval() async throws {
         let brew = try FakeBrew(Self.script(casks: "acme/tools/y) echo acme/tools/viewer ;;"))
         let module = await loadedModule(brew)
@@ -128,7 +125,6 @@ struct CaskDependentsTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// "Uninstall All" forces the needed one: brew's refusal cannot be promised for both.
     @Test func oneForcedPackageIsEnoughToPromiseNoRefusal() {
         let needed = Self.formula("a")
         let other = Self.formula("b")
@@ -149,7 +145,6 @@ struct CaskDependentsTests {
             latestVersion: nil, isPinned: false, installedOnRequest: true, homepage: nil)
     }
 
-    /// Without the casks, nobody knows whether one needs the formula: it is not called safe, nor forced.
     @Test func aFailedCaskReadLeavesTheFormulaUnchecked() async throws {
         let brew = try FakeBrew(Self.script(casks: "acme/tools/x) exit 1 ;;"))
         let module = await loadedModule(brew)

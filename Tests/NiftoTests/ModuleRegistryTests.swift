@@ -7,7 +7,6 @@ import Testing
 
 @testable import Nifto
 
-/// A module that only records what happens to it.
 private final class FakeModule: NiftoModule {
     static var created = 0
     let descriptor: ModuleDescriptor
@@ -37,7 +36,6 @@ private final class FakeModule: NiftoModule {
 @Suite("ModuleRegistry", .serialized)
 struct ModuleRegistryTests {
 
-    /// A fresh, empty defaults domain per test, deleted after it: tests never share or keep state.
     private let store: TemporaryDefaults
 
     init() throws {
@@ -57,7 +55,6 @@ struct ModuleRegistryTests {
         ]
     }
 
-    /// What a test module needs to run, switched on and off by the test.
     private final class Requirement {
         var isMet: Bool
         init(isMet: Bool) { self.isMet = isMet }
@@ -100,7 +97,6 @@ struct ModuleRegistryTests {
         #expect(registry.niftoMenuTaken == [KeyCombo(keyCode: 43, modifiers: .command)])
     }
 
-    /// A keyboard whose layout the test changes.
     private final class Keyboard {
         var characters: [UInt32: String] = [12: "q", 0: "a"]
     }
@@ -115,7 +111,6 @@ struct ModuleRegistryTests {
         #expect(registry.niftoMenuTaken == [KeyCombo(keyCode: 0, modifiers: .command)])
     }
 
-    /// A module reaches Nifto's shared services through the context the registry was given.
     @Test func registryPassesItsContextToMake() {
         let navigation = AppNavigation()
         var kept: AppNavigation?
@@ -134,7 +129,6 @@ struct ModuleRegistryTests {
         #expect(kept === navigation)
     }
 
-    /// A module that is off must not keep a key from the other apps.
     @Test func registryStopRemovesKeys() {
         let hotKeys = FakeHotKeys()
         let center = HotKeyCenter(registrar: hotKeys)
@@ -153,8 +147,6 @@ struct ModuleRegistryTests {
         #expect(center.registration(of: owner) == .none)
     }
 
-    /// Before quitting, the registry asks the question of a module that would leave something
-    /// half done, then stops every module and waits for them.
     @Test func quittingAsksTheRunningModulesThenStopsThem() async throws {
         let registry = ModuleRegistry(entries: entries, defaults: store.defaults)
         let module = try #require(registry.module("a") as? FakeModule)
@@ -274,8 +266,6 @@ struct ModuleRegistryTests {
         #expect(!registry.isEnabled("planned"))
     }
 
-    /// The switch is disabled while what the module needs is missing, and enabled again
-    /// once it is there.
     @Test func canBeTurnedOnOnlyWhenTheRequirementIsMet() throws {
         let requirement = Requirement(isMet: false)
         let registry = ModuleRegistry(entries: [entry("a", requirement: requirement)], defaults: store.defaults)

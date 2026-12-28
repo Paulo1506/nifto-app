@@ -5,8 +5,7 @@ import Testing
 
 @testable import NiftoCore
 
-/// What the package details show: fields read from `brew info --json=v2`, the packages
-/// brew hides, and which packages need which. Shapes copied from Homebrew 7.0.20.
+/// Shapes copied from Homebrew 7.0.20.
 @Suite("Package details")
 struct BrewPackageDetailsTests {
 
@@ -70,7 +69,6 @@ struct BrewPackageDetailsTests {
         #expect(fmt.details.installedAt == nil)
     }
 
-    /// The app updated itself and brew's record lags behind: the app's own version is shown.
     @Test func aSelfUpdatingCaskShowsTheAppsVersion() throws {
         let studio = try #require(try packages().first { $0.kind == .cask })
         #expect(studio.details.updatesItself)
@@ -87,7 +85,6 @@ struct BrewPackageDetailsTests {
         #expect(fmt.shownVersion == "12.2.1")
     }
 
-    /// The details' fields are not worth losing the whole list for.
     @Test func anUnexpectedDetailTypeDoesNotBreakTheList() throws {
         let json = """
             {"formulae": [{"name": "x", "full_name": "x", "desc": null, "homepage": null,
@@ -151,7 +148,6 @@ struct BrewPackageDetailsTests {
         #expect(BrewParser.errorReason(from: "") == nil)
     }
 
-    /// A renamed formula's folder in the Cellar may keep its former name: measured too.
     @Test func measuresTheFolderOfAFormerName() throws {
         let prefix = FileManager.default.temporaryDirectory.appending(path: "nifto-prefix-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: prefix) }
@@ -178,7 +174,6 @@ struct BrewPackageDetailsTests {
         #expect(dependents["ada-url"] == nil)
     }
 
-    /// A dependency written with its tap still points to the installed package, and back.
     @Test func matchesDependenciesWithOrWithoutTheirTap() {
         let tool = package("user/tap/tool")
         let app = package("app", dependencies: ["tool"])
@@ -187,8 +182,6 @@ struct BrewPackageDetailsTests {
         #expect(BrewDependencyLookup(packages).dependents(in: packages)["user/tap/tool"] == ["app", "other"])
     }
 
-    /// With a core "x" and a tap's "x" both installed, a name with its tap finds the tap's,
-    /// a name without finds core's: "Depends on" and "Used by" agree.
     @Test func theExactNameWinsOverTheShortName() {
         let core = package("x")
         let tapped = package("user/tap/x")

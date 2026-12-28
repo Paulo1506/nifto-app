@@ -5,7 +5,6 @@ import Testing
 
 @testable import NiftoCore
 
-/// Without Ruby. What Ruby answers is in `BrewfileReaderTests`.
 @Suite("Brewfile parser")
 struct BrewfileParserTests {
 

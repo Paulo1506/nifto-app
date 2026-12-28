@@ -6,8 +6,7 @@ import Testing
 
 @testable import Nifto
 
-/// Clean Up and the services of the unused dependencies, on the fake brew of the
-/// services tests: colima stands for an unused dependency with a service.
+/// colima stands for an unused dependency with a service.
 @MainActor
 @Suite("Clean up and services", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewCleanupServicesTests {
@@ -36,8 +35,6 @@ struct HomebrewCleanupServicesTests {
         return module
     }
 
-    /// The confirmation shows the services as they are now: the analysis reads them, even
-    /// before any reload did.
     @Test func theAnalysisReadsTheServices() async throws {
         let fake = try HomebrewServicesTests.ServiceBrew(
             service: HomebrewServicesTests.running, extra: Self.unusedColima())
@@ -50,8 +47,6 @@ struct HomebrewCleanupServicesTests {
         #expect(module.cleanupChoice(pruneAll: false)?.servicesToStop.map(\.name) == ["colima"])
     }
 
-    /// Old versions and cache first, then the service of the unused
-    /// dependency is stopped, then the dependency goes, by name.
     @Test func cleanupStopsTheServiceOfAnUnusedDependencyBeforeUninstallingIt() async throws {
         let fake = try HomebrewServicesTests.ServiceBrew(
             service: HomebrewServicesTests.registered,
@@ -72,7 +67,6 @@ struct HomebrewCleanupServicesTests {
         #expect(module.session.errorMessage == nil)
     }
 
-    /// A cleanup that fails touches no service and uninstalls nothing.
     @Test func aFailedCleanupTouchesNoService() async throws {
         let fake = try HomebrewServicesTests.ServiceBrew(
             service: HomebrewServicesTests.registered,
@@ -103,7 +97,6 @@ struct HomebrewCleanupServicesTests {
         #expect(module.session.errorMessage?.contains("Unable to stop") == true)
     }
 
-    /// No service to stop: the dependency goes right after the cleanup.
     @Test func anUnusedDependencyWithoutAServiceGoesWithoutAStop() async throws {
         let fake = try HomebrewServicesTests.ServiceBrew(
             service: HomebrewServicesTests.stopped, extra: Self.unusedColima())

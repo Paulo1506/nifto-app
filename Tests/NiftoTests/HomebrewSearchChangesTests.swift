@@ -7,7 +7,6 @@ import Testing
 
 @testable import Nifto
 
-/// The search on screen while things change: a command ends, the user types again, Show More.
 @MainActor
 @Suite("Homebrew search over time", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewSearchChangesTests {
@@ -34,9 +33,6 @@ struct HomebrewSearchChangesTests {
             """#
     }
 
-    /// Uninstalled while a search shows it (here in Terminal, so only a reload follows): the row
-    /// stays, now to install, even before the search runs again. Otherwise it vanishes, and the
-    /// selection and the details with it. No longer installed, it no longer shows its pin.
     @Test func aPackageUninstalledDuringASearchStaysToInstall() async throws {
         let flag = FileManager.default.temporaryDirectory.appendingPathComponent("nifto-installed-\(UUID())")
         try Data().write(to: flag)
@@ -57,9 +53,6 @@ struct HomebrewSearchChangesTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// A command that installs or removes packages runs the search shown again, so its results
-    /// say what is installed now. The names brew found stay the same: only their details are
-    /// read again, not brew's search.
     @Test func uninstallingRunsTheSearchShownAgain() async throws {
         let flag = FileManager.default.temporaryDirectory.appendingPathComponent("nifto-installed-\(UUID())")
         try Data().write(to: flag)
@@ -107,9 +100,6 @@ struct HomebrewSearchChangesTests {
         """#
     }
 
-    /// The user types "bar" while an uninstall runs: when it ends, the search asked for ("bar")
-    /// runs again, not the one shown before ("foo"). Otherwise the field says "bar" and the list
-    /// shows nothing until the user types again.
     @Test func aCommandEndingDoesNotReplaceANewerSearch() async throws {
         let flag = FileManager.default.temporaryDirectory.appendingPathComponent("nifto-installed-\(UUID())")
         let gate = FileManager.default.temporaryDirectory.appendingPathComponent("nifto-gate-\(UUID())")
@@ -144,8 +134,6 @@ struct HomebrewSearchChangesTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// Search field emptied: no search is on screen, a command runs none again (it would keep
-    /// the buttons disabled for nothing).
     @Test func aClearedSearchDoesNotRunAgain() async throws {
         let flag = FileManager.default.temporaryDirectory.appendingPathComponent("nifto-installed-\(UUID())")
         try Data().write(to: flag)
@@ -170,7 +158,6 @@ struct HomebrewSearchChangesTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// A new catalogue may find other packages: after `brew update`, brew searches again.
     @Test func updatingHomebrewSearchesBrewAgain() async throws {
         let flag = FileManager.default.temporaryDirectory.appendingPathComponent("nifto-installed-\(UUID())")
         defer { try? FileManager.default.removeItem(at: flag) }
@@ -187,8 +174,6 @@ struct HomebrewSearchChangesTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// A search replaced by a newer one stops: the spinner (and Show More's) stays until the
-    /// newer one ends.
     @Test func searchingLastsUntilTheNewestSearchEnds() async throws {
         // The newer search lasts until this file goes, however slow the machine is.
         let gate = FileManager.default.temporaryDirectory.appendingPathComponent("nifto-gate-\(UUID())")
@@ -217,8 +202,6 @@ struct HomebrewSearchChangesTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// Show More belongs to the search shown: while a newer one runs, it does nothing (the
-    /// button is disabled then, this is the module's own guard).
     @Test func showMoreWaitsForTheSearchAskedFor() async throws {
         let flag = FileManager.default.temporaryDirectory.appendingPathComponent("nifto-installed-\(UUID())")
         let gate = FileManager.default.temporaryDirectory.appendingPathComponent("nifto-gate-\(UUID())")
@@ -240,8 +223,6 @@ struct HomebrewSearchChangesTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// Turning the module off while the lists are read again after a command: the search shown
-    /// is not run again. A module that is off runs no brew command.
     @Test func turningTheModuleOffDuringTheReloadRunsNoSearch() async throws {
         let gate = FileManager.default.temporaryDirectory.appendingPathComponent("nifto-gate-\(UUID())")
         defer { try? FileManager.default.removeItem(at: gate) }

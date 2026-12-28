@@ -8,8 +8,6 @@ import Testing
 @Suite("BrewClient with a fake brew", .timeLimit(.minutes(1)))
 struct FakeBrewTests {
 
-    /// As brew does: the name search fails when nothing matches, the description search prints
-    /// only its header.
     @Test func searchWithNoMatchReturnsEmptyResults() async throws {
         let brew = try FakeBrew(
             #"""
@@ -17,14 +15,11 @@ struct FakeBrewTests {
             echo 'Error: No formulae or casks found for "zzz".' >&2; exit 1
             """#)
         let results = try await BrewClient(executable: brew.url).search("zzz")
-        // The header alone is not a package.
         #expect(results.all(.formula).isEmpty)
         #expect(results.all(.cask).isEmpty)
         withExtendedLifetime(brew) {}
     }
 
-    /// A search runs brew's two searches, by name (`brew search`) and by description
-    /// (`brew search --desc`), for each kind.
     @Test func searchRunsBothSearchesForEachKind() async throws {
         let brew = try FakeBrew("exit 0")
         _ = try await BrewClient(executable: brew.url).search("pdf")
@@ -36,7 +31,6 @@ struct FakeBrewTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// What the names match comes first, then what only the descriptions match, once.
     @Test func nameMatchesComeFirstWithoutRepeats() async throws {
         let brew = try FakeBrew(
             #"""
@@ -64,7 +58,6 @@ struct FakeBrewTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// `brew doctor` exits with 1 when it only has warnings: the caller can accept that code.
     @Test func acceptedExitCodesAreNotFailures() async throws {
         let brew = try FakeBrew("echo 'Warning: something to look at'; exit 1")
         let result = try await BrewClient(executable: brew.url).run(["doctor"], acceptedExitCodes: [0, 1])

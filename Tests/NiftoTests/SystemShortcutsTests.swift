@@ -9,7 +9,6 @@ import Testing
 @MainActor
 @Suite("SystemShortcuts")
 struct SystemShortcutsTests {
-    /// An entry as `CopySymbolicHotKeys` gives it.
     private func entry(_ keyCode: Int, _ flags: Int, enabled: Bool = true) -> [String: Any] {
         [
             kHISymbolicHotKeyCode as String: keyCode, kHISymbolicHotKeyModifiers as String: flags,

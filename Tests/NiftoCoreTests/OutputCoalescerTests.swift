@@ -8,13 +8,11 @@ import Testing
 @Suite("OutputCoalescer", .timeLimit(.minutes(1)))
 struct OutputCoalescerTests {
 
-    /// Collects what the coalescer delivers, with the time of each delivery.
     private final class Deliveries {
         var texts: [String] = []
         var times: [ContinuousClock.Instant] = []
     }
 
-    /// A chunk delivered twice would print its lines twice in the output panel.
     @Test func deliversEachChunkOnceInOrder() {
         let deliveries = Deliveries()
         let coalescer = OutputCoalescer { deliveries.texts.append($0) }
@@ -29,8 +27,6 @@ struct OutputCoalescerTests {
         #expect(deliveries.texts == ["ab", "c"])
     }
 
-    /// The point of the coalescer: however many chunks arrive, the UI is updated at most
-    /// once per interval. A chunk added right after a delivery waits for the next interval.
     @Test func deliversAtMostOncePerInterval() async throws {
         let interval = Duration.milliseconds(100)
         let deliveries = Deliveries()

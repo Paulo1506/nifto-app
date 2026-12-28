@@ -47,7 +47,6 @@ struct WindowLayoutModuleTests {
         #expect(makeModule().selectedTab == .quick)
     }
 
-    /// The main window makes a new page each time the module is selected in the sidebar.
     @Test func tabLivesInModule() {
         let module = makeModule()
         WindowLayoutPage(model: module).selection.wrappedValue = .saved

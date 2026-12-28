@@ -141,7 +141,6 @@ struct BrewfileReaderTests {
         #expect(document.skipped == [BrewfileSkippedLine(line: 1, text: line, reason: .rubyCode)])
     }
 
-    /// The entry is refused whether it comes first or last on the line.
     @Test(arguments: [
         #"brew "a"; system "x""#, #"system "x"; brew "a""#, "x do\nend; brew \"a\"", "brew \"a\",\nx: 1; x",
     ])
