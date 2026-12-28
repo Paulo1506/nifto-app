@@ -15,12 +15,14 @@ struct WindowLayoutModuleTests {
 
     init() throws { store = try TemporaryDefaults() }
 
+    private var context: ModuleContext {
+        ModuleContext(
+            navigation: AppNavigation(), hotKeys: HotKeyCenter(registrar: FakeHotKeys()), keyNames: .fake(),
+            permissions: PermissionManager(readLive: { _ in nil }))
+    }
+
     private func makeModule() -> WindowLayoutModule {
-        WindowLayoutModule(
-            context: ModuleContext(
-                navigation: AppNavigation(), hotKeys: HotKeyCenter(registrar: FakeHotKeys()), keyNames: .fake(),
-                permissions: PermissionManager(readLive: { _ in nil })),
-            defaults: store.defaults)
+        WindowLayoutModule(context: context, defaults: store.defaults)
     }
 
     /// The id is the one users' choices are saved under. A module that needs a permission stays
@@ -38,8 +40,9 @@ struct WindowLayoutModuleTests {
     @Test func registryCreatesTheModule() {
         store.defaults.set(["window-layout"], forKey: "enabledModules")
         let entry = ModuleEntry(
-            descriptor: WindowLayoutModule.descriptor, make: { WindowLayoutModule(context: $0) })
-        let registry = ModuleRegistry(entries: [entry], defaults: store.defaults)
+            descriptor: WindowLayoutModule.descriptor,
+            make: { [store] in WindowLayoutModule(context: $0, defaults: store.defaults) })
+        let registry = ModuleRegistry(entries: [entry], context: context, defaults: store.defaults)
         #expect(registry.module("window-layout") is WindowLayoutModule)
     }
 

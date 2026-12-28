@@ -31,11 +31,15 @@ final class HotKeyCenter {
         var isActive: Bool
     }
 
+    private enum Phase {
+        case running, paused, shutDown
+    }
+
     private var entries: [ShortcutOwner: Entry] = [:]
 
     @ObservationIgnored private let registrar: any HotKeyRegistering
     @ObservationIgnored private var hasStarted = false
-    @ObservationIgnored private var isPaused = false
+    @ObservationIgnored private var phase = Phase.running
     @ObservationIgnored private var lastID: UInt32 = 0
 
     init(registrar: any HotKeyRegistering = CarbonHotKeys()) {
@@ -71,12 +75,17 @@ final class HotKeyCenter {
         }
     }
 
+    func shutDown() {
+        pause()
+        phase = .shutDown
+    }
+
     /// Frees every key while the user records a shortcut: a registered key never reaches the recorder.
     /// Returns whether it paused them: false when they already were, and the pause is someone else's to end.
     @discardableResult
     func pause() -> Bool {
-        guard !isPaused else { return false }
-        isPaused = true
+        guard phase == .running else { return false }
+        phase = .paused
         for entry in entries.values where entry.isActive {
             registrar.unregister(id: entry.id)
         }
@@ -85,8 +94,8 @@ final class HotKeyCenter {
 
     /// Registers the active shortcuts again, then tries the failed ones: their combination may be free now.
     func resume() {
-        guard isPaused else { return }
-        isPaused = false
+        guard phase == .paused else { return }
+        phase = .running
         // By id, not in the dictionary's order, which would pick at random between two waiting for one combination.
         let oldestFirst = entries.sorted { $0.value.id < $1.value.id }
         let activeFirst = oldestFirst.filter(\.value.isActive) + oldestFirst.filter { !$0.value.isActive }
@@ -99,7 +108,7 @@ final class HotKeyCenter {
     private func activate(_ combo: KeyCombo, id: UInt32, for owner: ShortcutOwner) -> Bool {
         let held = entries.filter(\.value.isActive).mapValues(\.combo)
         guard ShortcutConflicts.owner(of: combo, recordingFor: owner, taken: held) == nil else { return false }
-        guard !isPaused else { return true }
+        guard phase == .running else { return true }
         if !hasStarted {
             hasStarted = true
             registrar.start { [weak self] id in self?.runAction(id: id) }
@@ -109,12 +118,13 @@ final class HotKeyCenter {
 
     private func remove(_ owner: ShortcutOwner) {
         guard let entry = entries[owner] else { return }
-        if entry.isActive, !isPaused { registrar.unregister(id: entry.id) }
+        if entry.isActive, phase == .running { registrar.unregister(id: entry.id) }
         entries[owner] = nil
     }
 
     /// The id may be unknown: a press can be on its way when its shortcut is removed.
     private func runAction(id: UInt32) {
+        guard phase != .shutDown else { return }
         let entry = entries.values.first { $0.id == id }
         entry?.action()
     }

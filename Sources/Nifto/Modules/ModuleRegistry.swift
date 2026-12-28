@@ -104,6 +104,7 @@ final class ModuleRegistry {
 
     /// A module turned off just before is not waited for.
     func stopForQuit() async {
+        context.hotKeys.shutDown()
         for module in enabledModules {
             await module.stopForQuit()
         }
