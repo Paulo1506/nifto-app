@@ -7,7 +7,6 @@ import Testing
 
 @testable import Nifto
 
-/// A command run in the background, and what a command of the user does to it.
 @MainActor
 @Suite("BrewSession, background", .serialized, .timeLimit(.minutes(1)))
 struct BrewSessionBackgroundTests {
@@ -39,7 +38,6 @@ struct BrewSessionBackgroundTests {
         BrewSession(client: BrewClient(executable: brew.url))
     }
 
-    /// Starts `update` in the background and returns once brew itself runs, or has written these calls.
     private func startCheck(
         on session: BrewSession, brew: FakeBrew, timeLimit: Duration = .seconds(60),
         until calls: [String] = ["update"]
@@ -67,7 +65,6 @@ struct BrewSessionBackgroundTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// It does not count as a command of the user: no Stop, no question when quitting.
     @Test func aBackgroundRunIsNotTheUsersCommand() async throws {
         let brew = try FakeBrew(Self.slowUpdate)
         let session = makeSession(brew)
@@ -111,7 +108,6 @@ struct BrewSessionBackgroundTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The check may take seconds to stop: one command waits for it, a second one is refused as usual.
     @Test func onlyOneCommandWaitsForTheCheckToStop() async throws {
         let brew = try FakeBrew(Self.updateSlowToStop)
         let session = makeSession(brew)
@@ -179,8 +175,6 @@ struct BrewSessionBackgroundTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The banner sends the user to the output panel: it holds the whole text, what came before the click included, as
-    /// soon as `run` returns. A progress bar cut by the click is redrawn, not repeated.
     @Test func aJoinedUpdateWritesInTheOutput() async throws {
         let gate = try makeGate()
         defer { try? FileManager.default.removeItem(at: gate) }
@@ -208,7 +202,6 @@ struct BrewSessionBackgroundTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// Once joined, the update is the user's: neither the limit nor `stopBackground()` stops it.
     @Test func aJoinedUpdateHasNoTimeLimit() async throws {
         let gate = try makeGate()
         defer { try? FileManager.default.removeItem(at: gate) }
@@ -227,7 +220,6 @@ struct BrewSessionBackgroundTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// Nor does cancelling the task that started the check.
     @Test func aJoinedUpdateOutlivesTheCallerOfTheCheck() async throws {
         let gate = try makeGate()
         defer { try? FileManager.default.removeItem(at: gate) }
@@ -246,7 +238,6 @@ struct BrewSessionBackgroundTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// Only a check that goes on is joined: after a stopped one, and after one already joined, brew runs again.
     @Test func anUpdateDoesNotJoinACheckThatIsStopping() async throws {
         let brew = try FakeBrew("[ $(grep -c update \"$0.calls\") -gt 1 ] && exit 0; " + Self.updateSlowToStop)
         let session = makeSession(brew)
@@ -281,7 +272,6 @@ struct BrewSessionBackgroundTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// A joined command has two callers: brew is free for other sessions once both have ended, so never twice.
     @Test func aJoinedUpdateFreesBrewOnce() async throws {
         let gate = try makeGate()
         defer { try? FileManager.default.removeItem(at: gate) }
@@ -360,7 +350,6 @@ struct BrewSessionBackgroundTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The module turned off cancels its tasks: brew stops with them.
     @Test func cancellingTheCallerStopsTheCheck() async throws {
         let brew = try FakeBrew(Self.slowUpdate)
         let session = makeSession(brew)

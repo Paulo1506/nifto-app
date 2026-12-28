@@ -29,8 +29,6 @@ struct CommandRunnerTests {
         #expect(chunks.joined == "hello\n")
     }
 
-    /// brew writes its errors and many progress lines to stderr: they must reach the
-    /// output panel too, not only the final result.
     @Test func streamsStandardErrorToo() async throws {
         let chunks = Chunks()
         let result = try await CommandRunner.run(
@@ -42,7 +40,6 @@ struct CommandRunnerTests {
         #expect(chunks.joined == "problem\n")
     }
 
-    /// brew gets its own environment (PATH, no auto-update, no colors…): it must reach the process.
     @Test func appliesTheGivenEnvironment() async throws {
         let result = try await CommandRunner.run(
             executable: URL(fileURLWithPath: "/bin/sh"),
@@ -62,8 +59,6 @@ struct CommandRunnerTests {
         #expect(result.exitCode == 0)
     }
 
-    /// A character cut off by the end of the stream is still shown (as "\u{FFFD}"), so the
-    /// streamed text matches the collected one.
     @Test func streamsAnUnfinishedCharacterAtTheEnd() async throws {
         let chunks = Chunks()
         let result = try await CommandRunner.run(
@@ -76,7 +71,6 @@ struct CommandRunnerTests {
     }
 }
 
-/// Thread-safe: `values` lives in a `Mutex`.
 private final class Chunks: Sendable {
     private let values = Mutex<[String]>([])
     func add(_ value: String) { values.withLock { $0.append(value) } }

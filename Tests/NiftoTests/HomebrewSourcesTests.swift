@@ -7,7 +7,6 @@ import Testing
 
 @testable import Nifto
 
-/// Adding, trusting or no longer trusting a source, and what each command reads again.
 @MainActor
 @Suite("Homebrew sources, changing", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewSourcesTests {
@@ -20,7 +19,6 @@ struct HomebrewSourcesTests {
         try #require(BrewTrustTarget(kind: .formula, name: name))
     }
 
-    /// A module whose sources were read once.
     private func moduleShowingSources(_ brew: SourcesBrew) async -> HomebrewModule {
         let module = makeModule(brew.fake)
         module.readSources()
@@ -77,7 +75,6 @@ struct HomebrewSourcesTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// brew's own message stays: nothing to check after a failure.
     @Test func aFailedTrustKeepsBrewsError() async throws {
         let brew = try SourcesBrew()
         let module = await moduleShowingSources(brew)
@@ -160,7 +157,6 @@ struct HomebrewSourcesTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// What the button of each question runs.
     @Test func confirmingRunsTrust() async throws {
         let brew = try SourcesBrew()
         try brew.answer(
@@ -263,7 +259,6 @@ struct HomebrewSourcesTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// A read no command waits for leaves the buttons usable.
     @Test func readingTheSourcesAloneBlocksNothing() async throws {
         let brew = try SourcesBrew()
         try brew.hold(1)
@@ -279,7 +274,6 @@ struct HomebrewSourcesTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// Stopping is the user's choice: no message, and the sources show what the command had time to do.
     @Test func aStoppedAddSaysNothing() async throws {
         let brew = try SourcesBrew()
         let module = await moduleShowingSources(brew)
@@ -313,7 +307,6 @@ struct HomebrewSourcesTests {
 
     // MARK: What a command reads again
 
-    /// No brew call for a screen nobody opened.
     @Test func sourcesAreReadAgainOnlyOnceShown() async throws {
         let brew = try SourcesBrew()
         let module = makeModule(brew.fake)
@@ -356,7 +349,6 @@ struct HomebrewSourcesTests {
         case add, trust, untrust, install
     }
 
-    /// Another source, or another trust, may change what brew finds; an install does not.
     @Test(arguments: Command.allCases)
     func sourceCommandsSearchBrewAgain(_ command: Command) async throws {
         let brew = try SourcesBrew()

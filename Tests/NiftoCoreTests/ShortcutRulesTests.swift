@@ -19,7 +19,6 @@ struct ShortcutRulesTests {
     private static let right = ShortcutOwner(moduleID: "window-layout", actionID: "right", name: "Right")
     private static let controlOptionLeft = KeyCombo(keyCode: leftArrow, modifiers: [.control, .option])
 
-    /// Records a key press for the action "Left".
     private func evaluate(
         _ press: KeyCombo, taken: [ShortcutOwner: KeyCombo] = [:], macOSTaken: Set<KeyCombo> = [],
         niftoMenuTaken: Set<KeyCombo> = []

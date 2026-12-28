@@ -8,7 +8,6 @@ import Testing
 
 @testable import Nifto
 
-/// Accessibility as the test sets it: nothing is read from this Mac, and macOS is never asked.
 final class FakeAccessibility: AccessibilityReading {
     var access: AccessibilityAccess
     var onPrompt: () -> Void = {}
@@ -28,7 +27,6 @@ final class FakeAccessibility: AccessibilityReading {
 @MainActor
 @Suite("Permission")
 struct PermissionTests {
-    /// A fresh, empty defaults domain per test, deleted after it.
     private let store: TemporaryDefaults
 
     init() throws { store = try TemporaryDefaults() }
@@ -45,7 +43,6 @@ struct PermissionTests {
             defaults: store.defaults)
     }
 
-    /// What macOS answers, changed by the test.
     private final class LiveStates {
         var statuses: [Permission: PermissionStatus] = [:]
     }
@@ -66,7 +63,7 @@ struct PermissionTests {
         #expect(permissions.status(.audioCapture) == .unknown)
     }
 
-    /// The lists call `refresh()` every 2 seconds: it must not erase what the module proved.
+    /// macOS gives no way to read it: `refresh()` must not erase what the module proved.
     @Test func soundFollowsTheLastReport() {
         let permissions = makeManager()
         permissions.report(.granted, for: .audioCapture)

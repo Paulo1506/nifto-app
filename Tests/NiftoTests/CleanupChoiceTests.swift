@@ -5,8 +5,6 @@ import Testing
 
 @testable import Nifto
 
-/// What the clean up confirmation and the Maintenance summary say and allow, for each mix of
-/// old versions, downloaded files and unused dependencies, with the box ticked or not.
 @Suite("Clean up choice")
 struct CleanupChoiceTests {
     private static let old = BrewCleanupItem(path: "/opt/homebrew/Cellar/node/24.9.0", size: "96MB")
@@ -17,7 +15,6 @@ struct CleanupChoiceTests {
         BrewCleanupPreview(items: items, freedSpace: freed)
     }
 
-    /// The Mac this was found on: nothing old, a full cache.
     @Test func onlyDownloadsLeftNeedTheBox() {
         let full = Self.preview([Self.download], freed: "852.7MB")
         let unticked = CleanupChoice(standard: Self.empty, full: full, unused: [], services: .read([]), pruneAll: false)
@@ -28,7 +25,6 @@ struct CleanupChoiceTests {
         #expect(unticked.summary == .downloads("852.7MB"))
         #expect(ticked.canCleanUp)
         #expect(ticked.preview == full)
-        // Only files: no sentence about old versions.
         #expect(ticked.parts == [.allDownloads])
     }
 
@@ -40,7 +36,6 @@ struct CleanupChoiceTests {
         #expect(!choice.canCleanUp)
     }
 
-    /// Only unused dependencies: the message names them alone.
     @Test func onlyUnusedDependencies() {
         let choice = CleanupChoice(
             standard: Self.empty, full: Self.empty, unused: ["c-ares"], services: .read([]), pruneAll: false)
@@ -49,7 +44,6 @@ struct CleanupChoiceTests {
         #expect(choice.summary == .unusedOnly(1))
     }
 
-    /// Everything: each part says what goes, the box choosing old downloads or all of them.
     @Test(arguments: [false, true])
     func everything(pruneAll: Bool) {
         let standard = Self.preview([Self.old, Self.download])
@@ -62,7 +56,6 @@ struct CleanupChoiceTests {
         #expect(choice.summary == .freed("98MB", unused: 1))
     }
 
-    /// Old versions only, the cache empty either way.
     @Test func oldVersionsOnly() {
         let standard = Self.preview([Self.old])
         let choice = CleanupChoice(standard: standard, full: standard, unused: [], services: .read([]), pruneAll: true)
@@ -88,9 +81,6 @@ struct CleanupChoiceTests {
         CleanupChoice(standard: empty, full: empty, unused: names, services: services, pruneAll: false)
     }
 
-    /// The services brew would leave behind are stopped first: loaded (running or not) or
-    /// registered. Not one an administrator started, nor one neither loaded nor registered, nor
-    /// the service of a package that is not an unused dependency.
     @Test func theServicesLeftBehindAreStopped() {
         let choice = Self.unused(
             ["running", "loaded", "registered", "idle", "root"],
@@ -116,8 +106,6 @@ struct CleanupChoiceTests {
         #expect(choice.servicesToStop.map(\.name) == ["pgx"])
     }
 
-    /// "No package you use is affected." only when no service is touched and the services
-    /// were read.
     @Test func theReassuranceNeedsServicesKnownAndUntouched() {
         let none = Self.unused(["lima"], .read([]))
         let running = Self.unused(["lima"], .read([Self.service("lima", .running(pid: 1))]))
@@ -129,12 +117,9 @@ struct CleanupChoiceTests {
         #expect(!unreadable.touchesNothingInUse)
         #expect(unreadable.servicesUnknown)
         #expect(!none.affectsServices)
-        // Unreadable services say nothing about a cleanup without dependencies.
         #expect(!Self.unused([], .unreadable).servicesUnknown)
     }
 
-    /// `brew cleanup` first, then the unused dependencies listed, by name; no uninstall when
-    /// none is listed (an empty one is refused).
     @Test func cleanUpRunsTheCleanupThenRemovesWhatItListed() throws {
         let some = CleanupChoice(
             standard: Self.empty, full: nil, unused: ["lima", "user/tap/x"], services: .read([]), pruneAll: true)

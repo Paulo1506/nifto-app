@@ -7,7 +7,6 @@ import Foundation
 /// end of the test (e.g. `withExtendedLifetime(brew) {}`), as only its `url` is passed on.
 public final class FakeBrew: Sendable {
     public let url: URL
-    /// Where each run appends its arguments, one line per run.
     private let callLog: URL
 
     /// - Parameter script: shell code; `$1` is the brew subcommand (`info`, `doctor`…).
@@ -20,9 +19,7 @@ public final class FakeBrew: Sendable {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
     }
 
-    /// The arguments of every run so far, joined by spaces (`"outdated --json=v2"`), in the
-    /// order the runs started. Runs that overlap (e.g. `info` and `outdated` during a reload)
-    /// may appear in either order.
+    /// Runs that overlap (e.g. `info` and `outdated` during a reload) may appear in either order.
     public var calls: [String] {
         let text = (try? String(contentsOf: callLog, encoding: .utf8)) ?? ""
         return text.split(separator: "\n").map(String.init)

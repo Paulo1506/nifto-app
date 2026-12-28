@@ -42,16 +42,12 @@ struct OutputLogTests {
         #expect(log.lastID == log.displayLines.last?.id)
     }
 
-    /// While a progress line is being redrawn ("50%\r"), the panel shows its last state,
-    /// not an empty line.
     @Test func showsAProgressLineWaitingForItsNextState() {
         var log = OutputLog()
         log.append("10%\r50%\r")
         #expect(log.displayLines.map(\.text) == ["50%"])
     }
 
-    /// Windows-style line ends ("\r\n") end a line. Swift reads "\r\n" as one `Character`,
-    /// so splitting on "\n" alone does not see it.
     @Test
     func treatsCarriageReturnNewlineAsALineEnd() {
         var log = OutputLog()
@@ -63,7 +59,6 @@ struct OutputLogTests {
         #expect(log.displayLines.map(\.text) == ["a", "b", "c", "d"])
     }
 
-    /// A chunk can end right after the "\r" of a redraw: the next chunk replaces that state.
     @Test
     func aRedrawSplitAcrossChunksReplacesTheLine() {
         var log = OutputLog()
@@ -72,7 +67,6 @@ struct OutputLogTests {
         #expect(log.displayLines.map(\.text) == ["60%"])
     }
 
-    /// The end of the other log goes on as it would have there: a "\r" still redraws the line.
     @Test func appendsAnotherLog() {
         var other = OutputLog()
         other.append("a\n50%\r")
@@ -83,7 +77,6 @@ struct OutputLogTests {
         #expect(log.text == "$ brew\na\n60%")
     }
 
-    /// Exactly one line over the limit is already too many.
     @Test func dropsTheOldestLineAtOneOverTheLimit() {
         var log = OutputLog(maxLines: 3)
         log.append("a\nb\nc\nd\n")

@@ -7,13 +7,10 @@ import Testing
 
 @testable import Nifto
 
-/// Searching brew from the module: what runs, what is kept, what is shown once.
 @MainActor
 @Suite("Homebrew search", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewSearchTests {
 
-    /// A search lists what is not installed, with details fetched for each kind (one call per
-    /// kind); what is installed is already in the list.
     @Test func searchFetchesTheDetailsOfWhatIsNotInstalled() async throws {
         let brew = try FakeBrew(
             BrewScript.wgetOutdated(
@@ -48,7 +45,6 @@ struct HomebrewSearchTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// A name brew cannot describe (e.g. from a tap it refuses to load) still shows.
     @Test func aResultWithoutDetailsStillShows() async throws {
         let brew = try FakeBrew(
             BrewScript.wgetOutdated(
@@ -106,12 +102,10 @@ struct HomebrewSearchTests {
         return brew.calls.filter { $0.hasPrefix(command) }.map { String($0.dropFirst(command.count)) }
     }
 
-    /// The names whose details show, of the results on screen.
     private func described(_ module: HomebrewModule) -> [String]? {
         module.searchResults?.packages.filter { $0.summary != nil }.map(\.name)
     }
 
-    /// One more call for each source refused, not for each package: a source may have many.
     @Test(arguments: BrewPackageKind.allCases)
     func aRefusedResultLeavesTheOthersTheirDetails(_ kind: BrewPackageKind) async throws {
         let names = ["jq", "acme/x/one", "yq", "acme/x/two", "other/y/three"]
@@ -129,7 +123,6 @@ struct HomebrewSearchTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// brew trusts one package of the source by itself: it keeps its details.
     @Test func aTrustedPackageOfARefusedSourceKeepsItsDetails() async throws {
         let refused = ["acme/x/one", "acme/x/two"]
         let brew = try brewRefusing(refused, among: ["jq", "acme/x/fine"] + refused, kind: .formula)
@@ -146,7 +139,6 @@ struct HomebrewSearchTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The trust list read earlier can be out of date: what brew refuses is left out all the same.
     @Test func aPackageNoLongerTrustedIsLeftOut() async throws {
         let brew = try brewRefusing(["acme/x/fine"], among: ["jq", "acme/x/fine"], kind: .formula)
         let module = makeModule(brew)
@@ -200,7 +192,6 @@ struct HomebrewSearchTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// Results must not stay on screen under a query they do not match (e.g. one character).
     @Test func anInvalidQueryClearsTheResults() async throws {
         let brew = try FakeBrew(
             BrewScript.wgetOutdated(#"search) if [ "$2" = --formula ]; then echo "$3"; fi ;;"#))
@@ -251,8 +242,6 @@ struct HomebrewSearchTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// Search results mark what is installed: a formula and a cask can share a name, and a
-    /// cask may be listed under its display name.
     @Test func isInstalledMatchesKindAndDisplayName() async throws {
         let brew = try FakeBrew(
             #"""

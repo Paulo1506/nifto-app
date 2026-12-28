@@ -7,15 +7,12 @@ import Testing
 
 @testable import Nifto
 
-/// What the module reloads after a command: what the command declared it
-/// changes, once, even when it failed or was stopped, never when it did not run.
 @MainActor
 @Suite("HomebrewModule reloads", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewReloadTests {
 
     private static let catalogueDate = Date(timeIntervalSince1970: 1_800_000_000)
 
-    /// A cache folder for a fake brew, with this file of `api/internal` dated `catalogueDate`.
     private func makeCache(with file: String) throws -> URL {
         let cache = FileManager.default.temporaryDirectory.appending(path: "nifto-cache-\(UUID().uuidString)")
         let folder = cache.appending(path: "api/internal")
@@ -26,7 +23,6 @@ struct HomebrewReloadTests {
         return cache
     }
 
-    /// The Homebrew line dates the catalogue in the cache folder brew names.
     @Test func aReloadReadsTheDateOfTheCatalogue() async throws {
         let cache = try makeCache(with: "packages.arm64_tahoe.jws.json")
         defer { try? FileManager.default.removeItem(at: cache) }
@@ -40,7 +36,6 @@ struct HomebrewReloadTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// Without its catalogue and offline, brew reads no package: the line still says when the last update was.
     @Test func aFailedReloadStillReadsTheDate() async throws {
         let cache = try makeCache(with: "packages.arm64_tahoe.jws.json.payload")
         defer { try? FileManager.default.removeItem(at: cache) }
@@ -85,8 +80,6 @@ struct HomebrewReloadTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// A command that fails half way (e.g. "Upgrade All" stopped by one package) has still
-    /// changed packages: the lists are read again, and the error stays on screen.
     @Test func aFailedPackageCommandStillReloadsTheLists() async throws {
         let brew = try FakeBrew(BrewScript.wgetOutdated("upgrade) echo 'Error: wget: download failed' >&2; exit 1 ;;"))
         let module = makeModule(brew)
@@ -100,8 +93,6 @@ struct HomebrewReloadTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// Stopping the command (the session's cancel, not the module's `stop()`) is the user's
-    /// choice: no error, and the lists show what the command had time to change.
     @Test func stoppingTheCommandReloadsWithoutAnError() async throws {
         let brew = try FakeBrew(BrewScript.wgetOutdated("upgrade) sleep 30 ;;"))
         let module = makeModule(brew)
@@ -121,7 +112,6 @@ struct HomebrewReloadTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// A command refused because another one runs changed nothing: no reload for it.
     @Test func aRefusedCommandReloadsNothing() async throws {
         let brew = try FakeBrew(BrewScript.wgetOutdated("upgrade) sleep 1 ;;"))
         let module = makeModule(brew)
@@ -137,8 +127,6 @@ struct HomebrewReloadTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// An upgrade leaves the old version for cleanup to free: the analysis is refreshed once it
-    /// has been loaded, and not run before (it calls brew twice).
     @Test(arguments: [true, false])
     func anUpgradeRefreshesTheCleanupAnalysisOnceLoaded(_ shown: Bool) async throws {
         let brew = try FakeBrew(BrewScript.wgetOutdated())
@@ -156,8 +144,6 @@ struct HomebrewReloadTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// Turning the module off during a command leaves the state as it was: no reload starts
-    /// (it would only be cancelled), and `brew update` does not clear the version shown.
     @Test func turningTheModuleOffReloadsNothing() async throws {
         let brew = try FakeBrew(BrewScript.wgetOutdated("update) sleep 30 ;;"))
         let module = await loadedModule(brew)
@@ -170,7 +156,6 @@ struct HomebrewReloadTests {
         await module.waitUntilIdle()
 
         #expect(module.brewVersion == "4.6.0")
-        // Nothing was read again after the update: brew's last call is still the update.
         #expect(brew.calls.last == "update")
         withExtendedLifetime(brew) {}
     }

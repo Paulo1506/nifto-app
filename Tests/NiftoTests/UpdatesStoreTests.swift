@@ -7,7 +7,6 @@ import Testing
 
 @testable import Nifto
 
-/// The list of updates, read with the packages, and what shows when brew cannot give it.
 @MainActor
 @Suite("Homebrew updates", .serialized, .timeLimit(.minutes(1)))
 struct UpdatesStoreTests {
@@ -81,7 +80,6 @@ struct UpdatesStoreTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The other reads do not point to the output either.
     @Test func aFailedReadGivesBrewsReason() async throws {
         let brew = try FakeBrew(
             BrewScript.wgetOutdated(before: "if [ \"$1\" = info ]; then echo 'Error: boom' >&2; exit 1; fi"))
@@ -94,7 +92,6 @@ struct UpdatesStoreTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The message follows the last read: another reason replaces it, a read that works removes it.
     @Test func theMessageFollowsTheLastRead() async throws {
         let reason = FileManager.default.temporaryDirectory.appending(path: "nifto-reason-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: reason) }
@@ -134,7 +131,6 @@ struct UpdatesStoreTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// Turning the module off during the read is not a failure: the list stays.
     @Test func stoppingTheReadKeepsTheList() async throws {
         let marker = FileManager.default.temporaryDirectory.appending(path: "nifto-hold-\(UUID().uuidString)")
         let started = marker.appendingPathExtension("started")

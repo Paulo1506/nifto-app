@@ -6,7 +6,6 @@ import Testing
 
 @testable import NiftoCore
 
-/// The date behind "Up to date as of…", read on folders laid out like brew's.
 @Suite("BrewFreshness")
 final class BrewFreshnessTests {
 
@@ -18,7 +17,6 @@ final class BrewFreshnessTests {
 
     deinit { try? FileManager.default.removeItem(at: folder) }
 
-    /// An empty file at this path of the test's folder, last modified on `date`.
     private func write(_ path: String, _ date: Date) throws {
         let file = folder.appending(path: path)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -26,14 +24,12 @@ final class BrewFreshnessTests {
         try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: file.path)
     }
 
-    /// The date for this cache folder and a Homebrew installed in `prefix`.
     private func lastUpdate(cache: String? = "cache") -> Date? {
         let client = BrewClient(executable: folder.appending(path: "prefix/bin/brew"))
         return BrewFreshness.lastSuccessfulUpdate(
             cacheFolder: cache.map { folder.appending(path: $0) }, repositories: client.repositories)
     }
 
-    /// FETCH_HEAD moves even when the update fails: the catalogue's date is the one to show, older or newer.
     @Test(arguments: [(older, newer), (newer, older)])
     func theApiCacheDatesTheLastGoodUpdate(_ downloaded: Date, _ fetched: Date) throws {
         try write(Self.catalogue, downloaded)
@@ -58,7 +54,6 @@ final class BrewFreshnessTests {
         #expect(lastUpdate() == Self.newer)
     }
 
-    /// After an update that found nothing new, brew writes the payload again when it next reads the catalogue.
     @Test func aReadDoesNotCountAsAnUpdate() throws {
         try write(Self.catalogue, Self.older)
         try write(Self.catalogue + ".payload", Self.newer)
@@ -116,7 +111,6 @@ final class BrewFreshnessTests {
         #expect(!BrewFreshness.hasMoved(from: Self.older, to: nil, now: now))
     }
 
-    /// After the clock was moved back, an update dates the catalogue earlier than it was.
     @Test func theProofIgnoresADateInTheFuture() {
         let now = Self.older
         #expect(BrewFreshness.hasMoved(from: now + 86_400, to: now - 1, now: now))

@@ -119,7 +119,6 @@ struct BrewTapNameTests {
         #expect(!BrewTapName.isValidRemote(""))
     }
 
-    /// One `Character` made of a letter and many accents counts for all its scalars.
     @Test func theLengthOfARemoteCountsEveryScalar() {
         let address = "https://host/a" + String(repeating: "\u{301}", count: 1_987)
         #expect(address.count == 14)
@@ -155,7 +154,6 @@ struct BrewTapNameTests {
         #expect(BrewTapName.isValidRemote(address))
     }
 
-    /// Only https:// has a query: elsewhere "?" is a character of the path.
     @Test(arguments: [
         ("https://host/r.git?token=abc", true),
         ("https://host/r?", true),

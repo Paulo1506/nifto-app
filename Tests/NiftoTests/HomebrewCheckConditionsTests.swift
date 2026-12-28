@@ -31,7 +31,6 @@ extension HomebrewCheckTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// Nothing else than the connection changes: it wakes the loop by itself.
     @Test func aConnectionThatComesBackStartsTheCheck() async throws {
         let (connections, changes) = AsyncStream.makeStream(of: AutomaticCheckConditions.Connection.self)
         changes.yield(.init(isOffline: true))
@@ -121,7 +120,6 @@ extension HomebrewCheckTests {
         return link
     }
 
-    /// The catalogue from before the setting keeps its old date: the line and the proof follow git's.
     @Test func withoutTheAPITheCheckFollowsGit() async throws {
         let gitDate = oldDate + 86_400
         try makeRepository(updated: gitDate)
@@ -148,7 +146,6 @@ extension HomebrewCheckTests {
 
 extension HomebrewCheckTests {
 
-    /// The four failures ended with an update made in Terminal: this one is the first of its own.
     @Test func aSuccessMadeElsewhereEndsTheFailuresInARow() async throws {
         let brew = try makeBrew(update: "exit 1")
         var earlier = record
@@ -210,7 +207,6 @@ extension HomebrewCheckTests {
 
 extension HomebrewCheckTests {
 
-    /// Has no update until the gate is removed.
     private var noUpdateYet: String {
         "if [ \"$1\" = outdated ] && [ -f '\(gate.path)' ]; then "
             + #"echo '{"formulae": [], "casks": []}'; exit 0; fi"#
@@ -336,7 +332,6 @@ extension HomebrewCheckTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// No date is known when Homebrew was never updated.
     @Test func aFirstUpdateMadeElsewhereCounts() async throws {
         try FileManager.default.removeItem(at: catalogue)
         try Data().write(to: gate)
@@ -400,7 +395,6 @@ extension HomebrewCheckTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The update worked, but nothing proved it yet: this is not a failure.
     @Test func turningTheModuleOffBeforeTheProofRecordsNothing() async throws {
         let brew = try makeBrew(
             update: "touch '\(gate.path)'; \(good())",
@@ -439,7 +433,6 @@ extension HomebrewCheckTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The update the user had joined ends as if they had stopped the check: nothing is kept of it.
     @Test func turningTheModuleOffAfterJoiningKeepsNothing() async throws {
         let brew = try makeBrew(update: "exec sleep 30")
         let module = try await startedModule(brew)

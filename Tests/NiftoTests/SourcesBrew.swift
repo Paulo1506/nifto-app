@@ -51,12 +51,10 @@ final class SourcesBrew {
     /// What brew answers once the next source or trust command has run.
     func answerAfterCommand(_ file: String, _ text: String) throws { try answer("\(file).next", text) }
 
-    /// brew exits with 1 and this error output.
     func fail(_ file: String, _ errorOutput: String) throws { try answer("\(file).fails", errorOutput) }
 
     func failCommands() throws { try answer("commands.fail", "") }
 
-    /// Keeps the source and trust commands running, until they are stopped.
     func holdCommands() throws { try answer("hold.command", "") }
 
     /// Keeps the nth `brew tap-info` waiting until `release`.

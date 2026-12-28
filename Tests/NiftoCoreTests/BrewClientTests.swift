@@ -30,8 +30,6 @@ struct BrewClientTests {
         #expect(env["NONINTERACTIVE"] == "1")
     }
 
-    /// Only Clean Up removes unused dependencies, after naming them: brew uninstall, cleanup and
-    /// the periodic cleanup of an upgrade would otherwise remove them without asking.
     @Test func environmentStopsBrewRemovingDependenciesOnItsOwn() {
         let env = BrewClient(executable: URL(fileURLWithPath: "/opt/homebrew/bin/brew")).environment
         #expect(env["HOMEBREW_NO_AUTOREMOVE"] == "1")
@@ -44,7 +42,6 @@ struct BrewClientTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// brew prints names only: the kind asked for says what they are.
     @Test(arguments: [(BrewPackageKind.formula, "node"), (.cask, "user/tap/x")])
     func dependentsAreReadOneKindAtATime(_ kind: BrewPackageKind, _ name: String) async throws {
         let brew = try FakeBrew(#"if [ "$3" = --cask ]; then echo user/tap/x; else echo node; fi"#)
@@ -55,7 +52,6 @@ struct BrewClientTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The size shown before an uninstall: the package's folder plus a cask's apps.
     @Test func diskUsageCountsThePackageFolderAndTheApps() throws {
         let prefix = FileManager.default.temporaryDirectory.appending(path: "brew-prefix-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: prefix) }

@@ -9,7 +9,6 @@ import Testing
 
 @testable import Nifto
 
-/// What the first field shows, as a module would hold it.
 @Observable
 private final class Shown {
     var recording: ShortcutRecording
@@ -42,7 +41,6 @@ private final class FakeKeyWindow: NSWindow {
     override func noResponder(for eventSelector: Selector) { unhandledKeys += 1 }
 }
 
-/// The field in a window that is never shown, with events made by the test.
 @MainActor
 @Suite("ShortcutField", .serialized)
 final class ShortcutFieldTests {
@@ -120,7 +118,6 @@ final class ShortcutFieldTests {
         #expect(window.firstResponder === field)
     }
 
-    /// The whole field is one button, except the ×.
     @Test func clicksReachTheFieldOrItsButton() async throws {
         let button = try #require(Self.all(NSButton.self, in: field).first)
         shown.combo = KeyCombo(keyCode: 123, modifiers: .control)
@@ -147,7 +144,6 @@ final class ShortcutFieldTests {
         #expect(fixture.shortcutsWork)
     }
 
-    /// The next field has the keyboard, but does not listen: only a click or Space starts it.
     @Test func tabMovesToTheNextField() throws {
         field.beginRecording()
         field.keyDown(with: try press(48, characters: "\t"))
@@ -160,7 +156,7 @@ final class ShortcutFieldTests {
         #expect(fixture.shortcutsWork)
     }
 
-    /// VoiceOver can clear a field while another one listens: the pause belongs to that one.
+    /// VoiceOver can clear a field while another one listens; a click would end that recording first.
     @Test func clearingAnotherFieldKeepsThePause() throws {
         field.beginRecording()
         let button = try #require(Self.all(NSButton.self, in: secondField).first)
@@ -222,7 +218,6 @@ final class ShortcutFieldTests {
 
     enum Leaving: CaseIterable { case focusElsewhere, otherWindow, windowClosed, viewRemoved }
 
-    /// Each way to leave the field: none may keep the shortcuts paused.
     @Test(arguments: Leaving.allCases)
     func leavingEndsTheRecording(_ leaving: Leaving) {
         field.beginRecording()
@@ -239,7 +234,6 @@ final class ShortcutFieldTests {
         #expect(fixture.changes.isEmpty)
     }
 
-    /// Another window losing the keyboard is not this field's business.
     @Test func anotherWindowDoesNotEndTheRecording() {
         field.beginRecording()
         NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: NSWindow())
@@ -295,7 +289,6 @@ final class ShortcutFieldTests {
         #expect(recording.state == .idle)
     }
 
-    /// The page gives it less room than its text needs: the field grows, and the text is not cut.
     @Test(arguments: [nil, 40.0])
     func fieldGrowsWithItsText(offered: Double?) async throws {
         let host = NSHostingView(

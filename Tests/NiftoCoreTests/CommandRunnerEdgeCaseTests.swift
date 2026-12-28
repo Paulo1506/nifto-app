@@ -41,8 +41,6 @@ struct CommandRunnerEdgeCaseTests {
         #expect(Date().timeIntervalSince(start) < 5)
     }
 
-    /// brew runs children (curl, git, tar): stopping brew alone would leave them running.
-    /// The command is interrupted as a whole, like Ctrl+C in Terminal.
     @Test func cancellationStopsTheChildrenToo() async throws {
         let pidFile = FileManager.default.temporaryDirectory.appending(path: "child-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: pidFile) }
@@ -69,8 +67,6 @@ struct CommandRunnerEdgeCaseTests {
         #expect(try await waitUntil(attempts: 200) { kill(child, 0) != 0 })
     }
 
-    /// Like Ctrl+C: brew catches the interrupt and stops cleanly (it removes a half-written
-    /// download, for instance). A plain kill would not give it that chance.
     @Test func cancellationInterruptsRatherThanKills() async throws {
         let output = Mutex("")
         // A background job ignores the interrupt: the trap stops it itself.
@@ -91,8 +87,6 @@ struct CommandRunnerEdgeCaseTests {
         try #require(try await waitUntil { output.withLock { $0.contains("ready") } })
     }
 
-    /// A command that ignores the interrupt is terminated after the grace period, so a stop
-    /// always ends.
     @Test func aCommandIgnoringTheInterruptIsTerminatedLater() async throws {
         let output = Mutex("")
         let collect: @Sendable (String) -> Void = { chunk in output.withLock { $0 += chunk } }

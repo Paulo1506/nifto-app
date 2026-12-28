@@ -7,7 +7,6 @@ import Testing
 
 @testable import Nifto
 
-/// Removing a source: which commands run, in which order, and what stops them.
 @MainActor
 @Suite("Homebrew source removal", .serialized, .timeLimit(.minutes(1)))
 struct SourceRemovalTests {
@@ -45,7 +44,6 @@ struct SourceRemovalTests {
             + #""exit_code": null, "user": null, "log_path": null, "error_log_path": null}]"#
     }
 
-    /// A module that read the packages and the sources, as when the table shows.
     private func loaded(_ brew: FakeBrew) async -> HomebrewModule {
         let module = await loadedModule(brew)
         module.readSources()
@@ -53,7 +51,6 @@ struct SourceRemovalTests {
         return module
     }
 
-    /// The commands that change something, in the order they ran.
     private func changes(_ brew: FakeBrew) -> [String] {
         brew.calls.filter { call in ["unpin", "uninstall", "untrust", "untap"].contains { call.hasPrefix($0 + " ") } }
     }

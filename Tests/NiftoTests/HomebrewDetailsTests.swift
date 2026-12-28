@@ -7,8 +7,6 @@ import Testing
 
 @testable import Nifto
 
-/// What the details column shows: the selected package, whatever the list shows, the
-/// installed packages its dependencies name, and Homebrew's overview when no package is selected.
 @MainActor
 @Suite("Homebrew details", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewDetailsTests {
@@ -40,8 +38,6 @@ struct HomebrewDetailsTests {
         esac
         """#
 
-    /// A dependency clicked in the details may be hidden by the search or the Updates filter:
-    /// the details still find it, with its state and version.
     @Test func findsTheSelectedRowWhateverTheListShows() async throws {
         let brew = try FakeBrew(Self.script)
         let module = await loadedModule(brew)
@@ -74,7 +70,6 @@ struct HomebrewDetailsTests {
         #expect(
             module.rows(query: shown.query, filter: shown.filter).contains { libidn2.contains($0.id) })
 
-        // A search that still matches is kept; a package already shown changes nothing.
         #expect(module.listShowing(libidn2, query: "idn", filter: .updates)?.query == "idn")
         #expect(module.listShowing(["formula:wget"], query: "wget", filter: .updates) == nil)
         withExtendedLifetime(brew) {}
@@ -120,9 +115,6 @@ struct HomebrewDetailsTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The Homebrew line, or nothing, shows the overview; one package its details; several
-    /// packages, in the list's order, what can be done to all of them. A package that is gone
-    /// does not count, and the Homebrew line gives way to a package selected with it.
     @Test func showsTheDetailsOfTheSelection() async throws {
         let brew = try FakeBrew(Self.script)
         let module = await loadedModule(brew)
@@ -137,7 +129,6 @@ struct HomebrewDetailsTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The Sources line shows the sources, and gives way to a package selected with it.
     @Test func selectingSourcesShowsThem() async throws {
         let brew = try FakeBrew(Self.script)
         let module = await loadedModule(brew)
@@ -148,8 +139,6 @@ struct HomebrewDetailsTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// A package that leaves the list leaves the selection; when nothing is left, the Homebrew
-    /// line is selected again, so the details are never blank.
     @Test func keepsOnlyWhatTheListStillShows() {
         let wget = HomebrewItem.package("formula:wget")
         let node = HomebrewItem.package("formula:node")
@@ -160,7 +149,6 @@ struct HomebrewDetailsTests {
         #expect(HomebrewItem.kept([], shown: ["formula:wget"]) == [.overview])
     }
 
-    /// The Sources line is no package: what the list shows never takes it out of the selection.
     @Test func theSourcesLineStaysSelected() {
         #expect(HomebrewItem.kept([.sources], shown: []) == [.sources])
         #expect(HomebrewItem.kept([.package("formula:gone")], shown: ["formula:wget"]) == [.overview])

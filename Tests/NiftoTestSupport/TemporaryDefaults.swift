@@ -11,7 +11,6 @@ import Foundation
 /// object is released: keep it in a stored property of the test suite (one instance per test).
 public final class TemporaryDefaults {
     public let defaults: UserDefaults
-    /// The folder holding the domain's plist.
     public let directory: URL
     private let suiteName: String
 

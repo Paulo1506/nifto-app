@@ -5,7 +5,6 @@ import Testing
 
 @testable import Nifto
 
-/// Text built as a `String` (the menu bar badge, the maintenance summary) agrees with its count.
 @Suite("Grammar agreement in strings")
 struct InflectionTests {
     @Test func aStringAgreesWithItsCount() {

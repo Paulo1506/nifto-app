@@ -7,14 +7,11 @@ import Testing
 
 @testable import Nifto
 
-/// Homebrew's analytics setting, shown in Settings › Homebrew.
 @MainActor
 @Suite("Homebrew analytics", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewAnalyticsTests {
 
-    /// How the fake brew answers `analytics on|off`.
     enum Write {
-        /// Records the choice, like brew.
         case records
         /// Exits with 0 and records nothing, like brew without its git config.
         case ignores
@@ -22,15 +19,13 @@ struct HomebrewAnalyticsTests {
         case fails
     }
 
-    /// Holds the state the fake brew reports, as brew keeps it in its own settings.
     private let state: URL
 
     init() throws {
         state = FileManager.default.temporaryDirectory.appending(path: "analytics-\(UUID().uuidString)")
     }
 
-    /// A brew whose analytics start `enabled`. `keptOff`: `HOMEBREW_NO_ANALYTICS` is set, so
-    /// brew reports them off whatever it records.
+    /// `keptOff`: `HOMEBREW_NO_ANALYTICS` is set, so brew reports them off whatever it records.
     private func fakeBrew(enabled: Bool, keptOff: Bool = false, write: Write = .records) throws -> FakeBrew {
         try (enabled ? "enabled" : "disabled").write(to: state, atomically: true, encoding: .utf8)
         let shown = keptOff ? "echo disabled" : "cat '\(state.path)'"
@@ -79,7 +74,6 @@ struct HomebrewAnalyticsTests {
         let module = await moduleWithAnalyticsRead(brew)
 
         module.setAnalytics(false)
-        // Shown at once, before brew answers.
         #expect(module.analytics == .loaded(.off))
         await module.waitUntilIdle()
 
@@ -90,8 +84,7 @@ struct HomebrewAnalyticsTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// An exit code 0 proves nothing (brew skips the write without its git config): the state
-    /// shown is the one read back, and Settings says the change did not happen.
+    /// An exit code 0 proves nothing: brew skips the write without its git config.
     @Test(arguments: [Write.ignores, .fails])
     func aChangeBrewDidNotMakeIsUndoneAndSaid(write: Write) async throws {
         let brew = try fakeBrew(enabled: true, write: write)
@@ -107,7 +100,6 @@ struct HomebrewAnalyticsTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// The variable wins over `brew analytics on`: the switch stays off and nothing runs.
     @Test func aVariableThatKeepsAnalyticsOffIsNotFought() async throws {
         let brew = try fakeBrew(enabled: false, keptOff: true)
         let module = await moduleWithAnalyticsRead(brew)
@@ -123,8 +115,6 @@ struct HomebrewAnalyticsTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// An answer Nifto cannot read leaves the switch unavailable, with no error banner: the
-    /// rest of the module works.
     @Test func anUnreadableAnswerIsSaidQuietly() async throws {
         let brew = try FakeBrew(
             BrewScript.wgetOutdated("analytics) echo 'Analytics: maybe' ;;\nconfig) echo ok ;;"))

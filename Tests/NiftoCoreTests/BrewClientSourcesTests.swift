@@ -9,8 +9,6 @@ import Testing
 @Suite("BrewClient, sources", .timeLimit(.minutes(1)))
 struct BrewClientSourcesTests {
 
-    /// Without the variable, brew asks the GitHub API about each third-party source on its default address.
-    /// It comes on top of the usual variables.
     @Test func tapsReadWithoutTheGitHubAPI() async throws {
         let seen = FileManager.default.temporaryDirectory.appending(path: "fake-brew-env-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: seen) }

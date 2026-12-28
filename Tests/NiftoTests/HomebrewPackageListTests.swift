@@ -7,8 +7,6 @@ import Testing
 
 @testable import Nifto
 
-/// The single Homebrew screen: what the list shows, in which order, and what uninstalling
-/// and cleaning up actually run.
 @MainActor
 @Suite("Homebrew package list", .serialized, .timeLimit(.minutes(1)))
 struct HomebrewPackageListTests {
@@ -43,7 +41,6 @@ struct HomebrewPackageListTests {
 
     // MARK: The list
 
-    /// What needs attention comes first: updates, then what the user installed, then dependencies.
     @Test func rowsAreSortedByState() async throws {
         let brew = try FakeBrew(Self.script)
         let module = await loadedModule(brew)
@@ -65,8 +62,6 @@ struct HomebrewPackageListTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// One list, not two pages: a search shows the matching installed packages and, after
-    /// them, what is not installed yet. Installed packages found by brew appear only once.
     @Test func aSearchMergesInstalledAndNotInstalledPackages() async throws {
         let brew = try FakeBrew(Self.script)
         let module = await loadedModule(brew)
@@ -81,8 +76,6 @@ struct HomebrewPackageListTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// Results belong to their query: while the user types on, old results must not show
-    /// under the new query.
     @Test func resultsOfAnotherQueryAreNotShown() async throws {
         let brew = try FakeBrew(Self.script)
         let module = await loadedModule(brew)
@@ -106,9 +99,7 @@ struct HomebrewPackageListTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// brew ignores spaces and most punctuation ("async io" finds "Async I/O"): an installed
-    /// package brew finds shows even when the text match on the spot misses it. Before, it was
-    /// left out of the installed rows and dropped from the results as installed: not shown at all.
+    /// brew ignores spaces and most punctuation: "async io" finds "Async I/O".
     @Test func anInstalledPackageBrewFindsShowsEvenWhenTheTextDiffers() async throws {
         let brew = try FakeBrew(Self.script)
         let module = await loadedModule(brew)
@@ -122,7 +113,6 @@ struct HomebrewPackageListTests {
 
     // MARK: Uninstalling
 
-    /// Before asking, the plan names the installed packages that need the selection.
     @Test func thePlanNamesThePackagesThatNeedTheSelection() async throws {
         let brew = try FakeBrew(Self.script)
         let module = await loadedModule(brew)
@@ -137,13 +127,10 @@ struct HomebrewPackageListTests {
         #expect(plan.unchecked.isEmpty)
         #expect(plan.checkedSafe.map(\.package.name) == ["jq"])
         #expect(plan.safetyClaim == .allChecked)
-        // Nothing removed yet: only reads so far.
         #expect(!brew.calls.contains { $0.hasPrefix("uninstall") })
         withExtendedLifetime(brew) {}
     }
 
-    /// "Keep libuv": only the packages nothing needs are removed, and brew's own safety
-    /// check stays on.
     @Test func keepingTheNeededPackageRemovesOnlyTheOthers() async throws {
         let brew = try FakeBrew(Self.script)
         let module = await loadedModule(brew)
@@ -158,7 +145,6 @@ struct HomebrewPackageListTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// "Uninstall All": the user saw what could break and chose to go on.
     @Test func uninstallingAllOverridesTheDependencyCheck() async throws {
         let brew = try FakeBrew(Self.script)
         let module = await loadedModule(brew)
@@ -174,9 +160,6 @@ struct HomebrewPackageListTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// "Uninstall All" forces only the packages the user saw at risk. One whose check failed
-    /// was shown as safe: it goes without the override, so brew still refuses it if others
-    /// need it.
     @Test func uninstallingAllNeverForcesAnUncheckedPackage() async throws {
         let script = Self.script.replacingOccurrences(
             of: "uses) if [ \"$3 $4\" = \"--formula libuv\" ]; then echo 'node'; fi ;;",
@@ -190,7 +173,6 @@ struct HomebrewPackageListTests {
         module.prepareUninstall(["formula:libuv", "formula:wget"])
         await module.waitUntilIdle()
         #expect(module.uninstallPlan?.safe.map(\.package.name) == ["wget"])
-        // The confirmation says the check failed, rather than "nothing else needs it".
         #expect(module.uninstallPlan?.unchecked.map(\.package.name) == ["wget"])
         #expect(module.uninstallPlan?.checkedSafe.isEmpty == true)
         #expect(module.uninstallPlan?.safetyClaim == .noneChecked)
@@ -204,7 +186,6 @@ struct HomebrewPackageListTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// A package needed only by another selected package is not at risk: both go.
     @Test func aDependentInTheSelectionDoesNotCount() {
         let libuv = Self.package("libuv")
         let node = Self.package("node")
@@ -254,7 +235,6 @@ struct HomebrewPackageListTests {
             ])
     }
 
-    /// The space freed is announced only when every package could be measured.
     @Test func theTotalSizeIsUnknownIfOneSizeIs() {
         let plan = UninstallPlan(
             items: [.init(package: Self.package("a"), size: 10), .init(package: Self.package("b"), size: nil)],
@@ -265,8 +245,6 @@ struct HomebrewPackageListTests {
 
     // MARK: Cleaning up
 
-    /// One "Clean Up": old versions and cache, then the unused dependencies the analysis listed,
-    /// by name, not whatever `brew autoremove` would find by then.
     @Test func cleanupAlsoRemovesTheUnusedDependenciesItListed() async throws {
         let brew = try FakeBrew(Self.script)
         let module = await loadedModule(brew)
@@ -303,8 +281,6 @@ struct HomebrewPackageListTests {
         esac
         """#
 
-    /// brew skips a pinned package: it is not an update, but the version it skips stays known,
-    /// for the details to say what the pin holds back.
     @Test func aPinnedPackageKeepsTheVersionItSkips() async throws {
         let brew = try FakeBrew(Self.pinnedScript)
         let module = await loadedModule(brew)
@@ -318,8 +294,6 @@ struct HomebrewPackageListTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// A mixed selection offers both: Pin for the packages that are not pinned, Unpin for those
-    /// that are. A package that is not installed cannot be pinned.
     @Test func pinAndUnpinEachCountTheirOwnPackages() async throws {
         let brew = try FakeBrew(Self.pinnedScript)
         let module = await loadedModule(brew)
@@ -354,8 +328,6 @@ struct HomebrewPackageListTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// In the Updates filter, a selected package that stops being an update (pinned, upgraded)
-    /// stays in view while it is selected, so its details do not vanish under the user.
     @Test func theUpdatesFilterKeepsTheRowsItIsAskedToKeep() async throws {
         let brew = try FakeBrew(Self.pinnedScript)
         let module = await loadedModule(brew)
@@ -363,13 +335,11 @@ struct HomebrewPackageListTests {
         #expect(module.rows(query: "", filter: .updates).isEmpty)
         let kept = module.rows(query: "", filter: .updates, keeping: ["formula:wget"])
         #expect(kept.map(\.package.name) == ["wget"])
-        // Only an installed package can be kept: an uninstalled one leaves the list.
         #expect(module.keptInView(["formula:wget", "formula:gone"], shown: []) == ["formula:wget"])
         #expect(module.keptInView(["formula:wget"], shown: ["formula:wget"]).isEmpty)
         withExtendedLifetime(brew) {}
     }
 
-    /// brew takes one kind per command: formulae and casks pinned together make two calls.
     @Test func pinningFormulaeAndCasksRunsOneCommandPerKind() async throws {
         let brew = try FakeBrew(Self.pinnedScript)
         let module = await loadedModule(brew)
@@ -385,7 +355,6 @@ struct HomebrewPackageListTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// When some checks failed, only the packages that were checked are called safe.
     @Test func onlyCheckedPackagesAreCalledSafe() {
         let jq = UninstallPlan.Item(package: Self.package("jq"), size: nil)
         let wget = UninstallPlan.Item(package: Self.package("wget"), size: nil)
@@ -395,8 +364,6 @@ struct HomebrewPackageListTests {
         #expect(plan.unchecked.map(\.package.name) == ["wget"])
     }
 
-    /// ↓ goes from the Homebrew line to Sources, then to the first package, and ↑ comes back;
-    /// anywhere else the list moves by itself.
     @Test func theArrowKeysCrossTheFixedLines() {
         let first = Self.package("a").id
         let second = Self.package("b").id
@@ -406,7 +373,6 @@ struct HomebrewPackageListTests {
         #expect(HomebrewItem.lineAbove([.package(first)], firstShown: first) == .sources)
         #expect(HomebrewItem.lineAbove([.sources], firstShown: first) == .overview)
 
-        // No package shown.
         #expect(HomebrewItem.lineBelow([.overview], firstShown: nil) == .sources)
         #expect(HomebrewItem.lineBelow([.sources], firstShown: nil) == nil)
         #expect(HomebrewItem.lineAbove([.sources], firstShown: nil) == .overview)

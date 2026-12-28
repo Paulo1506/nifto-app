@@ -14,7 +14,6 @@ struct TemporaryDefaultsTests {
         return Set(names.filter { $0.hasPrefix("nifto-tests-") })
     }
 
-    /// Tests used to leave one `nifto-tests-<UUID>.plist` in ~/Library/Preferences per run.
     @Test func keepsValuesAndLeavesNothingBehind() throws {
         let before = preferencesFiles
         let directory: URL

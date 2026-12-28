@@ -7,17 +7,14 @@ import Testing
 
 @testable import Nifto
 
-/// Stands in for macOS: records what the centre asks, and presses keys on demand.
 final class FakeHotKeys: HotKeyRegistering {
     enum Call: Equatable {
         case register(KeyCombo, id: UInt32)
         case unregister(id: UInt32)
     }
 
-    /// What the next registrations answer.
     var accepts = true
     private(set) var calls: [Call] = []
-    /// The keys registered now, by id.
     private(set) var registered: [UInt32: KeyCombo] = [:]
     private(set) var startCount = 0
     private var pressed: ((UInt32) -> Void)?
@@ -38,7 +35,6 @@ final class FakeHotKeys: HotKeyRegistering {
         self.pressed = pressed
     }
 
-    /// The id `combo` is registered under, or `nil`.
     func id(of combo: KeyCombo) -> UInt32? {
         registered.first { $0.value == combo }?.key
     }
@@ -64,7 +60,6 @@ struct HotKeyCenterTests {
         center = HotKeyCenter(registrar: hotKeys)
     }
 
-    /// Counts the calls of an action.
     private final class Counter {
         private(set) var calls = 0
         func add() { calls += 1 }
@@ -141,7 +136,6 @@ struct HotKeyCenterTests {
         #expect(center.combos == [ownerB: right])
     }
 
-    /// The registry calls it for every module that is off, each time a module list is shown.
     @Test func unregisterAllWithoutKeysRedrawsNothing() {
         center.set(left, for: ownerB) {}
         let changed = Mutex(false)
@@ -248,7 +242,6 @@ struct HotKeyCenterTests {
         #expect(Array(hotKeys.registered.values) == [left])
     }
 
-    /// Several owners wait for the same combination: the oldest gets it, never one picked at random.
     @Test func freedComboGoesToTheOldestWaitingOwner() {
         let waiting = (0..<100).map { ShortcutOwner(moduleID: "b", actionID: "\($0)", name: "Waiting") }
         center.set(left, for: ownerA) {}
