@@ -3,24 +3,18 @@
 import CoreGraphics
 import Foundation
 
-/// One thing to do to apply a layout. `saved` is an index in `SavedLayout.windows`.
 public enum ApplyStep: Equatable {
-    /// These windows have no place yet: the plan is made again once the app is open.
     case openApp(bundleID: String, saved: [Int])
-    /// `live` is the `id` of a `LiveWindow`.
     case place(saved: Int, live: Int, frame: CGRect)
     case skip(saved: Int, reason: MissReason)
 }
 
-/// Why a window of a layout was not placed.
 public enum MissReason: Equatable, Sendable {
     case appClosed, appNotFound, windowNotFound, appNotAnswering, noPermission, fullScreen
 }
 
-/// What applying a layout did.
 public struct ApplyReport: Equatable, Sendable {
     public struct Miss: Equatable, Sendable {
-        /// The name of the window's app.
         public let name: String
         public let reason: MissReason
 
@@ -41,17 +35,9 @@ public struct ApplyReport: Equatable, Sendable {
     public var allPlaced: Bool { missed.isEmpty }
 }
 
-/// Decides what to do to put the windows of a layout back, without doing it.
 public enum ApplyPlan {
 
-    /// The steps, in order: the apps to open, then the windows from back to front, so that the front
-    /// one is handled last. Each window of the layout is in exactly one step.
-    ///
-    /// - Parameters:
-    ///   - running: the bundle identifiers of the apps running now.
-    ///   - installed: the bundle identifiers of the layout's apps that are on this Mac.
-    ///   - windows: the open windows, from front to back.
-    ///   - screens: the screens, starting with the one with the menu bar.
+    /// `windows` go from front to back, and the screen with the menu bar is the first of `screens`.
     public static func steps(
         for layout: SavedLayout, running: Set<String>, installed: Set<String>, windows: [LiveWindow],
         screens: [LiveScreen]
@@ -78,7 +64,6 @@ public enum ApplyPlan {
         return toOpen.map { .openApp(bundleID: $0.bundleID, saved: $0.saved) } + steps
     }
 
-    /// The step of a window whose app is running.
     private static func step(
         for window: SavedWindow, at index: Int, live: LiveWindow?, screens: [LiveScreen]
     ) -> ApplyStep {

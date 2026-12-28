@@ -3,7 +3,6 @@
 import Foundation
 import Synchronization
 
-/// The outcome of a finished command.
 public struct CommandResult: Sendable {
     public let exitCode: Int32
     public let standardOutput: String
@@ -12,25 +11,12 @@ public struct CommandResult: Sendable {
     public var succeeded: Bool { exitCode == 0 }
 }
 
-/// Runs an executable directly (no shell), collects its output and optionally
-/// streams it live.
-///
-/// - Completion waits for the process to exit **and** both pipes to reach end-of-file,
-///   so no output is lost. If a child process keeps a pipe open after the command exits,
-///   completion happens anyway after `pipeGracePeriod`.
-/// - Cancelling the calling task stops the command like Ctrl+C in Terminal, then throws
-///   `CancellationError`: see `stop(_:after:)`.
 public enum CommandRunner {
 
-    /// How long to wait for the pipes to close once the process has exited.
     public static let pipeGracePeriod: DispatchTimeInterval = .seconds(2)
 
-    /// - Parameters:
-    ///   - interruptGracePeriod: how long a cancelled command has to stop cleanly before it
-    ///     is terminated. Long, so that brew can finish its own cleanup (relinking the old
-    ///     version, removing a half-installed one): a terminate would cut it short.
-    ///   - onOutput: called with each decoded chunk of stdout and stderr as it arrives, on a
-    ///     background thread. Pass `nil` to only collect the output.
+    /// `interruptGracePeriod` is long: brew then puts the old version back (`install.rb:690-697`, Homebrew 7.0.21), or
+    /// removes a half-installed one (`formula_installer.rb:613-614`), and a terminate would cut it short.
     public static func run(
         executable: URL,
         arguments: [String],
@@ -52,7 +38,7 @@ public enum CommandRunner {
             try await withCheckedThrowingContinuation { continuation in
                 completion.setContinuation(continuation)
 
-                // Three events must happen: stdout EOF, stderr EOF, process exit.
+                // The pipes too, not only the exit: the end of the output may still be in them.
                 let group = DispatchGroup()
                 group.enter()
                 group.enter()
@@ -63,7 +49,6 @@ public enum CommandRunner {
 
                 process.terminationHandler = { finished in
                     let exitCode = finished.terminationStatus
-                    // Called from the group or the grace timer; `Completion` keeps only the first.
                     let deliver: @Sendable () -> Void = {
                         completion.resume(
                             with: .success(
@@ -101,16 +86,10 @@ public enum CommandRunner {
         return result
     }
 
-    /// Interrupts the command (SIGINT, as Ctrl+C does), then terminates it (SIGTERM) if it
-    /// is still running after `gracePeriod`. brew catches the interrupt to clean up: it
-    /// relinks the old version of a formula, removes a half-installed one.
-    ///
-    /// `Process` starts the command in its own process group, and `interrupt()` and
-    /// `terminate()` signal that whole group (tested, as Apple does not document it:
-    /// `cancellationStopsTheChildrenToo`). brew runs curl, git and tar in groups of their own
-    /// and passes the interrupt on to them itself; the terminate does not reach them.
     private static func stop(_ process: Process, after gracePeriod: DispatchTimeInterval) {
         guard process.isRunning else { return }
+        // Signals the whole process group (tried): `kill` on the pid would miss the children. Not those brew starts in
+        // groups of their own (`system_command.rb:459-461`, Homebrew 7.0.21): it passes them the interrupt itself.
         process.interrupt()
         DispatchQueue.global().asyncAfter(deadline: .now() + gracePeriod) {
             if process.isRunning { process.terminate() }
@@ -131,7 +110,6 @@ public enum CommandRunner {
         return process
     }
 
-    /// Feeds `pipe` into `collector` as data arrives; leaves `group` at end-of-file.
     private static func read(_ pipe: Pipe, into collector: StreamCollector, leaving group: DispatchGroup) {
         pipe.fileHandleForReading.readabilityHandler = { handle in
             let data = handle.availableData
@@ -150,8 +128,6 @@ public enum CommandRunner {
     }
 }
 
-/// Collects one stream's bytes and forwards decoded text.
-/// Thread-safe: its mutable state lives in a `Mutex`.
 private final class StreamCollector: Sendable {
     private struct State {
         var data = Data()
@@ -183,8 +159,6 @@ private final class StreamCollector: Sendable {
     }
 }
 
-/// Resumes a continuation exactly once, whichever event comes first.
-/// Thread-safe: its mutable state lives in a `Mutex`.
 private final class Completion: Sendable {
     private struct State {
         var continuation: CheckedContinuation<CommandResult, any Error>?

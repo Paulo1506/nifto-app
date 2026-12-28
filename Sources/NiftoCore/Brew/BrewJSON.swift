@@ -2,11 +2,9 @@
 
 import Foundation
 
-/// brew's JSON outputs (`--json=v2`): the shapes Nifto reads, and the models made from them.
 extension BrewParser {
 
     public enum ParseError: Error, Equatable, CustomStringConvertible {
-        /// `details` names what did not match, to diagnose a change in brew's JSON.
         case invalidJSON(details: String)
 
         public var description: String {
@@ -18,8 +16,6 @@ extension BrewParser {
 
     // MARK: Installed packages
 
-    /// Parses `brew info --json=v2`, for installed packages (`--installed`) or named ones
-    /// (search results, not installed: their installed version is "?").
     public static func installedPackages(from data: Data) throws -> [BrewPackage] {
         let dto = try decode(InfoDTO.self, from: data)
         return (dto.formulae.map(\.package) + dto.casks.map(\.package)).sorted {
@@ -27,8 +23,7 @@ extension BrewParser {
         }
     }
 
-    /// Keeps only http(s) links: a homepage written by a third-party tap must not open
-    /// a local file or another app through its URL scheme.
+    /// Only http(s): a homepage written by a third-party tap must not open a local file or another app.
     private static func webURL(_ string: String?) -> URL? {
         guard let string, let url = URL(string: string), let scheme = url.scheme?.lowercased(),
             scheme == "https" || scheme == "http", url.host() != nil
@@ -38,7 +33,6 @@ extension BrewParser {
 
     // MARK: Outdated packages
 
-    /// Parses `brew outdated --json=v2`.
     public static func outdatedPackages(from data: Data) throws -> [BrewOutdatedPackage] {
         let dto = try decode(OutdatedDTO.self, from: data)
         let formulae = dto.formulae.map { $0.outdatedPackage(kind: .formula) }
@@ -50,8 +44,6 @@ extension BrewParser {
 
     // MARK: Services
 
-    /// Parses `brew services info --all --json`: one entry per installed formula that has a
-    /// service. `working_dir` and `command` are not kept (the first holds the user's home path).
     public static func services(from data: Data) throws -> [BrewService] {
         try decode([ServiceDTO].self, from: data).map(\.service)
     }
@@ -92,11 +84,9 @@ extension BrewParser {
         struct Installed: Decodable {
             let version: String
             let installedOnRequest: Bool?
-            /// Seconds since 1970.
             let time: Lenient<Double>?
             let runtimeDependencies: Lenient<[RuntimeDependencyDTO]>?
 
-            /// What this install needs directly; brew also lists the dependencies of those.
             var directDependencies: [String]? {
                 runtimeDependencies?.value?.filter { $0.declaredDirectly ?? true }.map(\.fullName)
             }
@@ -113,8 +103,6 @@ extension BrewParser {
         let installed: [Installed]
         let pinned: Bool?
 
-        /// The formula as the list shows it, from its last install: none means not installed
-        /// (version "?"), and an install brew does not mark counts as requested by the user.
         var package: BrewPackage {
             let lastInstall = installed.last
             return BrewPackage(
@@ -150,14 +138,11 @@ extension BrewParser {
         let caveats: Lenient<String>?
         let autoUpdates: Lenient<Bool>?
         let bundleShortVersion: Lenient<String>?
-        /// Seconds since 1970.
         let installedTime: Lenient<Double>?
         let oldTokens: Lenient<[String]>?
         let dependsOn: Lenient<DependsOnDTO>?
         let artifacts: [ArtifactDTO]?
 
-        /// The cask as the list shows it: named after its app, its installed version or else the
-        /// one brew would install.
         var package: BrewPackage {
             BrewPackage(
                 kind: .cask,
@@ -182,14 +167,12 @@ extension BrewParser {
         }
     }
 
-    /// One entry of an install's `runtime_dependencies`.
     private struct RuntimeDependencyDTO: Decodable {
         let fullName: String
         let declaredDirectly: Bool?
     }
 
-    /// A detail field read leniently: a value of an unexpected type becomes `nil` instead of
-    /// failing the whole list. Only for fields the list can do without (the details').
+    /// For the fields the list can do without: a value of an unexpected type becomes `nil` instead of failing the list.
     private struct Lenient<Value: Decodable>: Decodable {
         let value: Value?
         init(from decoder: any Decoder) throws {
@@ -197,19 +180,15 @@ extension BrewParser {
         }
     }
 
-    /// A cask's `depends_on`: only the formulae matter here (`macos`, `arch`… are ignored).
     private struct DependsOnDTO: Decodable {
         let formula: [String]?
     }
 
-    /// One entry of a cask's `artifacts`. Only apps matter here; the other kinds
-    /// (binaries, uninstall steps…) have other shapes and are ignored, never an error.
     private struct ArtifactDTO: Decodable {
         let appPaths: [String]
 
         private enum CodingKeys: String, CodingKey { case app, target }
 
-        /// A list entry that may be a name or an object: keeps the names only.
         private struct Name: Decodable {
             let value: String?
             init(from decoder: any Decoder) throws {
@@ -225,7 +204,6 @@ extension BrewParser {
                 return
             }
             let names = apps.compactMap(\.value)
-            // brew states where a single app goes; otherwise apps land in /Applications.
             if names.count == 1, let target = try? container.decode(String.self, forKey: .target) {
                 appPaths = [target]
             } else {
@@ -234,9 +212,7 @@ extension BrewParser {
         }
     }
 
-    /// One entry of `brew services info --json` (`services/formula_wrapper.rb`, `to_hash`).
-    /// Only `name` and `status` are required: the others may be missing for a service whose
-    /// formula gives no command.
+    /// `working_dir` is not read: it holds the user's home path.
     private struct ServiceDTO: Decodable {
         let name: String
         let status: String
@@ -263,8 +239,8 @@ extension BrewParser {
         }
 
         private var shownStatus: BrewService.Status {
-            // A service started with sudo belongs to root (`owner`): its state is read in the
-            // user's launchd domains only, without sudo.
+            // Started with sudo: without sudo, brew only looks in the user's launchd domains, so its `status` is not
+            // the real one (Homebrew 7.0.21).
             if user?.value == "root" { return .administrator }
             switch status {
             case "started": return .running(pid: pid?.value ?? 0)
@@ -276,7 +252,6 @@ extension BrewParser {
         }
     }
 
-    /// Formulae and casks have the same fields here.
     private struct OutdatedDTO: Decodable {
         struct Package: Decodable {
             let name: String

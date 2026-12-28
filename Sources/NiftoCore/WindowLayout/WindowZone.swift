@@ -3,12 +3,10 @@
 import CoreGraphics
 import Foundation
 
-/// Where a window can be placed on its screen. Thirds are columns.
 public enum WindowZone: CaseIterable, Sendable {
     case left, right, top, bottom, center, fill, topLeft, topRight, bottomLeft, bottomRight
     case firstThird, centerThird, lastThird, leftTwoThirds, rightTwoThirds
 
-    /// The part of the screen's width the zone takes, from 0 (left) to 1 (right).
     fileprivate var columns: ClosedRange<CGFloat> {
         switch self {
         case .top, .bottom, .center, .fill: 0...1
@@ -22,7 +20,6 @@ public enum WindowZone: CaseIterable, Sendable {
         }
     }
 
-    /// The part of the screen's height the zone takes, from 0 (top) to 1 (bottom).
     fileprivate var rows: ClosedRange<CGFloat> {
         switch self {
         case .top, .topLeft, .topRight: 0...0.5
@@ -33,14 +30,10 @@ public enum WindowZone: CaseIterable, Sendable {
     }
 }
 
-/// Computes the frame a window takes in a zone.
-///
-/// Every frame in this folder is in the space accessibility uses: origin at the top-left corner of
-/// the screen with the menu bar, y growing down. AppKit's screen frames must be converted first.
+/// Every frame here has its origin at the top-left corner of the screen with the menu bar, y growing down: AppKit's
+/// must be converted first.
 public enum ZoneFrame {
 
-    /// The frame of `zone` in `visible`, the part of a screen without the menu bar and the Dock.
-    /// `windowSize` is used by `.center` only: the window keeps its size, unless it is too large.
     public static func compute(
         _ zone: WindowZone, in visible: CGRect, margin: CGFloat, windowSize: CGSize
     ) -> CGRect {
@@ -59,13 +52,12 @@ public enum ZoneFrame {
             width: width, height: height)
     }
 
-    /// The two edges of a zone along one axis, margins taken off: a full margin at the edge of the
-    /// screen, half of one next to another zone, which takes the other half.
     private static func edges(
         of share: ClosedRange<CGFloat>, from origin: CGFloat, length: CGFloat, margin: CGFloat
     ) -> (min: CGFloat, max: CGFloat) {
         let start = origin + length * share.lowerBound
         let end = origin + length * share.upperBound
+        // Half a margin next to another zone, which takes the other half.
         let leading = share.lowerBound == 0 ? margin : margin / 2
         let trailing = share.upperBound == 1 ? margin : margin / 2
         // A large margin on a small screen shrinks, so the zone keeps a quarter of its length.

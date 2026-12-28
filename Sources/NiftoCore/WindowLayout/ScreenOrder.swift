@@ -3,20 +3,16 @@
 import CoreGraphics
 import Foundation
 
-/// The order the user moves a window through the screens: left to right, then top to bottom.
 public enum ScreenOrder {
 
-    /// The indexes of `frames`, in order.
     static func sorted(_ frames: [CGRect]) -> [Int] {
         frames.indices.sorted { (frames[$0].minX, frames[$0].minY) < (frames[$1].minX, frames[$1].minY) }
     }
 
-    /// The screen after `index`, the first one after the last; `nil` with a single screen.
     public static func next(after index: Int, in frames: [CGRect]) -> Int? {
         neighbor(of: index, offset: 1, in: frames)
     }
 
-    /// The screen before `index`, the last one before the first; `nil` with a single screen.
     public static func previous(before index: Int, in frames: [CGRect]) -> Int? {
         neighbor(of: index, offset: -1, in: frames)
     }
@@ -29,11 +25,8 @@ public enum ScreenOrder {
     }
 }
 
-/// Finds the screen a window belongs to.
 public enum ScreenPick {
 
-    /// The index of the screen holding most of the window's area; on equal shares, the first in
-    /// `ScreenOrder`. `nil` when no screen overlaps the window.
     public static func holdingMost(of window: CGRect, screens: [CGRect]) -> Int? {
         var best: (index: Int, area: CGFloat)?
         for index in ScreenOrder.sorted(screens) {
@@ -45,10 +38,8 @@ public enum ScreenPick {
     }
 }
 
-/// Moves a window from one screen to another.
 public enum ScreenMove {
 
-    /// The frame that takes the same fractions of `to` as `window` takes of `from`, in whole points.
     public static func relative(_ window: CGRect, from: CGRect, to: CGRect) -> CGRect {
         let scaleX = to.width / from.width
         let scaleY = to.height / from.height
@@ -60,11 +51,9 @@ public enum ScreenMove {
     }
 }
 
-/// Corrects the frame of a window that did not take the size it was given.
 public enum FrameFit {
 
-    /// Moves `actual` inside `visible`, keeping its size. On an axis where it is larger than
-    /// `visible`, it starts at the left or top edge, so the title bar stays in view.
+    /// On an axis where the window is too large, it starts at the left or top edge: the title bar stays in view.
     public static func keepInside(_ actual: CGRect, visible: CGRect) -> CGRect {
         CGRect(
             x: max(visible.minX, min(actual.minX, visible.maxX - actual.width)),

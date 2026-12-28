@@ -2,10 +2,7 @@
 
 import Foundation
 
-/// Checks user input before it is passed to brew as an argument.
-///
-/// Arguments are never run through a shell, but a value starting with "-"
-/// would still be read by brew as an option, so it is refused.
+/// No shell is used, but brew would still read a value that starts with "-" as an option (Homebrew 7.0.21).
 public enum BrewValidation {
 
     /// ASCII only: `CharacterSet.alphanumerics` would also accept "ü", "é", etc.
@@ -13,20 +10,19 @@ public enum BrewValidation {
         charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@+._/-"
     )
 
-    /// A package name, alone (`wget`) or with its tap (`user/tap/name`).
     public static func isValidPackageName(_ name: String) -> Bool {
         guard !name.isEmpty, name.count <= 200, !name.hasPrefix("-") else { return false }
-        // brew may read "./x", "../x", "x.rb" or "x.json" as a local file instead of a package name.
+        // brew may read "./x", "../x", "x.rb" or "x.json" as a local file instead of a package name
+        // (Homebrew 7.0.21).
         guard !name.hasPrefix("."), !name.contains(".."), !name.hasSuffix(".rb"), !name.hasSuffix(".json") else {
             return false
         }
-        // Exactly one or three non-empty parts: rules out paths such as "/opt/x".
+        // One or three parts: rules out paths such as "/opt/x".
         let parts = name.split(separator: "/", omittingEmptySubsequences: false)
         guard parts.count == 1 || parts.count == 3, parts.allSatisfy({ !$0.isEmpty }) else { return false }
         return name.unicodeScalars.allSatisfy(allowedNameCharacters.contains)
     }
 
-    /// A search query: package-name characters plus spaces, at least 2 characters.
     public static func isValidSearchQuery(_ query: String) -> Bool {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         guard trimmed.count >= 2, trimmed.count <= 100, !trimmed.hasPrefix("-") else { return false }
@@ -35,14 +31,9 @@ public enum BrewValidation {
     }
 }
 
-/// A known cause of failure, recognized from brew's error output,
-/// so the app can explain it instead of showing raw text only.
 public enum BrewFailureHint: Sendable, Equatable {
-    /// The package needs `sudo` (some casks); brew cannot ask for a password without a terminal.
     case needsAdministratorPassword
-    /// Other installed packages depend on it.
     case requiredByOtherPackages
-    /// No package with this name.
     case notFound
 
     public static func detect(in errorOutput: String) -> Self? {

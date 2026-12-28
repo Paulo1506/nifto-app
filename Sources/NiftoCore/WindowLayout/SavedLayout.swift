@@ -3,19 +3,16 @@
 import CoreGraphics
 import Foundation
 
-/// A window kept in a saved layout. Frames are in the space of `ZoneFrame`: origin at the top-left
-/// corner of the screen with the menu bar, y growing down.
+/// The origin of the frames is the top-left corner of the screen with the menu bar, y growing down.
 public struct SavedWindow: Codable, Equatable, Sendable {
     public let bundleID: String
-    /// The app's name when the layout was saved, so it can be shown even if the app is gone.
     public let appName: String
     public let title: String
     public let frame: CGRect
-    /// The screen the window was on, `nil` when macOS gave no identifier for it.
     public let screenUUID: String?
-    /// The part of that screen without the menu bar and the Dock, when the layout was saved.
+    /// Without the menu bar and the Dock.
     public let screenFrame: CGRect
-    /// 0 for the front window, then 1 for the one behind it, and so on.
+    /// 0 for the front window.
     public let order: Int
 
     public init(
@@ -32,12 +29,10 @@ public struct SavedWindow: Codable, Equatable, Sendable {
     }
 }
 
-/// Windows to put back in place together, under a name the user chose.
 public struct SavedLayout: Identifiable, Equatable, Sendable {
     public let id: UUID
     public var name: String
     public var windows: [SavedWindow]
-    /// Applying the layout opens its apps that are not running.
     public var opensClosedApps: Bool
     public var shortcut: KeyCombo?
 
@@ -53,7 +48,6 @@ public struct SavedLayout: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Written by hand for the version, and for the shortcut, stored as every shortcut is (`StoredShortcut`).
 extension SavedLayout: Codable {
     private static let currentVersion = 1
 
@@ -93,7 +87,6 @@ extension SavedLayout: Codable {
 }
 
 extension [SavedLayout] {
-    /// The order every list of layouts shows: by name, as the Finder sorts.
     public var sortedByName: [SavedLayout] {
         sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }

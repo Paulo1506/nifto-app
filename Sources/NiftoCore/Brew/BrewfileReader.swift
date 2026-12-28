@@ -4,10 +4,6 @@ import Foundation
 
 extension BrewClient {
 
-    /// Reads a Brewfile without running it, with the Ruby that Homebrew installs for itself.
-    ///
-    /// Throws a `BrewfileRefusal` for a file Nifto won't import, `BrewfileReadError` when that Ruby can't be used,
-    /// and a `BrewError` when `brew config` fails.
     public func readBrewfile(_ data: Data, host: BrewfileHost = .current) async throws -> BrewfileDocument {
         try BrewfileParser.check(data)
         let config = try await run(["config"]).standardOutput
@@ -18,8 +14,6 @@ extension BrewClient {
 
 extension BrewParser {
 
-    /// The path in the line "Homebrew Ruby: 4.0.10 => /opt/homebrew/…/bin/ruby" of `brew config`
-    /// (`system_config.rb:113`, Homebrew 7.0.22).
     static func homebrewRuby(fromConfig text: String) -> URL? {
         guard let line = text.split(whereSeparator: \.isNewline).first(where: { $0.hasPrefix("Homebrew Ruby: ") }),
             let arrow = line.firstRange(of: " => ")
@@ -28,7 +22,6 @@ extension BrewParser {
     }
 }
 
-/// Runs `BrewfileScript` on a Brewfile that `BrewfileParser.check(_:)` accepts.
 struct BrewfileReader {
     let ruby: URL
 

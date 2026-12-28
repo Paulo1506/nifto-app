@@ -2,10 +2,7 @@
 
 import Foundation
 
-/// Reads and writes the saved layouts in the settings.
-///
-/// Each layout is encoded on its own, so a damaged one, or one written by a later version of Nifto,
-/// does not hide the others. It stays in the settings as it is.
+/// Each layout is encoded on its own: a damaged one, or one written by a later version, does not hide the others.
 public struct SavedLayoutStore {
     private static let key = "window-layout.savedLayouts"
 
@@ -15,15 +12,13 @@ public struct SavedLayoutStore {
         self.defaults = defaults
     }
 
-    /// The layouts in the order they were saved, and how many items could not be read.
     public func load() -> (layouts: [SavedLayout], unreadable: Int) {
         let items = storedItems
         let layouts = items.compactMap(Self.layout)
         return (layouts, items.count - layouts.count)
     }
 
-    /// Replaces the readable layouts with `layouts`; the unreadable items go after them.
-    /// Writes nothing if a layout cannot be encoded (JSON has no infinite number, for a frame).
+    /// Keeps the unreadable items. Every layout is encoded first: if one cannot be, nothing is written.
     public func save(_ layouts: [SavedLayout]) throws {
         let encoder = JSONEncoder()
         let encoded: [Any] = try layouts.map { try encoder.encode($0) }

@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/// The action a shortcut belongs to.
 public struct ShortcutOwner: Hashable, Sendable {
     public let moduleID: String
     public let actionID: String
-    /// Shown to the user. Not part of equality: a renamed action is still the same owner.
+    /// Not part of equality: a renamed action is still the same owner.
     public let name: String
 
     public init(moduleID: String, actionID: String, name: String) {
@@ -23,10 +22,8 @@ public struct ShortcutOwner: Hashable, Sendable {
     }
 }
 
-/// Finds the shortcuts two actions would share.
 public enum ShortcutConflicts {
 
-    /// The other action holding `combo`, or `nil`. The shortcut `owner` already has is never a conflict.
     public static func owner(
         of combo: KeyCombo, recordingFor owner: ShortcutOwner, taken: [ShortcutOwner: KeyCombo]
     ) -> ShortcutOwner? {
