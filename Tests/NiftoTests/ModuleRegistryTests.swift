@@ -25,9 +25,13 @@ private final class FakeModule: NiftoModule {
     }
 
     var quitQuestion: QuitQuestion?
+    var onStop: () -> Void = {}
 
     func start() { isRunning = true }
-    func stop() { isRunning = false }
+    func stop() {
+        isRunning = false
+        onStop()
+    }
     func makeMainView() -> AnyView { AnyView(EmptyView()) }
     func makeSettingsView() -> AnyView? { nil }
 }
@@ -53,6 +57,12 @@ struct ModuleRegistryTests {
                 expected: .later
             ),
         ]
+    }
+
+    private func context(_ center: HotKeyCenter) -> ModuleContext {
+        ModuleContext(
+            navigation: AppNavigation(), hotKeys: center, keyNames: .fake(),
+            permissions: PermissionManager(readLive: { _ in nil }))
     }
 
     private final class Requirement {
@@ -132,12 +142,7 @@ struct ModuleRegistryTests {
     @Test func registryStopRemovesKeys() {
         let hotKeys = FakeHotKeys()
         let center = HotKeyCenter(registrar: hotKeys)
-        let registry = ModuleRegistry(
-            entries: entries,
-            context: ModuleContext(
-                navigation: AppNavigation(), hotKeys: center, keyNames: .fake(),
-                permissions: PermissionManager(readLive: { _ in nil })),
-            defaults: store.defaults)
+        let registry = ModuleRegistry(entries: entries, context: context(center), defaults: store.defaults)
         let owner = ShortcutOwner(moduleID: "a", actionID: "left", name: "Left")
         center.set(KeyCombo(keyCode: 123, modifiers: [.control, .option]), for: owner) {}
         #expect(hotKeys.registered.count == 1)
@@ -157,6 +162,22 @@ struct ModuleRegistryTests {
 
         await registry.stopForQuit()
         #expect(!module.isRunning)
+    }
+
+    @Test func quittingRemovesShortcuts() async throws {
+        let hotKeys = FakeHotKeys()
+        let center = HotKeyCenter(registrar: hotKeys)
+        let registry = ModuleRegistry(entries: entries, context: context(center), defaults: store.defaults)
+        let module = try #require(registry.module("a") as? FakeModule)
+        center.set(
+            KeyCombo(keyCode: 123, modifiers: [.control, .option]),
+            for: ShortcutOwner(moduleID: "a", actionID: "left", name: "Left")
+        ) {}
+        var registeredAtStop: Int?
+        module.onStop = { registeredAtStop = hotKeys.registered.count }
+
+        await registry.stopForQuit()
+        #expect(registeredAtStop == 0)
     }
 
     @Test func firstLaunchFollowsEachModulesDefault() throws {

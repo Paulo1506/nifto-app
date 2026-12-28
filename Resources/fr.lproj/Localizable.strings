@@ -393,6 +393,24 @@
 "Windows" = "Fenêtres";
 "Quick Layouts" = "Dispositions rapides";
 "Saved Layouts" = "Dispositions enregistrées";
+"Left" = "À gauche";
+"Right" = "À droite";
+"Top" = "En haut";
+"Bottom" = "En bas";
+"Center" = "Centrer";
+"Fill" = "Remplir";
+"Top Left" = "En haut à gauche";
+"Top Right" = "En haut à droite";
+"Bottom Left" = "En bas à gauche";
+"Bottom Right" = "En bas à droite";
+"Previous Screen" = "Écran précédent";
+"Next Screen" = "Écran suivant";
+"First Third" = "Premier tiers";
+"Center Third" = "Tiers central";
+"Last Third" = "Dernier tiers";
+"Left Two Thirds" = "Deux tiers à gauche";
+"Right Two Thirds" = "Deux tiers à droite";
+"Restore" = "Restaurer";
 
 /* Shortcuts */
 "Space" = "Espace";

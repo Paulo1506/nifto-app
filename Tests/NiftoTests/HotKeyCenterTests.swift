@@ -220,6 +220,24 @@ struct HotKeyCenterTests {
             Array(hotKeys.calls.dropFirst(before)) == [.register(left, id: idA), .register(right, id: waitingID)])
     }
 
+    /// A recorder is open: closing it ends the pause.
+    @Test func nothingComesBackAfterShutDown() throws {
+        let presses = Counter()
+        center.set(left, for: ownerA, action: presses.add)
+        let id = try #require(hotKeys.id(of: left))
+        center.pause()
+
+        center.shutDown()
+        center.resume()
+        #expect(hotKeys.registered.isEmpty)
+        hotKeys.press(id)
+        #expect(presses.calls == 0)
+
+        center.set(right, for: ownerB) {}
+        #expect(hotKeys.registered.isEmpty)
+        #expect(center.combos == [ownerA: left, ownerB: right])
+    }
+
     @Test func setWhilePausedWaits() {
         center.set(left, for: ownerA) {}
         center.pause()
