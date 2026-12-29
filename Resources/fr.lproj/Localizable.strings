@@ -170,6 +170,17 @@
 "Updating Homebrew…" = "Mise à jour de Homebrew…";
 "Up to date as of %@ ago" = "À jour il y a %@";
 "Never updated" = "Jamais mis à jour";
+"Checking for updates…" = "Recherche de mises à jour…";
+"Stopping the check…" = "Arrêt de la vérification…";
+"Update failed %@ ago" = "Échec de la mise à jour il y a %@";
+"Details…" = "Détails…";
+"No connection" = "Pas de connexion";
+"Homebrew is busy" = "Homebrew est occupé";
+"Homebrew's folder is not writable" = "Le dossier de Homebrew n’est pas modifiable";
+"Homebrew's copy is incomplete (shallow clone)" = "La copie de Homebrew est incomplète (clone superficiel)";
+"Took too long" = "Trop long";
+"Other error" = "Autre erreur";
+"Works in Terminal? Add https_proxy to ~/.homebrew/brew.env." = "Ça marche dans Terminal ? Ajoutez https_proxy dans ~/.homebrew/brew.env.";
 "Update Homebrew" = "Mettre à jour Homebrew";
 "Updates Homebrew and its list of available versions, then looks for package updates" = "Met à jour Homebrew et sa liste des versions disponibles, puis cherche les mises à jour des paquets";
 "^[%lld package](inflect: true)" = "^[%lld paquet](inflect: true)";

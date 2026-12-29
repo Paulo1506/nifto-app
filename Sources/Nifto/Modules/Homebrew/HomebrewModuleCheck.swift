@@ -73,7 +73,7 @@ extension HomebrewModule {
         let outcome = await session.runInBackground(.update, timeLimit: Self.checkTimeLimit)
         ProcessInfo.processInfo.endActivity(activity)
         // Read at once: true when the user joined the check. Their command then reloads everything by itself.
-        let isJoined = isUpdatingHomebrew
+        let isJoined = session.wasLastBackgroundJoined
         guard !Task.isCancelled else { return }
 
         guard let reads = await settle(outcome, before: before, settings: settings), !isJoined else { return }
@@ -122,8 +122,7 @@ extension HomebrewModule {
     /// After an exit code 0, only the date proves that the update worked.
     private func recordEnd(of result: CommandResult, before: Date?, after: Date?) -> Bool {
         guard let after, BrewFreshness.hasMoved(from: before, to: after, now: .now) else {
-            let lines = BrewCheckFailure.lastLines(of: result.standardOutput + result.standardError)
-            record(BrewCheckFailure(reason: .other, date: .now, lastLines: lines))
+            record(BrewCheckFailure(.other, output: result.standardOutput + result.standardError, date: .now))
             return false
         }
         Self.checkLogger.notice("Check succeeded")

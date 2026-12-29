@@ -32,7 +32,11 @@ final class HomebrewModule: NiftoModule {
     /// Installed packages brew leaves out of `installed`, because it refuses to load them.
     private(set) var hidden: [BrewHiddenPackage] = []
     var outdated: [BrewOutdatedPackage] { updates.packages }
-    var lastUpdate: Date?
+    private(set) var updateDate = HomebrewUpdateDate.notRead
+    var lastUpdate: Date? {
+        get { updateDate.date }
+        set { updateDate = newValue.map(HomebrewUpdateDate.known) ?? .never }
+    }
     private(set) var searchResults: SearchResults?
     /// The search asked for, which may still run while `searchResults` shows an older one.
     private var searchRequest: SearchRequest?
@@ -71,7 +75,7 @@ final class HomebrewModule: NiftoModule {
     @ObservationIgnored let checkConditions: AutomaticCheckConditions
     /// When this module started, with Nifto or later: the first check leaves it time to read the packages.
     @ObservationIgnored let launchedAt: Date
-    @ObservationIgnored var checkRecord: AutomaticCheckRecord
+    var checkRecord: AutomaticCheckRecord
     @ObservationIgnored var checkPostponedAt: Date?
 
     /// brew was found before this runs. Were it removed in between, its commands would fail with a clear error.
@@ -234,6 +238,7 @@ final class HomebrewModule: NiftoModule {
             guard await gate(write) else { break }
             let outcome = await session.run(write)
             last = outcome
+            if write == .update, case .failed(let failure) = outcome { checkRecord.keep(failure) }
             if outcome.didRun {
                 changed.formUnion(write.changes)
                 if write.action.isSourceChange { sourcesChanged = true }
@@ -385,7 +390,8 @@ extension HomebrewModule {
         guard !isUpdatingHomebrew else { return }
         isUpdatingHomebrew = true
         defer { isUpdatingHomebrew = false }
-        await perform([.update])
+        guard case .succeeded = await perform([.update]) else { return }
+        if checkRecord.lastFailure?.isRepaired(by: lastUpdate, now: .now) == true { checkRecord.clearFailure() }
     }
 
     private func performSearch(_ request: SearchRequest, reusing matches: BrewSearchMatches?) async {

@@ -164,8 +164,8 @@ struct AutomaticCheckRecord {
     /// `date`: the catalogue's, the same as the one the schedule compares it with.
     mutating func recordSuccess(at date: Date) {
         defaults.set(date, forKey: Key.lastAttempt)
-        defaults.removeObject(forKey: Key.lastFailure)
         defaults.removeObject(forKey: Key.lastWasBusy)
+        clearFailure()
         resetFailureCount()
     }
 
@@ -175,9 +175,18 @@ struct AutomaticCheckRecord {
 
     mutating func record(_ failure: BrewCheckFailure) {
         defaults.set(failure.date, forKey: Key.lastAttempt)
-        defaults.set(try? JSONEncoder().encode(failure), forKey: Key.lastFailure)
         let isBusy = failure.reason == .busyElsewhere
         defaults.set(isBusy, forKey: Key.lastWasBusy)
-        if !isBusy { defaults.set(failureCount + 1, forKey: Key.failureCount) }
+        guard !isBusy else { return }
+        defaults.set(failureCount + 1, forKey: Key.failureCount)
+        keep(failure)
+    }
+
+    mutating func keep(_ failure: BrewCheckFailure) {
+        defaults.set(try? JSONEncoder().encode(failure), forKey: Key.lastFailure)
+    }
+
+    mutating func clearFailure() {
+        defaults.removeObject(forKey: Key.lastFailure)
     }
 }

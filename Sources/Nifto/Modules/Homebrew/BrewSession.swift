@@ -12,7 +12,7 @@ final class BrewSession {
 
     enum Outcome {
         case succeeded(CommandResult)
-        case failed
+        case failed(BrewCheckFailure)
         case cancelled
         case refused
 
@@ -58,11 +58,13 @@ final class BrewSession {
     /// which still reloads what the command may have changed.
     @ObservationIgnored private var current: Task<CommandResult, any Error>?
     @ObservationIgnored private lazy var outputCoalescer = OutputCoalescer { [weak self] text in
-        self?.output.append(text)
+        self?.receive(text)
     }
+    @ObservationIgnored private var commandLog = OutputLog()
 
     private var background: BackgroundRun?
     @ObservationIgnored private var backgroundLog = OutputLog()
+    @ObservationIgnored private(set) var wasLastBackgroundJoined = false
 
     private static let logger = Logger(subsystem: "io.github.paulo1506.nifto", category: "homebrew")
     private static let backgroundLogger = Logger(subsystem: "io.github.paulo1506.nifto", category: "homebrew.check")
@@ -82,36 +84,44 @@ final class BrewSession {
         let command = write.commandLine
         errorMessage = nil
         output.append("\n$ \(command)\n")
+        commandLog.clear()
 
         let task = joinBackground(write) ?? start(write)
         current = task
         state = .running(write)
         Self.busyInstallations.insert(client.executable)
         defer {
-            outputCoalescer.flush()
-            // A joined command: its last lines are in the panel before the caller goes on, whichever task wakes first.
-            background?.coalescer.flush()
             current = nil
             state = .idle
-            // `task.value` returns once brew has ended, cancelled or not. A joined command has two callers: the last
+            // `task.result` returns once brew has ended, cancelled or not. A joined command has two callers: the last
             // one to end frees brew.
             if background == nil { Self.busyInstallations.remove(client.executable) }
         }
 
-        do {
-            // Cancelling the caller (the module turned off) stops brew too.
-            let result = try await withTaskCancellationHandler {
-                try await task.value
-            } onCancel: {
-                task.cancel()
-            }
-            return .succeeded(result)
-        } catch is CancellationError {
-            return .cancelled
-        } catch {
-            report(error)
-            return .failed
+        // Cancelling the caller (the module turned off) stops brew too.
+        let result = await withTaskCancellationHandler {
+            await task.result
+        } onCancel: {
+            task.cancel()
         }
+        outputCoalescer.flush()
+        // A joined command: its last lines are in the panel before the caller goes on, whichever task wakes first.
+        background?.coalescer.flush()
+
+        switch result {
+        case .success(let result):
+            return .succeeded(result)
+        case .failure(is CancellationError):
+            return .cancelled
+        case .failure(let error):
+            report(error)
+            return .failed(BrewCheckFailure(output: commandLog.text, date: .now))
+        }
+    }
+
+    private func receive(_ text: String) {
+        output.append(text)
+        commandLog.append(text)
     }
 
     private func start(_ write: BrewWrite) -> Task<CommandResult, any Error> {
@@ -233,6 +243,7 @@ extension BrewSession {
         }
         defer {
             limit.cancel()
+            wasLastBackgroundJoined = background?.isJoined == true
             background = nil
             // A command of the user that waited for this one, or joined it, now holds brew.
             if !isRunning { Self.busyInstallations.remove(client.executable) }
@@ -267,6 +278,7 @@ extension BrewSession {
         }
         background.coalescer.flush()
         output.append(backgroundLog)
+        commandLog.append(backgroundLog)
         self.background?.isJoined = true
         return background.task
     }
@@ -275,18 +287,17 @@ extension BrewSession {
         // brew's text can hold paths and the user name: private in the system log.
         Self.backgroundLogger.info("\(text, privacy: .private)")
         backgroundLog.append(text)
-        if background?.isJoined == true { output.append(text) }
+        if background?.isJoined == true { receive(text) }
     }
 
     private func backgroundOutcome(of result: Result<CommandResult, any Error>) -> BackgroundOutcome {
-        let text = backgroundLog.text
-        let reason: BrewCheckFailure.Reason
+        let knownReason: BrewCheckFailure.Reason?
         switch result {
         case .success(let result):
             return .succeeded(result)
         case .failure(is CancellationError):
             switch background?.stopCause {
-            case .timeLimit: reason = .timedOut
+            case .timeLimit: knownReason = .timedOut
             case .userCommand: return .preempted
             case .request: return .stopped
             // A joined command, stopped by the user or with the module turned off.
@@ -294,8 +305,8 @@ extension BrewSession {
             }
         case .failure(let error):
             Self.backgroundLogger.error("\(String(describing: error), privacy: .private)")
-            reason = BrewCheckFailure.reason(in: text)
+            knownReason = nil
         }
-        return .failed(BrewCheckFailure(reason: reason, date: .now, lastLines: BrewCheckFailure.lastLines(of: text)))
+        return .failed(BrewCheckFailure(knownReason, output: backgroundLog.text, date: .now))
     }
 }

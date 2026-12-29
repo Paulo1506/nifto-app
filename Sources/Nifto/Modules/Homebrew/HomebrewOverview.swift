@@ -42,28 +42,6 @@ struct HomebrewOverviewRow: View {
     }
 }
 
-private struct HomebrewActivity: View {
-    let model: HomebrewModule
-
-    var body: some View {
-        if let command = model.session.runningCommand {
-            HStack(spacing: 6) {
-                ProgressView().controlSize(.mini)
-                Text(verbatim: command).monospaced().lineLimit(1).truncationMode(.middle)
-            }
-        } else if model.isUpdatingHomebrew {
-            HStack(spacing: 6) {
-                ProgressView().controlSize(.mini)
-                Text("Updating Homebrew…").lineLimit(1)
-            }
-        } else if let date = model.lastUpdate {
-            Text("Up to date as of \(date, style: .relative) ago").lineLimit(1)
-        } else {
-            Text("Never updated")
-        }
-    }
-}
-
 struct HomebrewOverview: View {
     let model: HomebrewModule
     let showServices: ([BrewService]) -> Void
@@ -100,7 +78,7 @@ private struct HomebrewStateSection: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("^[\(model.installed.count) package](inflect: true)")
-                    HomebrewActivity(model: model)
+                    HomebrewActivity(model: model, showsDetails: true)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
