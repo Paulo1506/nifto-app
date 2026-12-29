@@ -78,6 +78,27 @@ struct WindowPlacerTests {
         #expect(previous.frame.minX == -900)
     }
 
+    @Test(arguments: [
+        // Off the left of `main`: (600, 200, 1000, 600) would reach back to it.
+        (CGRect(x: -200, y: 100, width: 500, height: 300), CGRect(x: 1000, y: 200, width: 1000, height: 600)),
+        // Off the bottom: no other screen there, the place is kept.
+        (CGRect(x: 250, y: 600, width: 500, height: 300), CGRect(x: 1500, y: 1200, width: 1000, height: 600)),
+    ])
+    func aWindowOffItsScreenIsNeverPutAcrossTwo(_ start: CGRect, _ expected: CGRect) {
+        let access = FakeWindowAccess(frame: start)
+        #expect(placer(access, screens: [Self.main, Self.right]).moveFront(toNextScreen: true) == .placed)
+        #expect(access.frame == expected)
+    }
+
+    /// Only the part under the Dock is on the screen: the same place on the other one is out of it.
+    @Test func aWindowUnderTheDockStillChangesScreen() {
+        let dockOnTheLeft = ScreenFrames(
+            frame: Self.main.frame, visible: CGRect(x: 80, y: 30, width: 920, height: 770))
+        let access = FakeWindowAccess(frame: CGRect(x: -440, y: 100, width: 500, height: 400))
+        #expect(placer(access, screens: [dockOnTheLeft, Self.right]).moveFront(toNextScreen: true) == .placed)
+        #expect(access.frame == CGRect(x: 1000, y: 200, width: 1087, height: 800))
+    }
+
     @Test func movesFromTheScreenTheWindowIsOn() {
         let access = FakeWindowAccess(frame: CGRect(x: 1500, y: 60, width: 1000, height: 770))
         _ = placer(access, screens: [Self.main, Self.right]).moveFront(toNextScreen: true)

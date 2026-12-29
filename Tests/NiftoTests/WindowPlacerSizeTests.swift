@@ -90,4 +90,18 @@ struct WindowPlacerSizeTests {
         #expect(placer(access).placeFront(in: .topLeft, margin: 0) == .placed)
         #expect(!access.writes.contains(.size(500, 345)))
     }
+
+    @Test func aWindowThatCannotGrowStaysInView() {
+        let laptop = ScreenFrames(
+            frame: CGRect(x: 0, y: 0, width: 1512, height: 982), visible: CGRect(x: 0, y: 33, width: 1512, height: 949))
+        let above = ScreenFrames(
+            frame: CGRect(x: -964, y: -1440, width: 3440, height: 1440),
+            visible: CGRect(x: -964, y: -1410, width: 3440, height: 1410))
+        let access = FakeWindowAccess(frame: CGRect(x: -400, y: 150, width: 715, height: 600))
+        access.canResize = false
+        let placer = WindowPlacer(access: access, screens: { [laptop, above] }, pause: access.pause)
+        #expect(placer.moveFront(toNextScreen: true) == .placed)
+        #expect(access.frame.minX == -964)
+        #expect(access.frame.size == CGSize(width: 715, height: 600))
+    }
 }

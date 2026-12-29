@@ -42,8 +42,8 @@ public enum ScreenPick {
         return holdingMost(of: topEdge, screens: screens) ?? holdingMost(of: window, screens: screens)
     }
 
-    public static func isAcrossSeveral(_ window: CGRect, screens: [CGRect]) -> Bool {
-        screens.count { $0.intersects(window) } > 1
+    public static func isOnlyOn(_ screen: CGRect, _ window: CGRect, screens: [CGRect]) -> Bool {
+        screens.filter { $0.intersects(window) } == [screen]
     }
 }
 

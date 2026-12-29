@@ -304,6 +304,18 @@ struct WindowRestoreTests {
         #expect(access.frame == CGRect(x: 600, y: 100, width: 400, height: 300))
     }
 
+    @Test func nextScreenThenPlacedRestoresTheUsersFrame() {
+        let kept = CGRect(x: -200, y: 100, width: 500, height: 300)
+        let access = FakeWindowAccess(frame: kept)
+        let screens = [Self.main, Self.right]
+        let placer = WindowPlacer(access: access, screens: { screens }, pause: access.pause)
+        _ = placer.moveFront(toNextScreen: true)
+        #expect(screens.count { $0.frame.intersects(access.frame) } == 1)
+        _ = placer.placeFront(in: .left, margin: 0)
+        #expect(placer.restoreFront() == .placed)
+        #expect(access.frame == kept)
+    }
+
     @Test func aWindowHalfOffItsScreenGoesBackThere() {
         let kept = CGRect(x: 900, y: 700, width: 300, height: 200)
         access.frame = kept
