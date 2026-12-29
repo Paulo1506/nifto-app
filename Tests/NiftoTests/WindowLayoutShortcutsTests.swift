@@ -22,8 +22,7 @@ struct WindowLayoutShortcutsTests {
 
     private static let leftKey = "window-layout.shortcut.left"
     private static let otherCombo = KeyCombo(keyCode: 0, modifiers: [.control, .shift])
-    private static let placementCombos = Set(
-        WindowAction.allCases.filter { $0 != .restore }.map(\.defaultCombo))
+    private static let defaultCombos = Set(WindowAction.allCases.map(\.defaultCombo))
 
     init() throws {
         store = try TemporaryDefaults()
@@ -49,10 +48,10 @@ struct WindowLayoutShortcutsTests {
         hotKeys.press(try #require(hotKeys.id(of: action.defaultCombo)))
     }
 
-    @Test func startRegistersSeventeen() {
+    @Test func startRegistersEighteen() {
         module.start()
-        #expect(hotKeys.registered.count == 17)
-        #expect(Set(hotKeys.registered.values) == Self.placementCombos)
+        #expect(hotKeys.registered.count == 18)
+        #expect(Set(hotKeys.registered.values) == Self.defaultCombos)
     }
 
     @Test func storedValuesWin() {
@@ -61,7 +60,7 @@ struct WindowLayoutShortcutsTests {
         module.start()
         #expect(module.shortcut(for: .left) == Self.otherCombo)
         #expect(module.shortcut(for: .right) == nil)
-        #expect(hotKeys.registered.count == 16)
+        #expect(hotKeys.registered.count == 17)
         #expect(hotKeys.id(of: Self.otherCombo) != nil)
         #expect(hotKeys.id(of: WindowAction.left.defaultCombo) == nil)
     }
@@ -123,6 +122,20 @@ struct WindowLayoutShortcutsTests {
         #expect(navigation.selectedModuleID == nil)
     }
 
+    @Test func restorePutsTheWindowBackOnce() throws {
+        module.start()
+        let start = window.frame
+        try press(.left)
+        try press(.restore)
+        #expect(window.frame == start)
+        #expect(beeps.calls == 0)
+
+        let writes = window.writes.count
+        try press(.restore)
+        #expect(beeps.calls == 1)
+        #expect(window.writes.count == writes)
+    }
+
     enum Failure: CaseIterable {
         case noWindow, sheet, noPermission, appNotAnswering
     }
@@ -146,7 +159,7 @@ struct WindowLayoutShortcutsTests {
         store.defaults.set("0:5", forKey: Self.leftKey)
         let entry = ModuleEntry(descriptor: WindowLayoutModule.descriptor, make: { [module] _ in module })
         let registry = ModuleRegistry(entries: [entry], context: context, defaults: store.defaults)
-        #expect(hotKeys.registered.count == 17)
+        #expect(hotKeys.registered.count == 18)
         let id = try #require(hotKeys.id(of: Self.otherCombo))
 
         registry.setEnabled("window-layout", false)

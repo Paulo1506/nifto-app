@@ -47,6 +47,42 @@ struct ScreenOrderTests {
         #expect(ScreenPick.holdingMost(of: window, screens: screens) == nil)
     }
 
+    @Test(arguments: [
+        // The title bar on the first screen, the larger part on the second.
+        (CGRect(x: 100, y: 800, width: 600, height: 700), 0),
+        // The wider part of the title bar on the second.
+        (CGRect(x: -400, y: 850, width: 600, height: 700), 1),
+        // The title bar out of both.
+        (CGRect(x: 100, y: -50, width: 600, height: 300), 0),
+        (CGRect(x: 5000, y: 0, width: 600, height: 300), nil),
+    ])
+    func holdingTitleBar(_ window: CGRect, _ expected: Int?) {
+        let second = CGRect(x: -1000, y: 850, width: 3000, height: 1000)
+        let first = CGRect(x: 0, y: 0, width: 1440, height: 850)
+        #expect(ScreenPick.holdingTitleBar(of: window, screens: [first, second]) == expected)
+    }
+
+    @Test(arguments: [
+        (CGRect(x: 100, y: 100, width: 600, height: 300), false),
+        (CGRect(x: 840, y: 100, width: 600, height: 300), false),
+        (CGRect(x: 841, y: 100, width: 600, height: 300), true),
+    ])
+    func isAcrossSeveral(_ window: CGRect, _ expected: Bool) {
+        let second = CGRect(x: 1440, y: 0, width: 1000, height: 900)
+        let first = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        #expect(ScreenPick.isAcrossSeveral(window, screens: [first, second]) == expected)
+    }
+
+    @Test(arguments: [
+        (CGRect(x: 900, y: 0, width: 300, height: 200), CGRect(x: 700, y: 30, width: 300, height: 200)),
+        (CGRect(x: 100, y: 100, width: 2000, height: 200), CGRect(x: 0, y: 100, width: 1000, height: 200)),
+        (CGRect(x: 100, y: 100, width: 300, height: 2000), CGRect(x: 100, y: 30, width: 300, height: 770)),
+    ])
+    func shrinkInside(_ frame: CGRect, _ expected: CGRect) {
+        let visible = CGRect(x: 0, y: 30, width: 1000, height: 770)
+        #expect(FrameFit.shrinkInside(frame, visible: visible) == expected)
+    }
+
     @Test(arguments: [([main, right], 0), ([right, main], 1)])
     func equalSharesTakeTheFirstScreen(_ screens: [CGRect], _ expected: Int) {
         let window = CGRect(x: 1040, y: 100, width: 800, height: 600)

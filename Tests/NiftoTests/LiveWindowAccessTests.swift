@@ -73,6 +73,17 @@ struct LiveWindowAccessTests {
         #expect((ofContent ? window.contentLayoutRect.size : window.frame.size) == minimum)
     }
 
+    @Test func numbersNiftosOwnWindows() {
+        let access = LiveWindowAccess()
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 50, height: 50), styleMask: .titled, backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        #expect(window.windowNumber > 0)
+        #expect(access.number(of: .nifto(window)) == CGWindowID(window.windowNumber))
+        #expect(access.number(of: .nifto(makeWindow())) == kCGNullWindowID)
+    }
+
     @Test func knowsNiftosOwnWindows() throws {
         let access = LiveWindowAccess()
         let panel = NSPanel(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)

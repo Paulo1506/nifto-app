@@ -24,6 +24,7 @@ final class FakeWindowAccess: WindowAccessing {
     var isOnShownSpace = true
     var canResize = true
     var frame: CGRect
+    var number: CGWindowID = 1
     var minimumSize = CGSize.zero
     var maximumSize = CGSize(width: CGFloat.infinity, height: .infinity)
     /// From this height, a cut of 20 points or less is accepted without effect.
@@ -33,6 +34,7 @@ final class FakeWindowAccess: WindowAccessing {
     /// A new size is seen only after this many more reads.
     var readsBeforeNewSize = 0
     var movesDespiteItsError = false
+    var resizesDespiteItsError = false
     var shiftOnResize: CGFloat = 0
     /// The moves are accepted, and not seen by the reads.
     var movesLate = false
@@ -90,6 +92,8 @@ final class FakeWindowAccess: WindowAccessing {
         return canResize
     }
 
+    func number(of window: WindowHandle) -> CGWindowID { number }
+
     func frame(of window: WindowHandle) throws(WindowAccessError) -> CGRect {
         try answer(.frame)
         reads += 1
@@ -102,6 +106,7 @@ final class FakeWindowAccess: WindowAccessing {
 
     func setSize(_ size: CGSize, of window: WindowHandle) throws(WindowAccessError) {
         writes.append(.size(size.width, size.height))
+        if resizesDespiteItsError { frame.size = size }
         try answer(.setSize)
         guard ignoredSizeWrites == 0 else {
             ignoredSizeWrites -= 1
