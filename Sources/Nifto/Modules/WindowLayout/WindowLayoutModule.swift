@@ -67,7 +67,7 @@ final class WindowLayoutModule: NiftoModule {
     }
 
     private func register(_ action: WindowAction) {
-        guard let placement = action.placement else { return }
+        let placement = action.placement
         let owner = ShortcutOwner(
             moduleID: Self.descriptor.id, actionID: action.rawValue, name: String(localized: action.title))
         context.hotKeys.set(shortcut(for: action), for: owner) { [weak self] in self?.perform(placement) }
@@ -85,6 +85,7 @@ final class WindowLayoutModule: NiftoModule {
             case .zone(let zone): placer.placeFront(in: zone, margin: Self.margin)
             case .previousScreen: placer.moveFront(toNextScreen: false)
             case .nextScreen: placer.moveFront(toNextScreen: true)
+            case .restore: placer.restoreFront()
             }
         if outcome != .placed { beep() }
     }

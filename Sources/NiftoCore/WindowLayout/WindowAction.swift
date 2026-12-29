@@ -10,9 +10,10 @@ public enum WindowAction: String, CaseIterable, Sendable {
         case zone(WindowZone)
         case previousScreen
         case nextScreen
+        case restore
     }
 
-    public var placement: Placement? {
+    public var placement: Placement {
         switch self {
         case .left: .zone(.left)
         case .right: .zone(.right)
@@ -31,7 +32,7 @@ public enum WindowAction: String, CaseIterable, Sendable {
         case .lastThird: .zone(.lastThird)
         case .leftTwoThirds: .zone(.leftTwoThirds)
         case .rightTwoThirds: .zone(.rightTwoThirds)
-        case .restore: nil
+        case .restore: .restore
         }
     }
 

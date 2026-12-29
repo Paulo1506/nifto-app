@@ -36,6 +36,15 @@ public enum ScreenPick {
         }
         return best?.index
     }
+
+    public static func holdingTitleBar(of window: CGRect, screens: [CGRect]) -> Int? {
+        let topEdge = CGRect(x: window.minX, y: window.minY, width: window.width, height: 1)
+        return holdingMost(of: topEdge, screens: screens) ?? holdingMost(of: window, screens: screens)
+    }
+
+    public static func isAcrossSeveral(_ window: CGRect, screens: [CGRect]) -> Bool {
+        screens.count { $0.intersects(window) } > 1
+    }
 }
 
 public enum ScreenMove {
@@ -59,5 +68,10 @@ public enum FrameFit {
             x: max(visible.minX, min(actual.minX, visible.maxX - actual.width)),
             y: max(visible.minY, min(actual.minY, visible.maxY - actual.height)),
             width: actual.width, height: actual.height)
+    }
+
+    public static func shrinkInside(_ frame: CGRect, visible: CGRect) -> CGRect {
+        let size = CGSize(width: min(frame.width, visible.width), height: min(frame.height, visible.height))
+        return keepInside(CGRect(origin: frame.origin, size: size), visible: visible)
     }
 }

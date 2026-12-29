@@ -25,7 +25,7 @@ enum PlaceOutcome {
     case placed, noWindow, notPlaceable, noPermission, appNotAnswering
 }
 
-struct WindowPlacer {
+final class WindowPlacer {
     private struct Target {
         let frame: CGRect
         var zone: WindowZone?
@@ -39,6 +39,8 @@ struct WindowPlacer {
     private let access: any WindowAccessing
     private let screens: () -> [ScreenFrames]
     private let pause: () -> Void
+    private var memory = RestoreMemory()
+    private var mayHaveMoved = false
 
     init(
         access: any WindowAccessing = LiveWindowAccess(),
@@ -74,9 +76,69 @@ struct WindowPlacer {
     func place(_ window: WindowHandle, at frame: CGRect) -> PlaceOutcome {
         do {
             if let outcome = try refusal(of: window) { return outcome }
-            return try move(window, to: Target(frame: frame))
+            return try moveAndRemember(window, to: Target(frame: frame))
         } catch {
             return PlaceOutcome(error)
+        }
+    }
+
+    func restoreFront() -> PlaceOutcome {
+        do {
+            guard let window = try access.frontWindow() else { return .noWindow }
+            if let outcome = try refusal(of: window) { return outcome }
+            let number = access.number(of: window)
+            guard let kept = memory.kept(for: number) else { return .notPlaceable }
+            let target = Target(frame: Self.frame(of: kept, on: screens()))
+            let outcome = try move(window, to: target) { start, end in
+                memory.restoreFailed(number, from: start, to: end)
+            }
+            if outcome == .placed { memory.forget(number) }
+            return outcome
+        } catch {
+            return PlaceOutcome(error)
+        }
+    }
+
+    private static func frame(of kept: RestoreMemory.Kept, on screens: [ScreenFrames]) -> CGRect {
+        guard let screen = screens.first(where: { $0.frame == kept.screen }) else {
+            return screens.first.map { FrameFit.shrinkInside(kept.frame, visible: $0.visible) } ?? kept.frame
+        }
+        return whole(kept.frame, on: screen, among: screens)
+    }
+
+    // With separate Spaces, macOS 27.0.1 moves or cuts a window put across two screens, shortly after the write.
+    private static func whole(_ frame: CGRect, on screen: ScreenFrames, among screens: [ScreenFrames]) -> CGRect {
+        guard ScreenPick.isAcrossSeveral(frame, screens: screens.map(\.frame)) else { return frame }
+        return FrameFit.shrinkInside(frame, visible: screen.visible)
+    }
+
+    private func moveAndRemember(
+        _ window: WindowHandle, to target: Target
+    ) throws(WindowAccessError) -> PlaceOutcome {
+        let number = access.number(of: window)
+        let allScreens = screens()
+        return try move(window, to: target) { start, end in
+            let screen = ScreenPick.holdingTitleBar(of: start, screens: allScreens.map(\.frame)).map { allScreens[$0] }
+            let frame = screen.map { Self.whole(start, on: $0, among: allScreens) } ?? start
+            let kept = RestoreMemory.Kept(frame: frame, screen: screen?.frame)
+            memory.placed(number, from: start, keeping: kept, to: end)
+        }
+    }
+
+    /// `end` is `nil` when the window may have moved to a place that cannot be read.
+    private func move(
+        _ window: WindowHandle, to target: Target, remember: (_ start: CGRect, _ end: CGRect?) -> Void
+    ) throws(WindowAccessError) -> PlaceOutcome {
+        let start = try access.frame(of: window)
+        mayHaveMoved = false
+        do {
+            let outcome = try move(window, to: target)
+            let end = try? access.frame(of: window)
+            if end != nil || mayHaveMoved { remember(start, end) }
+            return outcome
+        } catch {
+            if mayHaveMoved { remember(start, nil) }
+            throw error
         }
     }
 
@@ -85,7 +147,7 @@ struct WindowPlacer {
             guard let window = try access.frontWindow() else { return .noWindow }
             if let outcome = try refusal(of: window) { return outcome }
             guard let target = target(try access.frame(of: window), screens()) else { return .notPlaceable }
-            return try move(window, to: target)
+            return try moveAndRemember(window, to: target)
         } catch {
             return PlaceOutcome(error)
         }
@@ -155,17 +217,29 @@ struct WindowPlacer {
         let height = try access.frame(of: window).height
         guard height > size.height, height >= screen.visible.height else { return }
         try setSize(CGSize(width: size.width, height: size.height - 40), of: window)
-        _ = try isAccepted { () throws(WindowAccessError) in try access.setSize(size, of: window) }
+        _ = try isTaken { () throws(WindowAccessError) in try access.setSize(size, of: window) }
     }
 
     private func setSize(_ size: CGSize, of window: WindowHandle) throws(WindowAccessError) {
         guard try access.frame(of: window).size != size else { return }
-        _ = try isAccepted { () throws(WindowAccessError) in try access.setSize(size, of: window) }
+        _ = try isTaken { () throws(WindowAccessError) in try access.setSize(size, of: window) }
     }
 
     private func setPosition(_ position: CGPoint, of window: WindowHandle) throws(WindowAccessError) -> Bool {
         guard try access.frame(of: window).origin != position else { return true }
-        return try isAccepted { () throws(WindowAccessError) in try access.setPosition(position, of: window) }
+        return try isTaken { () throws(WindowAccessError) in try access.setPosition(position, of: window) }
+    }
+
+    private func isTaken(_ write: () throws(WindowAccessError) -> Void) throws(WindowAccessError) -> Bool {
+        do {
+            let isAccepted = try isAccepted(write)
+            if isAccepted { mayHaveMoved = true }
+            return isAccepted
+        } catch {
+            // A slow app applies the write after the call has given up.
+            if error == .appNotAnswering { mayHaveMoved = true }
+            throw error
+        }
     }
 
     private func isAccepted(_ write: () throws(WindowAccessError) -> Void) throws(WindowAccessError) -> Bool {

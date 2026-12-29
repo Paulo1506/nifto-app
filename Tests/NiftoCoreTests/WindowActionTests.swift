@@ -63,12 +63,9 @@ struct WindowActionTests {
         (.previousScreen, .previousScreen), (.nextScreen, .nextScreen), (.firstThird, .zone(.firstThird)),
         (.centerThird, .zone(.centerThird)), (.lastThird, .zone(.lastThird)),
         (.leftTwoThirds, .zone(.leftTwoThirds)), (.rightTwoThirds, .zone(.rightTwoThirds)),
+        (.restore, .restore),
     ])
     func placementsMatch(action: WindowAction, placement: WindowAction.Placement) {
         #expect(action.placement == placement)
-    }
-
-    @Test func restoreIsNoPlacement() {
-        #expect(WindowAction.restore.placement == nil)
     }
 }

@@ -23,6 +23,7 @@ protocol WindowAccessing {
     func kind(of window: WindowHandle) throws(WindowAccessError) -> WindowKind
     func isOnShownSpace(_ window: WindowHandle) throws(WindowAccessError) -> Bool
     func canResize(_ window: WindowHandle) throws(WindowAccessError) -> Bool
+    func number(of window: WindowHandle) -> CGWindowID
     func frame(of window: WindowHandle) throws(WindowAccessError) -> CGRect
     func setSize(_ size: CGSize, of window: WindowHandle) throws(WindowAccessError)
     func setPosition(_ position: CGPoint, of window: WindowHandle) throws(WindowAccessError)
@@ -32,6 +33,7 @@ protocol WindowAccessing {
 
 struct LiveWindowAccess: WindowAccessing {
     private static let enhancedUI = "AXEnhancedUserInterface"
+    private let identity = WindowIdentity()
 
     init() {
         // Set on the system-wide element, it applies to every app: each call to one that hangs gives up after a second.
@@ -81,6 +83,13 @@ struct LiveWindowAccess: WindowAccessing {
         switch window {
         case .nifto(let window): window.styleMask.contains(.resizable)
         case .other(_, let element): try element.canSet(kAXSizeAttribute)
+        }
+    }
+
+    func number(of window: WindowHandle) -> CGWindowID {
+        switch window {
+        case .nifto(let window): CGWindowID(exactly: window.windowNumber) ?? kCGNullWindowID
+        case .other(_, let element): identity.number(of: element)
         }
     }
 
