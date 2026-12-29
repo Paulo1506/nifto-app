@@ -63,14 +63,16 @@ struct ScreenOrderTests {
     }
 
     @Test(arguments: [
-        (CGRect(x: 100, y: 100, width: 600, height: 300), false),
-        (CGRect(x: 840, y: 100, width: 600, height: 300), false),
-        (CGRect(x: 841, y: 100, width: 600, height: 300), true),
+        (CGRect(x: 840, y: 100, width: 600, height: 300), true),
+        (CGRect(x: 841, y: 100, width: 600, height: 300), false),
+        // On the other screen only, then on none.
+        (CGRect(x: 1500, y: 100, width: 600, height: 300), false),
+        (CGRect(x: 100, y: 900, width: 600, height: 300), false),
     ])
-    func isAcrossSeveral(_ window: CGRect, _ expected: Bool) {
-        let second = CGRect(x: 1440, y: 0, width: 1000, height: 900)
-        let first = CGRect(x: 0, y: 0, width: 1440, height: 900)
-        #expect(ScreenPick.isAcrossSeveral(window, screens: [first, second]) == expected)
+    func isOnlyOn(_ window: CGRect, _ expected: Bool) {
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let other = CGRect(x: 1440, y: 0, width: 1000, height: 900)
+        #expect(ScreenPick.isOnlyOn(screen, window, screens: [screen, other]) == expected)
     }
 
     @Test(arguments: [

@@ -68,7 +68,8 @@ final class WindowPlacer {
                 toNextScreen
                 ? ScreenOrder.next(after: current, in: frames) : ScreenOrder.previous(before: current, in: frames)
             return other.map {
-                Target(frame: ScreenMove.relative(frame, from: screens[current].visible, to: screens[$0].visible))
+                let moved = ScreenMove.relative(frame, from: screens[current].visible, to: screens[$0].visible)
+                return Target(frame: Self.whole(moved, on: screens[$0], among: screens))
             }
         }
     }
@@ -108,7 +109,7 @@ final class WindowPlacer {
 
     // With separate Spaces, macOS 27.0.1 moves or cuts a window put across two screens, shortly after the write.
     private static func whole(_ frame: CGRect, on screen: ScreenFrames, among screens: [ScreenFrames]) -> CGRect {
-        guard ScreenPick.isAcrossSeveral(frame, screens: screens.map(\.frame)) else { return frame }
+        guard !ScreenPick.isOnlyOn(screen.frame, frame, screens: screens.map(\.frame)) else { return frame }
         return FrameFit.shrinkInside(frame, visible: screen.visible)
     }
 
@@ -191,8 +192,11 @@ final class WindowPlacer {
         guard isMoveAccepted || actual.origin == origin else { return .notPlaceable }
         // An app that moves its window late still shows the old place: only the size read back is used.
         var settled = CGRect(origin: target.origin(for: actual.size), size: actual.size)
-        if actual.width > frame.width || actual.height > frame.height, let screen {
-            settled = FrameFit.keepInside(settled, visible: screen.visible)
+        if let screen {
+            let isTooLarge = actual.width > frame.width || actual.height > frame.height
+            if isTooLarge || !screen.frame.intersects(settled) {
+                settled = FrameFit.keepInside(settled, visible: screen.visible)
+            }
         }
         if settled.origin != origin || actual.size != frame.size {
             _ = try setPosition(settled.origin, of: window)
