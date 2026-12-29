@@ -97,6 +97,16 @@ struct TapsStoreTests {
         withExtendedLifetime(brew) {}
     }
 
+    @Test func aBrewThatNeverAnswersIsSaid() async throws {
+        let brew = try FakeBrew("exec sleep 20")
+        let taps = TapsStore(client: BrewClient(executable: brew.url, readTimeLimit: .milliseconds(300)))
+
+        await taps.read()
+
+        #expect(taps.unreadableReason == "Homebrew did not answer in time.")
+        withExtendedLifetime(brew) {}
+    }
+
     @Test func settingsThatCannotBeReadAreNone() async throws {
         let brew = try SourcesBrew()
         try brew.fail("config", "Error: no config")

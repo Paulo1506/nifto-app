@@ -50,8 +50,7 @@ final class TapsStore {
 
     private(set) var content = Content.notRead
     private var readsRunning = 0
-    @ObservationIgnored private var readsStarted = 0
-    @ObservationIgnored private var shownRead = 0
+    @ObservationIgnored private var reads = ReadOrder()
 
     private let client: BrewClient
     private static let logger = Logger(subsystem: "io.github.paulo1506.nifto", category: "homebrew")
@@ -64,7 +63,7 @@ final class TapsStore {
 
     /// Something asked for the sources, even if the answer is not there yet: from then on, they are read
     /// again after each command that may change them.
-    var wasRead: Bool { readsStarted > 0 }
+    var wasRead: Bool { reads.hasStarted }
 
     var sources: Sources? {
         if case .read(let sources) = content { sources } else { nil }
@@ -76,8 +75,7 @@ final class TapsStore {
     /// Compared as the answer takes its place, so that two reads running together do not both report the same change.
     @discardableResult
     func read() async -> Bool {
-        readsStarted += 1
-        let read = readsStarted
+        let read = reads.start()
         readsRunning += 1
         defer { readsRunning -= 1 }
 
@@ -88,8 +86,7 @@ final class TapsStore {
             answer = .unreadable(Self.reason(for: error))
         }
         // A module turned off writes nothing.
-        guard !Task.isCancelled, read > shownRead else { return false }
-        shownRead = read
+        guard !Task.isCancelled, reads.canShow(read) else { return false }
         let before = content
         content = answer
         return before != .notRead && sources != nil && content != before
@@ -131,6 +128,7 @@ final class TapsStore {
     }
 
     private static func reason(for error: any Error) -> String {
+        if case BrewError.timedOut = error { return BrewSession.message(for: error) }
         guard case BrewError.commandFailed(_, let errorOutput, _) = error,
             let reason = BrewParser.errorReason(from: errorOutput)
         else { return "" }

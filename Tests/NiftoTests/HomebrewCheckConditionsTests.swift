@@ -307,26 +307,28 @@ extension HomebrewCheckTests {
         withExtendedLifetime(brew) {}
     }
 
-    /// Homebrew was updated one hour ago in Terminal, and the user's reload replaces the one of the check.
-    @Test func anUpdateMadeElsewhereCountsWhenItsReloadIsReplaced() async throws {
-        let slow = cache.appending(path: "slow")
+    /// Updated one hour ago in Terminal, while a command of the user keeps the reload of the check from showing.
+    @Test func anUpdateMadeElsewhereCountsDuringACommand() async throws {
+        let isUpgrading = cache.appending(path: "upgrading")
         let brew = try makeBrew(
             update: good(),
-            before: """
-                if [ "$1" = outdated ] && [ -f '\(gate.path)' ]; then exec sleep 30; fi
-                if [ "$1" = outdated ] && [ -f '\(slow.path)' ]; then sleep 0.5; fi
-                """)
+            others: "upgrade) while [ -f '\(isUpgrading.path)' ]; do sleep 0.05; done ;;",
+            before: "if [ \"$1\" = outdated ]; then \(waitForGate); fi")
         let module = try await startedModule(brew)
         try Data().write(to: gate)
+        try Data().write(to: isUpgrading)
         try dateCatalogue(oldDate + 71 * 3_600)
         turnOn()
         try #require(try await waitUntil { brew.calls.count { $0.hasPrefix("outdated") } == 2 })
+        module.upgrade([wget])
+        try #require(try await waitUntil { brew.calls.contains("upgrade --formula wget") })
 
-        try Data().write(to: slow)
         try FileManager.default.removeItem(at: gate)
-        module.reload()
-        await module.waitUntilIdle()
+        #expect(try await waitUntil { !module.isLoading })
 
+        #expect(module.checkPostponedAt == nil)
+        try FileManager.default.removeItem(at: isUpgrading)
+        await module.waitUntilIdle()
         #expect(!brew.calls.contains("update"))
         module.stop()
         withExtendedLifetime(brew) {}
@@ -339,7 +341,7 @@ extension HomebrewCheckTests {
         let module = makeCheckedModule(brew)
         module.start()
         await module.waitUntilIdle()
-        try #require(module.lastUpdate == nil && module.outdated.isEmpty)
+        try #require(module.updateDate == .never && module.outdated.isEmpty)
 
         try FileManager.default.removeItem(at: gate)
         try Data().write(to: catalogue)

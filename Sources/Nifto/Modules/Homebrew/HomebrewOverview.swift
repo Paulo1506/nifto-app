@@ -100,26 +100,29 @@ private struct HomebrewUpdatesSection: View {
 
     var body: some View {
         HomebrewSection("Updates") {
-            HStack(spacing: 12) {
-                Group {
-                    if model.updates.areUnreadable {
-                        Text("Nifto could not read the list of updates from Homebrew.").foregroundStyle(.secondary)
-                    } else if model.upgradable.isEmpty {
-                        Text("Everything is up to date").foregroundStyle(.secondary)
-                    } else {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("^[\(model.upgradable.count) update](inflect: true) available")
-                            Text(verbatim: model.upgradable.map(\.name).joined(separator: ", "))
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    Group {
+                        if model.updates.areUnreadable {
+                            Text("Nifto could not read the list of updates from Homebrew.").foregroundStyle(.secondary)
+                        } else if model.upgradable.isEmpty {
+                            Text("Everything is up to date").foregroundStyle(.secondary)
+                        } else {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("^[\(model.upgradable.count) update](inflect: true) available")
+                                Text(verbatim: model.upgradable.map(\.name).joined(separator: ", "))
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                            }
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Upgrade All…") { confirmsUpgradeAll = true }
+                        .fixedSize()
+                        .disabled(model.upgradable.isEmpty || model.isBusy)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Upgrade All…") { confirmsUpgradeAll = true }
-                    .fixedSize()
-                    .disabled(model.upgradable.isEmpty || model.isBusy)
+                HomebrewCheckStatus(line: model.checkLine)
             }
             .homebrewBox()
         }

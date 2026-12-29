@@ -63,7 +63,9 @@ final class HomebrewModule: NiftoModule {
     // MARK: Task bookkeeping
 
     @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
-    @ObservationIgnored private var reloadTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var packageReads = ReadOrder()
+    /// Not in `tasks`: `waitUntilIdle()` would wait up to a minute for it.
+    @ObservationIgnored private var delayedRead: Task<Void, Never>?
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored var analyticsLoad: Task<Void, Never>?
     /// The loop of the automatic check and what wakes it. Not in `tasks`: they never end by themselves, and
@@ -76,7 +78,9 @@ final class HomebrewModule: NiftoModule {
     /// When this module started, with Nifto or later: the first check leaves it time to read the packages.
     @ObservationIgnored let launchedAt: Date
     var checkRecord: AutomaticCheckRecord
+    @ObservationIgnored private var knownSwitch: Bool
     @ObservationIgnored var checkPostponedAt: Date?
+    @ObservationIgnored var lastPackagesReadStart: ContinuousClock.Instant?
 
     /// brew was found before this runs. Were it removed in between, its commands would fail with a clear error.
     convenience init() {
@@ -91,7 +95,9 @@ final class HomebrewModule: NiftoModule {
         self.client = client
         self.checkConditions = checkConditions
         self.launchedAt = launchedAt
-        self.checkRecord = AutomaticCheckRecord(defaults: defaults)
+        let record = AutomaticCheckRecord(defaults: defaults)
+        self.checkRecord = record
+        self.knownSwitch = record.isEnabled
         self.session = BrewSession(client: client)
         self.services = ServicesStore(client: client, session: session)
         self.taps = TapsStore(client: client)
@@ -109,6 +115,7 @@ final class HomebrewModule: NiftoModule {
     /// Each task removes itself from `tasks` once it has actually ended (its brew process terminated), not before.
     func stop() {
         for task in checkTasks + tasks.values { task.cancel() }
+        delayedRead?.cancel()
         checkTasks = []
         searchTask = nil
     }
@@ -135,6 +142,21 @@ final class HomebrewModule: NiftoModule {
 
     func reload() {
         launch { await $0.performReload() }
+    }
+
+    /// At most once a minute: earlier, the read waits for the end of the minute.
+    func readPackagesQuietly() {
+        launch { module in
+            guard !Task.isCancelled, !module.isChangingPackages else { return }
+            let sinceLastRead = module.lastPackagesReadStart?.duration(to: .now) ?? .seconds(60)
+            guard sinceLastRead < .seconds(60) else { return await module.performReload(isQuiet: true) }
+            module.delayedRead?.cancel()
+            module.delayedRead = Task { [weak module] in
+                try? await Task.sleep(for: .seconds(60) - sinceLastRead)
+                guard !Task.isCancelled else { return }
+                module?.readPackagesQuietly()
+            }
+        }
     }
 
     func updateHomebrew() {
@@ -245,19 +267,18 @@ final class HomebrewModule: NiftoModule {
             }
             guard case .succeeded = outcome else { break }
         }
-        // A reload here would only be cancelled, after clearing the version shown.
         if !Task.isCancelled { await refresh(changed, sourcesChanged: sourcesChanged) }
         return last
     }
 
     /// The cleanup analysis is refreshed only once it has been loaded: it runs brew four times, in parallel.
     func refresh(_ areas: BrewArea, sourcesChanged: Bool) async {
-        if areas.contains(.homebrew) { brewVersion = nil }
         let readsSources = areas.contains(.taps) && (taps.wasRead || sourcesChanged)
         // Counted as loading: a command started before the check of this one could make it wrong.
         if readsSources { loadingCount += 1 }
         async let sourcesRead: Bool? = readsSources ? taps.read() : nil
-        if !areas.isDisjoint(with: [.packages, .outdated, .homebrew]) {
+        if !areas.isDisjoint(with: Self.packageAreas) {
+            packageReads.dropStarted()
             await performReload()  // which reads the services too
         } else if areas.contains(.services) {
             await services.read()
@@ -280,6 +301,20 @@ final class HomebrewModule: NiftoModule {
         searchRequest = request
         searchTask?.cancel()
         searchTask = launch { await $0.performSearch(request, reusing: matches) }
+    }
+
+    private static let packageAreas: BrewArea = [.packages, .outdated, .homebrew]
+
+    /// The packages are read again once this command ends: an answer that comes before may be half true.
+    var isChangingPackages: Bool {
+        session.runningWrite.map { !$0.changes.isDisjoint(with: Self.packageAreas) } ?? false
+    }
+
+    /// The settings are not observed: tells the views that read `checkRecord`.
+    func noticeSwitch() {
+        guard checkRecord.isEnabled != knownSwitch else { return }
+        knownSwitch.toggle()
+        withMutation(keyPath: \.checkRecord) {}
     }
 
     private func whileLoading(_ work: () async throws -> Void) async {
@@ -326,64 +361,68 @@ final class HomebrewModule: NiftoModule {
 // MARK: - Work
 
 extension HomebrewModule {
-    /// Cancels any reload already in progress and starts a new one, so the result always
-    /// reflects the latest changes (e.g. right after an upgrade). Cancelling the caller
-    /// (`stop()`) cancels the reload too: awaiting a task does not pass cancellation on by itself.
-    func performReload() async {
-        reloadTask?.cancel()
-        let task = Task { await self.loadPackages() }
-        reloadTask = task
-        await withTaskCancellationHandler {
-            await task.value
-        } onCancel: {
-            task.cancel()
-        }
-        if reloadTask == task {
-            reloadTask = nil
-        }
-    }
-
-    private func loadPackages() async {
+    /// Reads run side by side, and with the commands.
+    func performReload(isQuiet: Bool = false) async {
+        delayedRead?.cancel()
+        lastPackagesReadStart = .now
+        let read = packageReads.start()
+        if !isQuiet { loadingCount += 1 }
+        defer { if !isQuiet { loadingCount -= 1 } }
         async let settings = brewSettings.read()
-        await whileLoading {
-            do {
-                try await readPackages()
-            } catch {
-                try Task.checkCancellation()
-                updates.showUnreadable()
-                throw error
-            }
+        async let version = try? client.version()
+        async let cacheFolder = client.cacheFolder()
+        let answer: Result<PackagesRead, any Error>
+        do {
+            answer = .success(try await readPackages())
+        } catch {
+            answer = .failure(error)
         }
-        // Even when no package could be read, unless this reload was cancelled: replaced by a newer one, or module off.
-        let date = await client.lastSuccessfulUpdate(settings: await settings)
-        guard !Task.isCancelled else { return }
-        lastUpdate = date
+        let newVersion = await version
+        let date = await client.lastSuccessfulUpdate(settings: settings, cacheFolder: cacheFolder)
+        guard !Task.isCancelled, !isChangingPackages, packageReads.canShow(read) else { return }
+        // Homebrew was updated once: a date brew no longer gives does not become "never".
+        if date != nil || updateDate == .notRead { lastUpdate = date }
+        brewVersion = newVersion?.replacingOccurrences(of: "Homebrew ", with: "")
+        switch answer {
+        case .success(let read): show(read)
+        case .failure(let error):
+            updates.showUnreadable()
+            session.reportRepeatedRead(.packages, error)
+        }
     }
 
-    private func readPackages() async throws {
-        if brewVersion == nil {
-            let version = try await client.version()
-            brewVersion = version.replacingOccurrences(of: "Homebrew ", with: "")
-        }
+    private struct PackagesRead {
+        let installed: [BrewPackage]
+        let hidden: [BrewHiddenPackage]
+        /// Apart: brew stops here for one package, e.g. a renamed one, and the rest is shown all the same.
+        let updates: Result<[BrewOutdatedPackage], any Error>
+    }
+
+    private func readPackages() async throws -> PackagesRead {
         async let packages = client.installedPackages()
         async let newer = client.outdatedPackages()
-        // Services (0.5 s) and hidden packages are read while `outdated`, the slowest, is awaited.
         async let servicesRead = services.read()
         async let listed = try? client.listedPackages()
-        installed = try await packages
-        let listedNames = await listed
-        async let found = Self.hiddenPackages(client: client, listed: listedNames, loaded: installed)
+        let installed = try await packages
+        let hidden = await Self.hiddenPackages(client: client, listed: await listed, loaded: installed)
+        let updates: Result<[BrewOutdatedPackage], any Error>
         do {
-            updates.show(try await newer)
+            updates = .success(try await newer)
         } catch {
-            // The rest is shown all the same: brew stops here for one package, e.g. a renamed one.
-            try Task.checkCancellation()
-            updates.showUnreadable(because: error)
+            updates = .failure(error)
         }
-        let hiddenFound = await found
         _ = await servicesRead
-        // A reload replaced by a newer one leaves the note as it is.
-        if !Task.isCancelled { hidden = hiddenFound }
+        return PackagesRead(installed: installed, hidden: hidden, updates: updates)
+    }
+
+    private func show(_ read: PackagesRead) {
+        installed = read.installed
+        hidden = read.hidden
+        session.noteSuccess(of: .packages)
+        switch read.updates {
+        case .success(let packages): updates.show(packages)
+        case .failure(let error): updates.showUnreadable(because: error)
+        }
     }
 
     private func performUpdateHomebrew() async {

@@ -35,8 +35,31 @@ final class BrewSession {
         case stopping(BrewWrite)
     }
 
+    /// The reads made again without the user asking: their failure must not come back each time it was closed.
+    enum RepeatedRead {
+        case packages, updates
+
+        fileprivate var failure: String {
+            switch self {
+            case .packages: BrewSession.readFailure
+            case .updates: String(localized: "Nifto could not read the list of updates from Homebrew.")
+            }
+        }
+    }
+
+    private static var readFailure: String {
+        String(localized: "Nifto could not get this information from Homebrew.")
+    }
+
+    private struct Banner {
+        let message: String
+        var read: RepeatedRead?
+    }
+
     private(set) var state = State.idle
-    private(set) var errorMessage: String?
+    private var banner: Banner?
+    @ObservationIgnored private var closedFailures: [RepeatedRead: String] = [:]
+    var errorMessage: String? { banner?.message }
     private(set) var output = OutputLog()
 
     var runningWrite: BrewWrite? {
@@ -78,11 +101,11 @@ final class BrewSession {
     func run(_ write: BrewWrite) async -> Outcome {
         let isBusy = background == nil ? Self.busyInstallations.contains(client.executable) : isRunning
         guard !isBusy else {
-            errorMessage = String(localized: "Another Homebrew command is running. Wait for it to finish.")
+            show(String(localized: "Another Homebrew command is running. Wait for it to finish."))
             return .refused
         }
         let command = write.commandLine
-        errorMessage = nil
+        banner = nil
         output.append("\n$ \(command)\n")
         commandLog.clear()
 
@@ -149,30 +172,62 @@ final class BrewSession {
     }
 
     func show(_ message: String) {
-        errorMessage = message
+        banner = Banner(message: message)
     }
 
     func dismissError() {
-        errorMessage = nil
+        if let banner, let read = banner.read { closedFailures[read] = banner.message }
+        banner = nil
     }
 
     /// The output panel only holds the commands `run` started, so it must not be named here.
-    func reportRead(
-        _ error: any Error, _ message: String = String(localized: "Nifto could not get this information from Homebrew.")
-    ) {
-        report(error)
-        guard case BrewError.commandFailed(_, let errorOutput, _) = error else { return }
-        errorMessage = [message, BrewParser.errorReason(from: errorOutput)].compactMap(\.self).joined(separator: "\n")
+    func reportRead(_ error: any Error) {
+        guard !(error is CancellationError) else { return }
+        log(error)
+        show(Self.message(forRead: error, Self.readFailure))
+    }
+
+    func reportRepeatedRead(_ read: RepeatedRead, _ error: any Error) {
+        guard !(error is CancellationError) else { return }
+        log(error)
+        let text = Self.message(forRead: error, read.failure)
+        guard closedFailures[read] != text else { return }
+        closedFailures[read] = nil
+        guard banner == nil || banner?.read == read else { return }
+        banner = Banner(message: text, read: read)
+    }
+
+    func noteSuccess(of read: RepeatedRead) {
+        closedFailures[read] = nil
+        removeFailure(of: read)
+    }
+
+    func removeFailure(of read: RepeatedRead) {
+        if banner?.read == read { banner = nil }
     }
 
     func report(_ error: any Error) {
         guard !(error is CancellationError) else { return }
-        // The error text can hold paths and the user name: private in the system log.
-        Self.logger.error("\(type(of: error), privacy: .public): \(String(describing: error), privacy: .private)")
-        errorMessage = Self.message(for: error)
+        log(error)
+        show(Self.message(for: error))
     }
 
-    private static func message(for error: any Error) -> String {
+    private func log(_ error: any Error) {
+        // The error text can hold paths and the user name: private in the system log.
+        Self.logger.error("\(type(of: error), privacy: .public): \(String(describing: error), privacy: .private)")
+    }
+
+    private static func message(forRead error: any Error, _ failure: String) -> String {
+        let reason: String?
+        switch error {
+        case BrewError.commandFailed(_, let errorOutput, _): reason = BrewParser.errorReason(from: errorOutput)
+        case BrewError.timedOut: reason = message(for: error)
+        default: return message(for: error)
+        }
+        return [failure, reason].compactMap(\.self).joined(separator: "\n")
+    }
+
+    static func message(for error: any Error) -> String {
         switch error {
         case BrewError.commandFailed(_, _, .needsAdministratorPassword?):
             String(
@@ -187,6 +242,8 @@ final class BrewSession {
             String(localized: "The command failed (code \(code)). Details are in the output below.")
         case BrewError.invalidInput:
             String(localized: "This name contains characters Homebrew does not accept.")
+        case BrewError.timedOut:
+            String(localized: "Homebrew did not answer in time.")
         case is BrewParser.ParseError:
             String(localized: "Homebrew returned an unexpected answer. Try again, or run brew doctor.")
         default:

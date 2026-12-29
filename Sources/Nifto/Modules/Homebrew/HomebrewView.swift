@@ -106,6 +106,17 @@ struct HomebrewSection<Content: View>: View {
     }
 }
 
+struct LineOrStack<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) { content }
+            VStack(alignment: .leading, spacing: 4) { content }
+        }
+    }
+}
+
 extension View {
     func homebrewBox() -> some View {
         padding(12)

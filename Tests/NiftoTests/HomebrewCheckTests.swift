@@ -13,8 +13,8 @@ import Testing
 final class HomebrewCheckTests {
 
     private static let enabledKey = "homebrew.automaticCheck"
-    private static let infoCall = "info --json=v2 --installed"
-    private static let outdatedCall = "outdated --json=v2"
+    static let infoCall = "info --json=v2 --installed"
+    static let outdatedCall = "outdated --json=v2"
     private static let hour: TimeInterval = 3_600
 
     private let temporary: TemporaryDefaults
@@ -45,6 +45,14 @@ final class HomebrewCheckTests {
 
     func turnOn() { defaults.set(true, forKey: Self.enabledKey) }
 
+    func turnOnInTerminal() throws {
+        let write = try Process.run(
+            URL(filePath: "/usr/bin/defaults"),
+            arguments: ["write", temporary.directory.appending(path: "defaults").path, Self.enabledKey, "-bool", "YES"])
+        write.waitUntilExit()
+        try #require(write.terminationStatus == 0)
+    }
+
     func makeBrew(update: String, others: String = "", before: String = "") throws -> FakeBrew {
         try FakeBrew(
             BrewScript.wgetOutdated(
@@ -65,14 +73,16 @@ final class HomebrewCheckTests {
 
     /// The Mac's own power mode and connection must not decide of a test.
     func makeCheckedModule(
-        _ brew: URL, isLowPower: Bool = false, launchedAt: Date = .distantPast,
+        _ brew: URL, isLowPower: @escaping @autoclosure () -> Bool = false, launchedAt: Date = .distantPast,
         connections: AsyncStream<AutomaticCheckConditions.Connection> = .never,
-        workspace: NotificationCenter = NotificationCenter(), timeAsleep: @escaping () -> Duration = { .zero }
+        notifications: NotificationCenter = NotificationCenter(),
+        workspace: NotificationCenter = NotificationCenter(), timeAsleep: @escaping () -> Duration = { .zero },
+        readTimeLimit: Duration = .seconds(120)
     ) -> HomebrewModule {
         HomebrewModule(
-            client: BrewClient(executable: brew), defaults: defaults,
+            client: BrewClient(executable: brew, readTimeLimit: readTimeLimit), defaults: defaults,
             checkConditions: AutomaticCheckConditions(
-                readsLowPower: { isLowPower }, connections: connections, notifications: NotificationCenter(),
+                readsLowPower: isLowPower, connections: connections, notifications: notifications,
                 workspaceNotifications: workspace, timeAsleep: timeAsleep),
             launchedAt: launchedAt)
     }

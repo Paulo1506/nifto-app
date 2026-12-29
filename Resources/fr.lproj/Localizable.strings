@@ -108,6 +108,7 @@
 "The command failed (code %d). Details are in the output below." = "La commande a échoué (code %d). Les détails sont dans la sortie ci-dessous.";
 "This name contains characters Homebrew does not accept." = "Ce nom contient des caractères refusés par Homebrew.";
 "Homebrew returned an unexpected answer. Try again, or run brew doctor." = "Homebrew a renvoyé une réponse inattendue. Réessayez, ou lancez brew doctor.";
+"Homebrew did not answer in time." = "Homebrew n’a pas répondu à temps.";
 
 /* Settings: general */
 "Startup" = "Démarrage";
@@ -268,6 +269,12 @@
 "Check automatically" = "Rechercher automatiquement";
 "Once a day, Nifto updates Homebrew's list of packages to count the updates available. It never updates your packages." = "Une fois par jour, Nifto met à jour la liste des paquets de Homebrew pour compter les mises à jour disponibles. Il ne met jamais à jour vos paquets.";
 "Kept off by the HOMEBREW_NO_AUTO_UPDATE variable, for example in a brew.env file." = "Désactivé par la variable HOMEBREW_NO_AUTO_UPDATE, par exemple dans un fichier brew.env.";
+"Automatic check is off." = "La recherche automatique est désactivée.";
+"Turn On…" = "Activer…";
+"Checks automatically every day." = "Recherche automatique chaque jour.";
+"Waiting: Low Power Mode is on." = "En attente : le mode Économie d’énergie est activé.";
+"Waiting: Low Data Mode is on." = "En attente : le mode Faibles données est activé.";
+"Waiting for a connection." = "En attente d’une connexion.";
 
 /* Settings › Homebrew: analytics */
 "Privacy" = "Confidentialité";

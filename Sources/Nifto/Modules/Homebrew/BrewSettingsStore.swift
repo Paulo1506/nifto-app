@@ -6,8 +6,7 @@ import Observation
 @Observable
 final class BrewSettingsStore {
     private(set) var lastKnown = BrewEnvSettings.none
-    @ObservationIgnored private var readsStarted = 0
-    @ObservationIgnored private var shownRead = 0
+    @ObservationIgnored private var reads = ReadOrder()
 
     private let client: BrewClient
 
@@ -18,11 +17,9 @@ final class BrewSettingsStore {
     /// nil when brew gave no answer: `lastKnown` then keeps the one before.
     @discardableResult
     func read() async -> BrewEnvSettings? {
-        readsStarted += 1
-        let read = readsStarted
+        let read = reads.start()
         guard let answer = try? await client.envSettings() else { return nil }
-        if !Task.isCancelled, read > shownRead {
-            shownRead = read
+        if !Task.isCancelled, reads.canShow(read) {
             lastKnown = answer
         }
         return answer

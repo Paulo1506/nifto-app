@@ -39,17 +39,23 @@ public enum BrewFreshness {
 
 extension BrewClient {
     public func cacheFolder() async -> URL? {
-        guard let output = try? await run(["--cache"]).standardOutput else { return nil }
+        guard let output = try? await read(["--cache"]).standardOutput else { return nil }
         let path = output.trimmingCharacters(in: .whitespacesAndNewlines)
         return path.hasPrefix("/") ? URL(filePath: path) : nil
     }
 
     public func lastSuccessfulUpdate(settings: BrewEnvSettings?) async -> Date? {
+        await lastSuccessfulUpdate(settings: settings, cacheFolder: cacheFolder())
+    }
+
+    /// nil without the folder: git's date moves even when the update fails, and must not pass for the catalogue's.
+    /// `async` to leave the main thread: it goes through the folder.
+    public func lastSuccessfulUpdate(settings: BrewEnvSettings?, cacheFolder: URL?) async -> Date? {
         // Without the API, `brew update` leaves the catalogue alone: its date no longer says when Homebrew was updated
         // (`cmd/update.sh:1086-1124`, Homebrew 7.0.22).
         let usesAPI = settings?.noInstallFromAPI != true
-        let cache = usesAPI ? await cacheFolder() : nil
-        return BrewFreshness.lastSuccessfulUpdate(cacheFolder: cache, repositories: repositories)
+        guard !usesAPI || cacheFolder != nil else { return nil }
+        return BrewFreshness.lastSuccessfulUpdate(cacheFolder: usesAPI ? cacheFolder : nil, repositories: repositories)
     }
 
     /// The second one is for Intel Macs.
