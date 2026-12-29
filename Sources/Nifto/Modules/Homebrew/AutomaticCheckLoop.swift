@@ -5,6 +5,7 @@ import Foundation
 import Network
 import NiftoCore
 import OSLog
+import Observation
 
 final class AutomaticCheckLoop {
     private static let logger = Logger(subsystem: "io.github.paulo1506.nifto", category: "homebrew.check")
@@ -51,6 +52,7 @@ final class AutomaticCheckLoop {
     }
 }
 
+@Observable
 final class AutomaticCheckConditions {
 
     nonisolated struct Connection: Sendable {
@@ -61,14 +63,14 @@ final class AutomaticCheckConditions {
     private(set) var wokeAt: Date?
     /// Online until the Mac says otherwise, which it does well before the first check.
     private(set) var connection = Connection()
-    var isLowPower: Bool { readsLowPower() }
+    private(set) var isLowPower: Bool
 
     private let readsLowPower: () -> Bool
     private let connections: any AsyncSequence<Connection, Never>
     private let notifications: NotificationCenter
     private let workspaceNotifications: NotificationCenter
     private let timeAsleep: () -> Duration
-    private var knownTimeAsleep = Duration.zero
+    @ObservationIgnored private var knownTimeAsleep = Duration.zero
 
     init(
         readsLowPower: @escaping () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled },
@@ -80,6 +82,7 @@ final class AutomaticCheckConditions {
         timeAsleep: @escaping () -> Duration = makeSleepMeter()
     ) {
         self.readsLowPower = readsLowPower
+        self.isLowPower = readsLowPower()
         self.connections = connections
         self.notifications = notifications
         self.workspaceNotifications = workspaceNotifications
@@ -101,19 +104,27 @@ final class AutomaticCheckConditions {
         wokeAt = .now
     }
 
-    func watch(_ onChange: @escaping () -> Void) -> [Task<Void, Never>] {
+    func watch(onWakeOrActivation: @escaping () -> Void, onChange: @escaping () -> Void) -> [Task<Void, Never>] {
         // A notification is not `Sendable`: only the fact that it came crosses over.
         let wakes = workspaceNotifications.notifications(named: NSWorkspace.didWakeNotification).map { _ in () }
         let powerChanges = notifications.notifications(named: .NSProcessInfoPowerStateDidChange).map { _ in () }
+        let activations = notifications.notifications(named: NSApplication.didBecomeActiveNotification).map { _ in () }
         return [
             Task {
                 for await _ in wakes {
                     wokeAt = .now
                     onChange()
+                    onWakeOrActivation()
                 }
             },
             Task {
-                for await _ in powerChanges { onChange() }
+                for await _ in activations { onWakeOrActivation() }
+            },
+            Task {
+                for await _ in powerChanges {
+                    if readsLowPower() != isLowPower { isLowPower.toggle() }
+                    onChange()
+                }
             },
             Task {
                 for await connection in connections {

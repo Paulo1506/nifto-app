@@ -6,12 +6,11 @@ import NiftoCore
 /// Each change is checked on the sources read after it: brew's exit code alone does not say that the source is there,
 /// or trusted (Homebrew 7.0.21).
 extension HomebrewModule {
-    /// When this read finds a change (made in Terminal), reads the packages again too: brew may now show one it hid, or
-    /// hide another. Not each time, since that read is the longer one and disables the buttons meanwhile.
+    /// A source changed in Terminal may show a package brew hid, or hide another.
     func readSources() {
         launch { module in
             guard await module.taps.read() else { return }
-            module.reload()
+            await module.performReload(isQuiet: true)
         }
     }
 

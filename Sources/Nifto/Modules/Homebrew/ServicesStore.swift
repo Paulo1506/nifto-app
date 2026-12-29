@@ -22,8 +22,7 @@ final class ServicesStore {
 
     private(set) var content = Content.notRead
     private var runningAtUpgrade: [String: RunningAtUpgrade] = [:]
-    /// Counts the reads started: only the latest one writes what it read.
-    @ObservationIgnored private var reads = 0
+    @ObservationIgnored private var reads = ReadOrder()
 
     private let client: BrewClient
     private let session: BrewSession
@@ -56,12 +55,11 @@ final class ServicesStore {
 
     @discardableResult
     func read() async -> [BrewService]? {
-        reads += 1
-        let read = reads
+        let read = reads.start()
         let found = try? await client.services()
         // `try?` also swallows a cancellation: a module turned off writes nothing.
         guard !Task.isCancelled else { return nil }
-        if read == reads {
+        if reads.canShow(read) {
             content = found.map(Content.read) ?? .unreadable
         }
         return found

@@ -6,7 +6,7 @@ extension BrewClient {
 
     public func readBrewfile(_ data: Data, host: BrewfileHost = .current) async throws -> BrewfileDocument {
         try BrewfileParser.check(data)
-        let config = try await run(["config"]).standardOutput
+        let config = try await read(["config"]).standardOutput
         guard let ruby = BrewParser.homebrewRuby(fromConfig: config) else { throw BrewfileReadError.noHomebrewRuby }
         return try await BrewfileReader(ruby: ruby).read(data, host: host)
     }

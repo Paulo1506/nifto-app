@@ -117,10 +117,9 @@ struct UpdatesStoreTests {
     }
 
     /// The updates were not reached: an empty list would say that everything is up to date.
-    @Test(arguments: ["info", "--version"])
-    func anEarlierFailedReadLeavesTheUpdatesUnreadable(_ command: String) async throws {
+    @Test func unreadablePackagesLeaveTheUpdatesUnreadable() async throws {
         let brew = try FakeBrew(
-            BrewScript.wgetOutdated(before: "if [ \"$1\" = \(command) ]; then echo 'Error: boom' >&2; exit 1; fi"))
+            BrewScript.wgetOutdated(before: "if [ \"$1\" = info ]; then echo 'Error: boom' >&2; exit 1; fi"))
         let module = makeModule(brew)
 
         module.reload()

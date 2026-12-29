@@ -65,4 +65,41 @@ struct FakeBrewTests {
         #expect(result.standardOutput.contains("Warning"))
         withExtendedLifetime(brew) {}
     }
+
+    @Test func aReadHasATimeLimit() async throws {
+        let brew = try FakeBrew("exec sleep 20")
+        let client = BrewClient(executable: brew.url, readTimeLimit: .milliseconds(300))
+        let start = ContinuousClock.now
+
+        await #expect {
+            try await client.outdatedPackages()
+        } throws: { error in
+            if case BrewError.timedOut = error { true } else { false }
+        }
+
+        #expect(start.duration(to: .now) < .seconds(10))
+        withExtendedLifetime(brew) {}
+    }
+
+    @Test func aCommandThatChangesSomethingHasNone() async throws {
+        let brew = try FakeBrew("sleep 1; echo done")
+        let client = BrewClient(executable: brew.url, readTimeLimit: .milliseconds(300))
+
+        #expect(try await client.run(["upgrade"]).standardOutput == "done\n")
+        withExtendedLifetime(brew) {}
+    }
+
+    @Test func aHiddenPackageThatNeverAnswersKeepsTheOthers() async throws {
+        let brew = try FakeBrew(
+            "if [ \"$4\" = bar ]; then exec sleep 20; fi; echo 'Error: Refusing to load foo.' >&2; exit 1")
+        let client = BrewClient(executable: brew.url, readTimeLimit: .seconds(4))
+
+        let hidden = try await client.hiddenPackages(listed: [.formula: ["foo", "bar", "baz"]], loaded: [])
+
+        #expect(hidden.map(\.ref.name) == ["foo", "bar", "baz"])
+        #expect(hidden.map(\.reason) == ["Refusing to load foo.", nil, nil])
+        // Not one limit for each package left.
+        #expect(brew.calls.count == 2)
+        withExtendedLifetime(brew) {}
+    }
 }

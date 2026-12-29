@@ -121,18 +121,13 @@ private struct UpdateFailedLine: View {
     @State private var showsDetails = false
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) { content }
-            VStack(alignment: .leading, spacing: 4) { content }
+        LineOrStack {
+            UpdateFailedText(failure: failure)
+            Button("Details…") { showsDetails = true }
+                .controlSize(.small)
+                .fixedSize()
         }
         .popover(isPresented: $showsDetails, arrowEdge: .bottom) { UpdateFailureDetails(failure: failure) }
-    }
-
-    @ViewBuilder private var content: some View {
-        UpdateFailedText(failure: failure)
-        Button("Details…") { showsDetails = true }
-            .controlSize(.small)
-            .fixedSize()
     }
 }
 

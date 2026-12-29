@@ -13,7 +13,6 @@ final class UpdatesStore {
     }
 
     private var content = Content.read([])
-    @ObservationIgnored private var message: String?
 
     private let session: BrewSession
 
@@ -31,25 +30,17 @@ final class UpdatesStore {
 
     func show(_ packages: [BrewOutdatedPackage]) {
         content = .read(packages)
-        removeMessage()
+        session.noteSuccess(of: .updates)
     }
 
     /// The list from before goes: it may name packages upgraded since.
     func showUnreadable() {
         content = .unreadable
-        removeMessage()
+        session.removeFailure(of: .updates)
     }
 
-    /// Also says why in the banner, unless it shows another error (e.g. that of the command that led to this read).
     func showUnreadable(because error: any Error) {
         showUnreadable()
-        guard session.errorMessage == nil else { return }
-        session.reportRead(error, String(localized: "Nifto could not read the list of updates from Homebrew."))
-        message = session.errorMessage
-    }
-
-    private func removeMessage() {
-        if let message, session.errorMessage == message { session.dismissError() }
-        message = nil
+        session.reportRepeatedRead(.updates, error)
     }
 }

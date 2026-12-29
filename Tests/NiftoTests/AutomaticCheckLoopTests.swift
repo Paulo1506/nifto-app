@@ -83,7 +83,7 @@ struct AutomaticCheckLoopTests {
 
     private func wait(for conditions: AutomaticCheckConditions, after act: () -> Void) async throws -> Bool {
         var changes = 0
-        let tasks = conditions.watch { changes += 1 }
+        let tasks = conditions.watch(onWakeOrActivation: {}, onChange: { changes += 1 })
         defer { for task in tasks { task.cancel() } }
         // The tasks start watching before this one goes on.
         try await Task.sleep(for: .milliseconds(50))

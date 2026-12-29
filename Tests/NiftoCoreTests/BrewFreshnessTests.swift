@@ -130,4 +130,17 @@ final class BrewFreshnessTests {
         #expect(brew.calls == ["--cache"])
         withExtendedLifetime(brew) {}
     }
+
+    /// `brew update` moves git's date even when it fails: it must not pass for the catalogue's.
+    @Test func withoutTheCacheFolderTheDateIsUnknown() async throws {
+        try write("prefix/.git/FETCH_HEAD", Self.newer)
+        let bin = folder.appending(path: "prefix/bin")
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        let brew = try FakeBrew("exit 1")
+        let link = bin.appending(path: "brew")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: brew.url)
+
+        #expect(await BrewClient(executable: link).lastSuccessfulUpdate(settings: nil) == nil)
+        withExtendedLifetime(brew) {}
+    }
 }

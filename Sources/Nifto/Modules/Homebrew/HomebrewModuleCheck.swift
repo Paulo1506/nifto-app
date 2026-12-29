@@ -30,6 +30,7 @@ extension HomebrewModule {
     /// `checkDecision`, just before acting on it: the Mac may have slept since the last time.
     private func decideCheck() -> BrewCheckDecision {
         checkConditions.noticeWake()
+        noticeSwitch()
         return checkDecision
     }
 
@@ -44,23 +45,26 @@ extension HomebrewModule {
         let settingWatch = Task { [weak self] in
             for await _ in settingChanges {
                 loop.nudge()
+                guard let self else { continue }
+                noticeSwitch()
                 // The loop waits for the check in progress: it cannot stop it.
-                guard let self, !checkRecord.isEnabled else { continue }
+                guard !checkRecord.isEnabled else { continue }
                 await session.stopBackground()
             }
         }
-        return checkConditions.watch { loop.nudge() } + [settingWatch, Task { await loop.run() }]
+        let macWatch = checkConditions.watch(
+            onWakeOrActivation: { [weak self] in self?.readPackagesQuietly() }, onChange: { loop.nudge() })
+        return macWatch + [settingWatch, Task { await loop.run() }]
     }
 
     private func runCheck() async {
         let settings = await brewSettings.read()
-        let before = await client.lastSuccessfulUpdate(settings: settings)
+        let before = await client.lastSuccessfulUpdate(settings: settings) ?? lastUpdate
         guard !Task.isCancelled else { return }
         // Updated in Terminal since the last reload: then perhaps nothing is due any more. The packages are read again
         // too, whatever the check does next.
         if BrewFreshness.hasMoved(from: lastUpdate, to: before, now: .now) {
-            // Now, not only at the end of the reload: a reload of the user may replace this one, and still be running
-            // when the check decides below.
+            // Now too: the reload shows nothing while a command of the user changes the packages.
             lastUpdate = before
             await performReload()
         }
@@ -103,6 +107,10 @@ extension HomebrewModule {
         case .succeeded(let result):
             let after = await client.lastSuccessfulUpdate(settings: settings)
             guard !Task.isCancelled else { return nil }
+            guard let after else {
+                postponeCheck(because: "brew gave no date")
+                return .packages
+            }
             // Even without news: a command in Terminal may have changed the packages.
             return recordEnd(of: result, before: before, after: after) ? .everything : .packages
         }
@@ -111,17 +119,21 @@ extension HomebrewModule {
     private func readAgain(_ reads: CheckReads) async {
         if reads == .everything {
             await refresh(BrewWrite.update.changes, sourcesChanged: false)
-        } else if reads == .packages || updates.areUnreadable {
-            // Unreadable: perhaps because brew was updating itself meanwhile. Once: a read that fails again waits for
-            // the next check. Never the updates alone: after an upgrade in Terminal, the old version would show with
-            // nothing to update.
-            await performReload()
+            return
+        }
+        // The command reads the packages again when it ends.
+        guard !isChangingPackages else { return }
+        if reads == .packages || updates.areUnreadable || packageReads.isWaiting {
+            // Unreadable, now or once a read still running ends: perhaps because brew was updating itself meanwhile.
+            // Once: a read that fails again waits for the next check. Never the updates alone: after an upgrade in
+            // Terminal, the old version would show with nothing to update.
+            await performReload(isQuiet: reads == .nothing)
         }
     }
 
     /// After an exit code 0, only the date proves that the update worked.
-    private func recordEnd(of result: CommandResult, before: Date?, after: Date?) -> Bool {
-        guard let after, BrewFreshness.hasMoved(from: before, to: after, now: .now) else {
+    private func recordEnd(of result: CommandResult, before: Date?, after: Date) -> Bool {
+        guard BrewFreshness.hasMoved(from: before, to: after, now: .now) else {
             record(BrewCheckFailure(.other, output: result.standardOutput + result.standardError, date: .now))
             return false
         }

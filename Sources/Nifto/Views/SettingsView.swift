@@ -6,6 +6,8 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(ModuleRegistry.self) private var registry
 
+    static let pageKey = "settings.page"
+
     enum Page: Hashable, RawRepresentable {
         case general, modules, permissions
         case module(String)
@@ -37,7 +39,7 @@ struct SettingsView: View {
     }
 
     /// HIG › Settings: "Restore the most recently viewed pane."
-    @AppStorage("settings.page") private var page: Page = .general
+    @AppStorage(Self.pageKey) private var page: Page = .general
 
     private var shown: Page {
         page.resolved { registry.module($0)?.makeSettingsView() != nil }
