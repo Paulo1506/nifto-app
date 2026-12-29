@@ -175,7 +175,8 @@ struct AutomaticCheckLoopTests {
 
         record.record(failure(.busyElsewhere, date + 2))
         #expect(saved.failureCount == 2)
-        #expect(saved.lastFailure?.reason == .busyElsewhere)
+        #expect(saved.lastFailure == failure(.other, date + 1))
+        #expect(saved.lastWasBusy)
         #expect(saved.lastAttempt == date + 2)
 
         record.recordSuccess(at: date + 3)

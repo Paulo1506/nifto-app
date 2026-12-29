@@ -23,6 +23,15 @@ public struct BrewCheckFailure: Sendable, Codable, Equatable {
         self.lastLines = lastLines
     }
 
+    public init(_ knownReason: Reason? = nil, output: String, date: Date) {
+        self.init(
+            reason: knownReason ?? Self.reason(in: output), date: date, lastLines: Self.lastLines(of: output))
+    }
+
+    public func isRepaired(by lastSuccess: Date?, now: Date) -> Bool {
+        BrewFreshness.hasMoved(from: date, to: lastSuccess, now: now)
+    }
+
     /// Two wordings for the same failure: brew's messages changed after 7.0.22 (`cmd/update.sh`, `utils/lock.sh`).
     public static func reason(in output: String) -> Reason {
         // "Permission denied (publickey)" is a server refusing an SSH key, for a private source.

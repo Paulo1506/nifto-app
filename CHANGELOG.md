@@ -16,6 +16,7 @@ Work in progress towards v0.1 (Homebrew module).
 - A module that needs a missing tool shows as unavailable, with a link to get it (Homebrew), and starts once the tool is installed.
 - Homebrew module, on one scrolling screen:
   - Homebrew's version, when it was last updated (an update that could not download the catalogue, e.g. offline, does not count; with `HOMEBREW_NO_INSTALL_FROM_API` set, there is no catalogue to date and the last `brew update` counts, even failed), and one **Update Homebrew** button (`brew update`, then the list of updates).
+  - Homebrew: a failed update is shown under "Up to date as of", with details. The line also says when an automatic check runs or gives way to a command.
   - **Packages:** installed formulae and casks with their state, updates first; filter All / Updates; upgrade one, a selection or all (with confirmation). In the list, an update is an orange arrow (its name on hover), so the version has more room. The filter is no longer cut in French.
   - **Search** in the toolbar (File › Find a Package…, ⌘F): filters installed packages and lists the ones not installed, to install in one click.
     The search looks in names and descriptions (`brew search --desc`), to find a package by what it does.
