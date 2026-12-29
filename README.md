@@ -76,7 +76,7 @@ English (primary) and French.
 
 ## Development
 
-The same checks run on every commit (Git hook) and on GitHub (CI):
+The same checks run on every commit (Git hook) and on GitHub (CI), which also builds the app:
 
 ```sh
 git config core.hooksPath .githooks                      # enable the Git hooks (checks, commit messages), once per clone
