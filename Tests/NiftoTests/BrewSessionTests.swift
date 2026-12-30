@@ -107,13 +107,13 @@ struct BrewSessionTests {
     @Test func cancelStopsBrewWithoutStoppingTheCaller() async throws {
         let brew = try FakeBrew("sleep 30")
         let session = makeSession(brew)
-        let clock = ContinuousClock.now
 
         let caller = Task {
             let outcome = await session.run(.update)
             return (outcome, Task.isCancelled)
         }
         try await waitUntilBrewRuns(brew)
+        let clock = ContinuousClock.now
         session.cancel()
         let (outcome, callerCancelled) = await caller.value
 
@@ -149,9 +149,9 @@ struct BrewSessionTests {
     @Test func cancellingTheCallerStopsBrew() async throws {
         let brew = try FakeBrew("sleep 30")
         let session = makeSession(brew)
-        let clock = ContinuousClock.now
 
         let caller = try await start(.update, on: session, brew: brew)
+        let clock = ContinuousClock.now
         caller.cancel()
 
         #expect(await caller.value.cancelled)

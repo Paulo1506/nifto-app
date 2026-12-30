@@ -111,11 +111,11 @@ struct HomebrewModuleTests {
     @Test func turningTheModuleOffStopsTheBrewOfAReload() async throws {
         let brew = try FakeBrew("sleep 30")
         let module = makeModule(brew)
-        let start = ContinuousClock.now
 
         module.reload()
         // brew logs its call when it starts: the stop reaches a running process.
         try #require(try await waitUntil { brew.calls.contains("--version") })
+        let start = ContinuousClock.now
         module.stop()
         await module.waitUntilIdle()
 

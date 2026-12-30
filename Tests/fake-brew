@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# One file for all the fakes: macOS scans each new executable at its first launch, which is slow.
+script="$0.sh"
+[ -e "$script" ] || script="$(readlink "$0").sh" # A test may link to its fake brew.
+. "$script"

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import NiftoTestSupport
 import Testing
 
 @testable import NiftoCore
@@ -39,7 +40,7 @@ struct OutputCoalescerTests {
 
         coalescer?.add("a")
         coalescer?.add("b")
-        for _ in 0..<100 where deliveries.texts.count < 2 { try await Task.sleep(for: .milliseconds(20)) }
+        try #require(try await waitUntil { deliveries.texts.count >= 2 })
 
         #expect(deliveries.texts == ["ab", "c"])
         if deliveries.times.count == 2 {

@@ -96,11 +96,11 @@ struct HomebrewReloadTests {
     @Test func stoppingTheCommandReloadsWithoutAnError() async throws {
         let brew = try FakeBrew(BrewScript.wgetOutdated("upgrade) sleep 30 ;;"))
         let module = makeModule(brew)
-        let start = ContinuousClock.now
 
         module.upgrade([wget])
         // Wait until brew itself runs (it logs its call), so the stop interrupts a real process.
         try #require(try await waitUntil { brew.calls.contains("upgrade --formula wget") })
+        let start = ContinuousClock.now
         module.session.cancel()
         await module.waitUntilIdle()
 
@@ -150,7 +150,7 @@ struct HomebrewReloadTests {
         try #require(module.brewVersion == "4.6.0")
 
         module.updateHomebrew()
-        for _ in 0..<500 where !brew.calls.contains("update") { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(try await waitUntil { brew.calls.contains("update") })
         try #require(module.session.isRunning)
         module.stop()
         await module.waitUntilIdle()

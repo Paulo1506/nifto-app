@@ -133,7 +133,7 @@ extension HomebrewCheckTests {
     @Test func anUpgradeThatStopsTheCheckAddsNoRead() async throws {
         let center = NotificationCenter()
         let brew = try makeBrew(
-            update: "exec sleep 20", others: "upgrade) sleep 1 ;;",
+            update: "exec sleep 20", others: "upgrade) \(hold("upgrading")) ;;",
             before: "if [ \"$1\" = outdated ] && [ -f '\(gate.path)' ]; then \(waitForGate); fi")
         let module = try await loadedModule(brew, center)
         turnOn()
@@ -143,11 +143,13 @@ extension HomebrewCheckTests {
         comeBack(center)
         try #require(try await waitUntil { reads(brew) == [2, 2] })
 
+        try Data().write(to: file("upgrading"))
         module.upgrade([wget])
         try #require(try await waitUntil { brew.calls.contains("upgrade --formula wget") })
         try await Task.sleep(for: .milliseconds(400))
         #expect(reads(brew) == [2, 2])
         try FileManager.default.removeItem(at: gate)
+        try FileManager.default.removeItem(at: file("upgrading"))
         await module.waitUntilIdle()
 
         #expect(reads(brew) == [3, 3])
