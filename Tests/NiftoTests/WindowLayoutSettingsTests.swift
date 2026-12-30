@@ -33,6 +33,12 @@ struct WindowLayoutSettingsTests {
         #expect(WindowLayoutSettings(defaults: store.defaults).margin == 8)
     }
 
+    @Test(arguments: [true, false])
+    func aStoredBooleanIsDefault(_ stored: Bool) {
+        store.defaults.set(stored, forKey: Self.key)
+        #expect(WindowLayoutSettings(defaults: store.defaults).margin == 8)
+    }
+
     @Test func writesKey() {
         WindowLayoutSettings(defaults: store.defaults).margin = 12
         #expect(storedValue == 12)

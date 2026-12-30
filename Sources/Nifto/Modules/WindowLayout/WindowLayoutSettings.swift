@@ -30,7 +30,8 @@ final class WindowLayoutSettings {
 
     private static func readMargin(in defaults: UserDefaults) -> Int {
         guard let value = defaults.object(forKey: marginKey) else { return defaultMargin }
-        guard let margin = value as? Int else {
+        // `as? Int` reads a stored `true` as 1.
+        guard CFGetTypeID(value as CFTypeRef) != CFBooleanGetTypeID(), let margin = value as? Int else {
             logger.error("Cannot read \(marginKey, privacy: .public): the default margin is used")
             return defaultMargin
         }
