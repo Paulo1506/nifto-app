@@ -27,8 +27,11 @@ final class FakeWindowAccess: WindowAccessing {
     var number: CGWindowID = 1
     var minimumSize = CGSize.zero
     var maximumSize = CGSize(width: CGFloat.infinity, height: .infinity)
-    /// From this height, a cut of 20 points or less is accepted without effect.
-    var fullHeight = CGFloat.infinity
+    /// The top of the screen just below. The bottom edge of the window sticks to it, as with AppKit: a cut that leaves
+    /// less than 24 points is accepted without effect, and a window that grows stops there.
+    var screenBelow = CGFloat.infinity
+    /// A window that grows stops there too.
+    var rightEdge = CGFloat.infinity
     /// How many size writes are accepted without effect.
     var ignoredSizeWrites = 0
     /// A new size is seen only after this many more reads.
@@ -117,12 +120,23 @@ final class FakeWindowAccess: WindowAccessing {
             return
         }
         let largest = if let cutSize, pauses < pausesBeforeFullSize { cutSize } else { size }
-        let isCutIgnored = frame.height >= fullHeight && (0...20).contains(frame.height - size.height)
-        let height = isCutIgnored ? frame.height : min(size.height, largest.height, maximumSize.height)
+        let height = heightNearTheScreenBelow(min(size.height, largest.height, maximumSize.height))
+        let width = min(size.width, largest.width, maximumSize.width)
         frame.size = CGSize(
-            width: max(min(size.width, largest.width, maximumSize.width), minimumSize.width),
+            width: max(
+                width > frame.width ? stopped(width, from: frame.width, at: rightEdge - frame.minX) : width,
+                minimumSize.width),
             height: max(height, minimumSize.height))
         frame.origin.x += shiftOnResize
+    }
+
+    private func heightNearTheScreenBelow(_ height: CGFloat) -> CGFloat {
+        if height < frame.height { return frame.minY + height > screenBelow - 24 ? frame.height : height }
+        return stopped(height, from: frame.height, at: screenBelow - frame.minY)
+    }
+
+    private func stopped(_ length: CGFloat, from current: CGFloat, at limit: CGFloat) -> CGFloat {
+        max(min(length, limit), current)
     }
 
     func setPosition(_ position: CGPoint, of window: WindowHandle) throws(WindowAccessError) {

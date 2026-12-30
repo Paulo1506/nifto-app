@@ -50,6 +50,10 @@ struct WindowLayoutModuleTests {
         #expect(makeModule().selectedTab == .quick)
     }
 
+    @Test func hasSettingsPage() {
+        #expect(makeModule().makeSettingsView() != nil)
+    }
+
     @Test func tabLivesInModule() {
         let module = makeModule()
         WindowLayoutPage(model: module).selection.wrappedValue = .saved
