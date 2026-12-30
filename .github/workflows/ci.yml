@@ -2,6 +2,7 @@
 #
 # Same checks as .githooks/pre-commit and .githooks/commit-msg, on GitHub's
 # machines, for every push and pull request: nobody can skip them (no --no-verify here).
+# CI also builds the app bundle; the hook does not, to stay quick.
 # Standard GitHub-hosted runners, macOS included, are free on public repositories.
 
 name: CI
@@ -87,3 +88,6 @@ jobs:
 
       - name: Tests
         run: swift test --skip-build
+
+      - name: App bundle (build.sh, ad-hoc signature)
+        run: ./build.sh

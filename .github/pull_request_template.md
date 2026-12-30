@@ -9,6 +9,7 @@
 - [ ] `swift format lint --strict --recursive Sources Tests Package.swift BuildTools/Package.swift`
 - [ ] `scripts/swiftlint.sh lint --strict`
 - [ ] `swift build --build-tests` (no warnings) and `swift test`
+- [ ] Change to `build.sh`, `Package.swift` or `Resources/`: `./build.sh` succeeds
 - [ ] A test reproduces the bug before the fix (for a fix)
 - [ ] Interface change: tested in the app built with `./build.sh --run`, screenshot of the Nifto window below
 
