@@ -212,4 +212,12 @@ struct BrewTapNameTests {
         #expect(BrewTapName.retiredOfficial.count == 30)
         #expect(!BrewTapName.retiredOfficial.contains("homebrew/core"))
     }
+
+    @Test func knowsMovedSources() {
+        #expect(BrewTapName.isMoved("caskroom/versions"))
+        #expect(BrewTapName.isMoved("Caskroom/homebrew-cask"))
+        #expect(BrewTapName.isMoved("phinze/cask"))
+        #expect(!BrewTapName.isMoved("phinze/tap"))
+        #expect(!BrewTapName.isMoved("acme/caskroom"))
+    }
 }
