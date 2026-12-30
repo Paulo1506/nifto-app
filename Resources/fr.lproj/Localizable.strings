@@ -434,6 +434,9 @@
 "Left Two Thirds" = "Deux tiers à gauche";
 "Right Two Thirds" = "Deux tiers à droite";
 "Restore" = "Restaurer";
+"Margin around windows" = "Marge autour des fenêtres";
+/* Unit after the margin field: points */
+"pt" = "pt";
 
 /* Shortcuts */
 "Space" = "Espace";

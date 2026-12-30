@@ -100,6 +100,25 @@ struct WindowLayoutShortcutsTests {
         #expect(navigation.selectedModuleID == nil)
     }
 
+    @Test(arguments: [0, 20])
+    func pressUsesMargin(_ margin: Int) throws {
+        module.settings.margin = margin
+        module.start()
+        try press(.left)
+        #expect(window.frame.minX == CGFloat(margin))
+    }
+
+    @Test func pressReadsMarginEachTime() throws {
+        module.settings.margin = 0
+        module.start()
+        try press(.left)
+        let writes = window.writes.count
+        module.settings.margin = 20
+        #expect(window.writes.count == writes)
+        try press(.left)
+        #expect(window.frame.minX == 20)
+    }
+
     @Test func pressWithoutAccessOpensPage() throws {
         module.start()
         accessibility.access = .none

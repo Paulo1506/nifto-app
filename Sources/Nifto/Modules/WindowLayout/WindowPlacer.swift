@@ -36,11 +36,17 @@ final class WindowPlacer {
         }
     }
 
+    private struct SizeRefusal: Equatable {
+        let asked: CGRect
+        let left: CGRect
+    }
+
     private let access: any WindowAccessing
     private let screens: () -> [ScreenFrames]
     private let pause: () -> Void
     private var memory = RestoreMemory()
     private var mayHaveMoved = false
+    private var sizeRefusals: [CGWindowID: SizeRefusal] = [:]
 
     init(
         access: any WindowAccessing = LiveWindowAccess(),
@@ -131,10 +137,15 @@ final class WindowPlacer {
         _ window: WindowHandle, to target: Target, remember: (_ start: CGRect, _ end: CGRect?) -> Void
     ) throws(WindowAccessError) -> PlaceOutcome {
         let start = try access.frame(of: window)
+        let number = access.number(of: window)
+        let isRefused = sizeRefusals[number] == SizeRefusal(asked: target.frame, left: start)
         mayHaveMoved = false
         do {
-            let outcome = try move(window, to: target)
+            let outcome = try move(window, to: target, insisting: !isRefused)
             let end = try? access.frame(of: window)
+            sizeRefusals[number] = end.flatMap {
+                $0.size == target.frame.size ? nil : SizeRefusal(asked: target.frame, left: $0)
+            }
             if end != nil || mayHaveMoved { remember(start, end) }
             return outcome
         } catch {
@@ -163,7 +174,9 @@ final class WindowPlacer {
         ScreenPick.holdingMost(of: frame, screens: screens.map(\.frame)).map { screens[$0] } ?? screens.first
     }
 
-    private func move(_ window: WindowHandle, to target: Target) throws(WindowAccessError) -> PlaceOutcome {
+    private func move(
+        _ window: WindowHandle, to target: Target, insisting: Bool
+    ) throws(WindowAccessError) -> PlaceOutcome {
         let frame = target.frame
         let start = try access.frame(of: window)
         let allScreens = screens()
@@ -176,7 +189,12 @@ final class WindowPlacer {
         }
 
         if canResize { try setSize(frame.size, of: window) }
-        let origin = target.origin(for: try access.frame(of: window).size)
+        let firstSize = try access.frame(of: window).size
+        let mayGrowOnceMoved =
+            canResize && insisting
+            && Self.isStoppedByAnEdge(
+                from: start, to: firstSize, asked: frame.size, on: Self.screen(of: start, in: allScreens))
+        let origin = mayGrowOnceMoved ? frame.origin : target.origin(for: firstSize)
         let isMoveAccepted = try setPosition(origin, of: window)
         if canResize {
             try setSize(frame.size, of: window)
@@ -185,7 +203,9 @@ final class WindowPlacer {
             if changesScreen || target.origin(for: sizeNow) != frame.origin {
                 try growToSize(frame.size, window)
             }
-            if let screen { try cutFullHeight(to: frame.size, of: window, on: screen) }
+            if insisting, let screen, allScreens.contains(where: { $0.frame.minY == screen.frame.maxY }) {
+                try cutAtBottomEdge(to: frame, of: window, on: screen)
+            }
         }
 
         let actual = try access.frame(of: window)
@@ -204,6 +224,16 @@ final class WindowPlacer {
         return .placed
     }
 
+    // A window grows only to the edge of its screen, so not at all when it touches it (macOS 27.0.1): it takes the rest
+    // once moved. An app that refuses the size looks the same.
+    private static func isStoppedByAnEdge(
+        from start: CGRect, to size: CGSize, asked: CGSize, on screen: ScreenFrames?
+    ) -> Bool {
+        guard let edge = screen?.visible else { return false }
+        return (size.width < asked.width && (size.width > start.width || start.maxX >= edge.maxX))
+            || (size.height < asked.height && (size.height > start.height || start.maxY >= edge.maxY))
+    }
+
     // After a move to a larger screen, the size can stay cut to the old one for a few milliseconds.
     private func growToSize(_ size: CGSize, _ window: WindowHandle) throws(WindowAccessError) {
         for _ in 0..<5 {
@@ -214,12 +244,13 @@ final class WindowPlacer {
         }
     }
 
-    // On a window as tall as the screen, macOS 27.0.1 can ignore a cut of 20 points or less, and reports no error.
-    private func cutFullHeight(
-        to size: CGSize, of window: WindowHandle, on screen: ScreenFrames
+    // The bottom edge of a window sticks to a screen just below (macOS 27.0.1): a cut that leaves less than 24 points
+    // between them is ignored without an error.
+    private func cutAtBottomEdge(
+        to frame: CGRect, of window: WindowHandle, on screen: ScreenFrames
     ) throws(WindowAccessError) {
-        let height = try access.frame(of: window).height
-        guard height > size.height, height >= screen.visible.height else { return }
+        let size = frame.size
+        guard frame.maxY > screen.visible.maxY - 24, try access.frame(of: window).height > size.height else { return }
         try setSize(CGSize(width: size.width, height: size.height - 40), of: window)
         _ = try isTaken { () throws(WindowAccessError) in try access.setSize(size, of: window) }
     }

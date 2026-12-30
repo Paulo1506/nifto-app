@@ -15,12 +15,13 @@ final class WindowLayoutModule: NiftoModule {
     /// selected; not saved, so a new launch starts on the first tab.
     var selectedTab: WindowLayoutTab = .quick
 
+    let settings: WindowLayoutSettings
+
     @ObservationIgnored private let context: ModuleContext
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let placer: WindowPlacer
     @ObservationIgnored private let beep: () -> Void
     private static let logger = Logger(subsystem: "io.github.paulo1506.nifto", category: "window-layout")
-    private static let margin: CGFloat = 8
 
     init(
         context: ModuleContext, defaults: UserDefaults = .standard, placer: WindowPlacer = WindowPlacer(),
@@ -28,6 +29,7 @@ final class WindowLayoutModule: NiftoModule {
     ) {
         self.context = context
         self.defaults = defaults
+        settings = WindowLayoutSettings(defaults: defaults)
         self.placer = placer
         self.beep = beep
     }
@@ -42,7 +44,9 @@ final class WindowLayoutModule: NiftoModule {
         AnyView(WindowLayoutPage(model: self))
     }
 
-    func makeSettingsView() -> AnyView? { nil }
+    func makeSettingsView() -> AnyView? {
+        AnyView(WindowLayoutSettingsView(settings: settings))
+    }
 
     func shortcut(for action: WindowAction) -> KeyCombo? {
         let key = Self.storageKey(for: action)
@@ -82,7 +86,7 @@ final class WindowLayoutModule: NiftoModule {
         }
         let outcome =
             switch placement {
-            case .zone(let zone): placer.placeFront(in: zone, margin: Self.margin)
+            case .zone(let zone): placer.placeFront(in: zone, margin: CGFloat(settings.margin))
             case .previousScreen: placer.moveFront(toNextScreen: false)
             case .nextScreen: placer.moveFront(toNextScreen: true)
             case .restore: placer.restoreFront()
