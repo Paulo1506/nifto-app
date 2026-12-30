@@ -26,7 +26,6 @@ struct CommandRunnerEdgeCaseTests {
     }
 
     @Test func cancellationStopsTheProcessAndThrows() async throws {
-        let start = Date()
         let output = Mutex("")
         let collect: @Sendable (String) -> Void = { chunk in output.withLock { $0 += chunk } }
         let task = Task {
@@ -36,6 +35,7 @@ struct CommandRunnerEdgeCaseTests {
         }
         // Cancelled once the command runs, not before it starts: that case has its own path.
         try await waitForReady(output)
+        let start = Date()
         task.cancel()
         await #expect(throws: CancellationError.self) { try await task.value }
         #expect(Date().timeIntervalSince(start) < 5)
@@ -60,8 +60,10 @@ struct CommandRunnerEdgeCaseTests {
         // Never leave it behind, even if the test fails; only while it lives (its pid may be reused).
         defer { if kill(child, 0) == 0 { kill(child, SIGKILL) } }
 
+        let start = Date()
         task.cancel()
         _ = try? await task.value
+        #expect(Date().timeIntervalSince(start) < 5)
 
         // `kill(pid, 0)` checks that a process exists without sending it anything.
         #expect(try await waitUntil(attempts: 200) { kill(child, 0) != 0 })

@@ -85,16 +85,16 @@ extension HomebrewCheckTests {
         let center = NotificationCenter()
         let brew = try makeBrew(update: good(), before: answersOnceUpgraded)
         let module = try await loadedModule(brew, center)
-        module.lastPackagesReadStart = .now - .seconds(59)
+        let lastRead = ContinuousClock.now - .seconds(59)
+        module.lastPackagesReadStart = lastRead
         try Data().write(to: upgraded)
 
         comeBack(center, kind)
         comeBack(center, kind)
-        try await Task.sleep(for: .milliseconds(300))
-        await module.waitUntilIdle()
-        #expect(reads(brew) == [1, 1])
 
-        #expect(try await waitUntil { module.installed.map(\.installedVersion) == ["1.25"] })
+        try #require(try await waitUntil { module.installed.map(\.installedVersion) == ["1.25"] })
+        let wait = try #require(module.lastPackagesReadStart) - lastRead
+        #expect(wait >= .seconds(60))
         try await Task.sleep(for: .milliseconds(300))
         #expect(reads(brew) == [2, 2])
         module.stop()

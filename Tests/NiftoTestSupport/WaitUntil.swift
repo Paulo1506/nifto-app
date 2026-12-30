@@ -3,6 +3,9 @@
 /// Waits until `condition` holds, checking every 10 ms, and fails the wait after `attempts`
 /// checks (5 s by default).
 ///
+/// Broken code fails only if the wait ends first: do not make it longer than what the test holds
+/// (a gate, a `sleep`). A test about when something happens checks a date or a duration.
+///
 /// A test that stops a command waits for a sign from the command itself (the fake brew logged
 /// its call, a script printed "ready" after setting its traps), never for a fixed delay: a
 /// cancel that lands too early stops nothing, and the test passes for the wrong reason.

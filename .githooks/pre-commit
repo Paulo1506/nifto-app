@@ -51,8 +51,9 @@ fi
 
 step "Tests"
 if ! swift test --skip-build >"$log" 2>&1; then
-    tail -n 30 "$log" >&2
-    red "Tests failed."
+    grep -E '✘ Test .* recorded an issue|Fatal error:|^error:' "$log" >&2 || tail -n 30 "$log" >&2
+    trap - EXIT
+    red "Tests failed. Full log: $log"
     exit 1
 fi
 
