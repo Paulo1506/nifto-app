@@ -180,4 +180,10 @@ public enum BrewTapName {
             "gui", "head-only", "linux-fonts", "livecheck", "nginx", "php", "portable-ruby", "python", "science",
             "services", "test-bot", "tex", "versions", "x11",
         ].map { "homebrew/\($0)" })
+
+    /// `brew tap` stops on each with "was moved" (`tap.rb:713`).
+    public static func isMoved(_ name: String) -> Bool {
+        let name = canonical(name)
+        return name.hasPrefix("caskroom/") || name == "phinze/cask"
+    }
 }
