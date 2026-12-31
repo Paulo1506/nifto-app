@@ -34,6 +34,7 @@ expect() {
 
 step "Valid messages"
 expect pass "type and scope" "feat(homebrew): show the size of each installed package"
+expect pass "launcher scope" "feat(launcher): open the bar"
 expect pass "window-layout scope" "feat(window-layout): add the module"
 expect pass "screenshot scope" "feat(screenshot): add the module"
 expect pass "volume scope" "feat(volume): add the sound module"
@@ -78,6 +79,7 @@ expect fail "no type" "add search to the Homebrew module"
 expect fail "unknown type" "feature(homebrew): add search"
 expect fail "uppercase type" "Feat(homebrew): add search"
 expect fail "unknown scope" "feat(brew): add search"
+expect fail "French scope" "feat(lanceur): open the bar"
 expect fail "plural scope" "feat(screenshots): x"
 expect fail "uppercase scope" "feat(Volume): x"
 expect fail "sound scope" "feat(sound): x"
@@ -142,6 +144,13 @@ same ".gitmessage scopes" "$(sed -n 's/^# Scopes: *//p' "$root/.gitmessage")" "$
 # shellcheck disable=SC2016 # the backticks are Markdown, not a command
 table=$(sed -n 's/^| `\([a-z0-9-]*\)` |.*/\1/p' "$root/CONTRIBUTING.md" | tr '\n' ' ')
 same "CONTRIBUTING.md tables" "${table% }" "$types $scopes"
+if [[ " $scopes " == *" homebrew launcher "* ]]; then
+    passed=$((passed + 1))
+else
+    failed=$((failed + 1))
+    red "FAIL: the launcher scope should come right after homebrew"
+    red "    checker: $scopes"
+fi
 
 step "Result"
 printf '%d passed, %d failed\n' "$passed" "$failed"
