@@ -35,6 +35,54 @@ extension BrewfileImportPlanTests {
         #expect(plan([brew("homebrew/core/wget")], installed: ["wget"]).alreadyInstalled == ["wget"])
     }
 
+    @Test(arguments: [true, false])
+    func anOfficialNameIsNotThePackageOfAnotherSource(_ officialFirst: Bool) {
+        let lines = [brew("Homebrew/Core/tart"), brew("tart")]
+        let plan = plan(
+            officialFirst ? lines : lines.reversed(), facts: ["tart": .init(fullName: "acme/tap/tart")],
+            notFound: ["Homebrew/Core/tart"], selected: ["acme/tap"])
+        #expect(plan.leftOut == [left(officialFirst ? 1 : 2, "tart", .notFound)])
+        #expect(plan.formulae == [Plan.Package(name: "acme/tap/tart", notes: [.from("acme/tap")])])
+    }
+
+    @Test func anOfficialNameDoesNotTakeAnotherSource() {
+        let plan = plan(
+            [brew("homebrew/core/x")], facts: ["homebrew/core/x": .init(fullName: "acme/tap/x")])
+        #expect(plan.formulae == [Plan.Package(name: "x", notes: [])])
+        #expect(plan.sources.isEmpty)
+    }
+
+    // MARK: A source Homebrew does not trust
+
+    @Test func aRefusedPackageIsLeftOutWithItsSource() {
+        let plan = plan([brew("SST"), brew("jq")], refused: ["SST": "acme/tap/sst"], selected: ["acme/tap"])
+        #expect(plan.leftOut == [left(1, "sst", .sourceNotTrusted("acme/tap"))])
+        #expect(plan.formulae.map(\.name) == ["jq"])
+        #expect(plan.sources.isEmpty)
+    }
+
+    @Test func aRefusedPackageWrittenWithItsSourceIsStillAChoice() {
+        let plan = plan(
+            [brew("sst"), brew("acme/tap/sst")], refused: ["sst": "acme/tap/sst"], selected: ["acme/tap"])
+        #expect(plan.leftOut == [left(1, "sst", .sourceNotTrusted("acme/tap"))])
+        #expect(plan.formulae.map(\.name) == ["acme/tap/sst"])
+    }
+
+    @Test(arguments: [true, false])
+    func aRefusedNameAndItsOfficialNameHaveTheirOwnReasons(_ officialFirst: Bool) {
+        let lines = [brew("homebrew/core/sst"), brew("sst")]
+        let plan = plan(
+            officialFirst ? lines : lines.reversed(), notFound: ["homebrew/core/sst"],
+            refused: ["sst": "acme/tap/sst"])
+        let reasons: [Plan.Reason] = [.notFound, .sourceNotTrusted("acme/tap")]
+        #expect(plan.leftOut.map(\.reason) == (officialFirst ? reasons : reasons.reversed()))
+    }
+
+    @Test func aRefusedPackageThatIsInstalledIsNotRefused() {
+        let plan = plan([brew("sst")], installed: ["acme/tap/sst"], refused: ["sst": "acme/tap/sst"])
+        #expect(plan.leftOut == [left(1, "sst", .installedFrom("acme/tap"))])
+    }
+
     // MARK: Third-party sources
 
     @Test func aSourceIsLeftOutUntilItIsSelected() throws {

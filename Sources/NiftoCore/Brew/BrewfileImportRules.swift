@@ -9,17 +9,19 @@ struct BrewfileImportItem {
     var options: [String]
     /// Set when Nifto cannot tell which source or package brew takes from this line.
     let refusal: BrewfileImportPlan.Reason?
+    let untrustedSource: String?
 
     static func merged(_ entries: [BrewfileEntry], names: BrewfileImportNames) -> [Self] {
         struct Key: Hashable {
             let name: String
             let package: BrewPackageRef?
+            let untrustedSource: String?
         }
         var items: [Self] = []
         var positions: [Key: Int] = [:]
         for entry in entries {
             let item = Self(entry, names: names)
-            let key = Key(name: item.name, package: item.package)
+            let key = Key(name: item.name, package: item.package, untrustedSource: item.untrustedSource)
             if item.refusal == nil, let position = positions[key] {
                 items[position].pin = items[position].pin || item.pin
                 items[position].options += item.options
@@ -34,6 +36,7 @@ struct BrewfileImportItem {
     private init(_ entry: BrewfileEntry, names: BrewfileImportNames) {
         let writtenPackage = entry.packageKind.map { BrewPackageRef(name: entry.name, kind: $0) }
         package = writtenPackage.flatMap(names.realName(ofFileName:))
+        untrustedSource = writtenPackage.flatMap(names.untrustedSource(ofFileName:))
         let readName = writtenPackage == nil ? BrewfileImportNames.source(inFile: entry.name) : package?.name
         name = readName ?? entry.name
         line = entry.line
@@ -51,27 +54,34 @@ struct BrewfileImportItem {
 struct BrewfileImportNames {
     private let facts: [BrewPackageRef: BrewInstallFacts]
     private let factsByRealName: [BrewPackageRef: BrewInstallFacts]
+    private let refused: [BrewPackageRef: BrewTrustTarget]
 
-    init(facts: [BrewPackageRef: BrewInstallFacts]) {
+    init(facts: [BrewPackageRef: BrewInstallFacts], refused: [BrewPackageRef: BrewTrustTarget]) {
         self.facts = Dictionary(
-            facts.compactMap { package, facts in Self.package(inFile: package).map { ($0, facts) } },
-            uniquingKeysWith: { first, _ in first })
+            facts.map { (Self.question(inFile: $0), $1) }, uniquingKeysWith: { first, _ in first })
+        self.refused = Dictionary(
+            refused.map { (Self.question(inFile: $0), $1) }, uniquingKeysWith: { first, _ in first })
         self.factsByRealName = Dictionary(
             facts.map { (Self.package(fromBrew: BrewPackageRef(name: $1.fullName, kind: $0.kind)), $1) },
             uniquingKeysWith: { first, _ in first })
     }
 
     func realName(ofFileName package: BrewPackageRef) -> BrewPackageRef? {
-        guard let package = Self.package(inFile: package) else { return nil }
-        return realName(package)
+        guard let name = Self.package(inFile: package) else { return nil }
+        return realName(name, askedAs: Self.question(inFile: package))
     }
 
-    private func realName(_ package: BrewPackageRef) -> BrewPackageRef {
-        guard let facts = facts[package] else { return package }
+    private func realName(_ package: BrewPackageRef, askedAs question: BrewPackageRef) -> BrewPackageRef {
+        guard let facts = facts[question] else { return package }
         let realName = Self.package(fromBrew: BrewPackageRef(name: facts.fullName, kind: package.kind))
         // A source written in the file stays, or the rules about it would read another one.
-        guard let source = BrewTapName.tap(ofPackage: package.name) else { return realName }
-        return BrewTapName.tap(ofPackage: realName.name) == source ? realName : package
+        guard BrewTapName.tap(ofPackage: question.name) != nil else { return realName }
+        return BrewTapName.tap(ofPackage: realName.name) == BrewTapName.tap(ofPackage: package.name)
+            ? realName : package
+    }
+
+    func untrustedSource(ofFileName package: BrewPackageRef) -> String? {
+        refused[Self.question(inFile: package)]?.tapName
     }
 
     /// `package` has its real name.
@@ -82,7 +92,10 @@ struct BrewfileImportNames {
     func conflicts(of package: BrewPackageRef) -> [BrewPackageRef] {
         guard package.kind == .formula, let facts = facts(of: package) else { return [] }
         return facts.conflictsWith.map {
-            realName(Self.package(fromBrew: BrewPackageRef(name: $0, kind: .formula))).withoutSource
+            let conflict = Self.package(fromBrew: BrewPackageRef(name: $0, kind: .formula))
+            let official = BrewPackageRef(name: "homebrew/core/\(conflict.name)", kind: .formula)
+            let question = self.facts[official] == nil ? conflict : official
+            return realName(conflict, askedAs: question).withoutSource
         }
         .uniqued()
     }
@@ -93,6 +106,17 @@ struct BrewfileImportNames {
         let source = BrewTapName.canonical(name)
         let isRead = !name.contains("/linuxbrew-") && !source.contains("/homebrew-") && !source.contains("/linuxbrew-")
         return isRead ? source : nil
+    }
+
+    /// What brew is asked. For `x` it also looks in the added sources, for `homebrew/core/x` it does not, and there it
+    /// refuses capitals (Homebrew 7.0.22).
+    static func question(inFile package: BrewPackageRef) -> BrewPackageRef {
+        guard let source = BrewTapName.tap(ofPackage: package.name)?.lowercased(), BrewTapName.isCoreTap(source) else {
+            return self.package(inFile: package) ?? package
+        }
+        let official = BrewTapName.canonical(source) == "homebrew/cask" ? "homebrew/cask" : "homebrew/core"
+        return BrewPackageRef(
+            name: "\(official)/\(BrewPackageRef.shortName(package.name).lowercased())", kind: package.kind)
     }
 
     private static func package(inFile package: BrewPackageRef) -> BrewPackageRef? {
@@ -161,7 +185,7 @@ struct BrewfileImportRules {
     }
 
     /// `package` is not installed under its own name.
-    func reasonToLeaveOut(_ package: BrewPackageRef) -> BrewfileImportPlan.Reason? {
+    func reasonToLeaveOut(_ package: BrewPackageRef, untrustedSource: String?) -> BrewfileImportPlan.Reason? {
         let source = BrewTapName.tap(ofPackage: package.name)
         // A name given by brew, which it would read differently in the file Nifto writes.
         if let source, BrewfileImportNames.source(inFile: source) != source { return .invalidName }
@@ -171,6 +195,7 @@ struct BrewfileImportRules {
             return .installedFrom(BrewTapName.tap(ofPackage: other) ?? package.kind.officialSource)
         }
         if let sourceReason { return sourceReason }
+        if let untrustedSource { return .sourceNotTrusted(untrustedSource) }
         if notFound.contains(package) { return .notFound }
         guard let facts = names.facts(of: package) else { return nil }
         if facts.isDisabled { return .disabled }
@@ -189,6 +214,8 @@ extension BrewfileSkippedLine.Reason {
 
 extension BrewPackageRef {
     var withoutSource: Self { Self(name: Self.shortName(name), kind: kind) }
+
+    var isFromOfficialSource: Bool { BrewTapName.tap(ofPackage: name).map(BrewTapName.isCoreTap) ?? false }
 }
 
 extension BrewPackageKind {

@@ -50,7 +50,7 @@ extension BrewParser {
 
     // MARK: Decoding
 
-    private static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+    static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
         do {
             return try decoder.decode(type, from: data)
         } catch let DecodingError.keyNotFound(key, context) {
@@ -172,8 +172,8 @@ extension BrewParser {
         let declaredDirectly: Bool?
     }
 
-    /// For the fields the list can do without: a value of an unexpected type becomes `nil` instead of failing the list.
-    private struct Lenient<Value: Decodable>: Decodable {
+    /// For the fields that are not needed: a value of an unexpected type becomes `nil` instead of failing the read.
+    struct Lenient<Value: Decodable>: Decodable {
         let value: Value?
         init(from decoder: any Decoder) throws {
             value = try? decoder.singleValueContainer().decode(Value.self)
@@ -184,10 +184,11 @@ extension BrewParser {
         let formula: [String]?
     }
 
-    private struct ArtifactDTO: Decodable {
+    struct ArtifactDTO: Decodable {
         let appPaths: [String]
+        let mayAskForPassword: Bool
 
-        private enum CodingKeys: String, CodingKey { case app, target }
+        private enum CodingKeys: String, CodingKey { case app, target, pkg, keyboardLayout, installer }
 
         private struct Name: Decodable {
             let value: String?
@@ -197,9 +198,16 @@ extension BrewParser {
         }
 
         init(from decoder: any Decoder) throws {
-            guard let container = try? decoder.container(keyedBy: CodingKeys.self),
-                let apps = try? container.decode([Name].self, forKey: .app)
-            else {
+            guard let container = try? decoder.container(keyedBy: CodingKeys.self) else {
+                appPaths = []
+                mayAskForPassword = false
+                return
+            }
+            let installers = try? container.decode([Lenient<InstallerDTO>].self, forKey: .installer)
+            mayAskForPassword =
+                container.contains(.pkg) || container.contains(.keyboardLayout)
+                || (installers ?? []).contains { $0.value?.script?.sudo == true }
+            guard let apps = try? container.decode([Name].self, forKey: .app) else {
                 appPaths = []
                 return
             }
@@ -210,6 +218,11 @@ extension BrewParser {
                 appPaths = names.map { "/Applications/\($0)" }
             }
         }
+    }
+
+    private struct InstallerDTO: Decodable {
+        struct Script: Decodable { let sudo: Bool? }
+        let script: Script?
     }
 
     /// `working_dir` is not read: it holds the user's home path.

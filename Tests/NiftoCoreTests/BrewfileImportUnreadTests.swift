@@ -43,7 +43,8 @@ extension BrewfileImportPlanTests {
         let document = try await BrewfileReader(ruby: HomebrewRuby.url.value).read(file, host: .current)
         try #require(document.entries.map(\.name) == ["acme/tap/x"])
         let plan = Plan(
-            document: document, installed: [], addedSources: [], facts: [:], notFound: [], appExists: { _ in false })
+            document: document, installed: [], addedSources: [], facts: [:], notFound: [], refused: [:],
+            appExists: { _ in false })
         #expect(plan.sources.isEmpty)
         #expect(plan.leftOut.last?.reason == .fileNotFullyRead)
     }

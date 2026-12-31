@@ -8,8 +8,8 @@ import Testing
 /// With Homebrew's own Ruby: without Homebrew, these tests fail.
 @Suite("Brewfile reader", .timeLimit(.minutes(2)))
 struct BrewfileReaderTests {
-    private static let arm = BrewfileHost(architecture: .arm)
-    private static let intel = BrewfileHost(architecture: .intel)
+    private static let arm = BrewfileHost(architecture: .arm, macOSMajorVersion: 26)
+    private static let intel = BrewfileHost(architecture: .intel, macOSMajorVersion: 26)
 
     private func document(_ text: String, host: BrewfileHost = arm) async throws -> BrewfileDocument {
         try await BrewfileReader(ruby: HomebrewRuby.url.value).read(Data(text.utf8), host: host)
