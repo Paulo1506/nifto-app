@@ -64,6 +64,7 @@ A `feat` or `fix` that removes something goes under Removed; a security fix unde
 | Scope | Covers |
 |---|---|
 | `homebrew` | Homebrew module (`Sources/Nifto/Modules/Homebrew`, `Sources/NiftoCore/Brew`) |
+| `launcher` | Launcher module (`Sources/Nifto/Modules/Launcher`, `Sources/NiftoCore/Launcher`) |
 | `window-layout` | Window Layout module (`Sources/Nifto/Modules/WindowLayout`, `Sources/NiftoCore/WindowLayout`) |
 | `screenshot` | Screenshot module (`Sources/Nifto/Modules/Screenshot`, `Sources/NiftoCore/Screenshot`) |
 | `volume` | Sound module (`Sources/Nifto/Modules/Volume`, `Sources/NiftoCore/Volume`) |
