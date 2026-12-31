@@ -249,7 +249,8 @@ extension BrewInstallFactsTests {
               full="$name"
               case "$name" in
               nosuch-suggested) unknown "$name" " Did you mean such or much?" ;;
-              nosuch*|homebrew/*/nosuch*|homebrew/*/added*|homebrew/*/refused*|homebrew/*/*[A-Z]*) unknown "$name" ;;
+              nosuch*|homebrew/*/nosuch*|homebrew/*/added*|homebrew/*/refused*) unknown "$name" ;;
+              homebrew/*/*[[:upper:]]*) unknown "$name" ;;
               refused*)
                 echo "Error: Refusing to load ${kind#--} acme/shut/$name from untrusted tap acme/shut." >&2; exit 1 ;;
               added*) full="acme/open/$name" ;;
