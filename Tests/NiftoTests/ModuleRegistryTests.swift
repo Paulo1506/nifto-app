@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import Foundation
 import NiftoCore
 import NiftoTestSupport
 import SwiftUI
@@ -59,12 +60,6 @@ struct ModuleRegistryTests {
         ]
     }
 
-    private func context(_ center: HotKeyCenter) -> ModuleContext {
-        ModuleContext(
-            navigation: AppNavigation(), hotKeys: center, keyNames: .fake(),
-            permissions: PermissionManager(readLive: { _ in nil }))
-    }
-
     private final class Requirement {
         var isMet: Bool
         init(isMet: Bool) { self.isMet = isMet }
@@ -92,7 +87,8 @@ struct ModuleRegistryTests {
                 make: { _ in FakeModule(id: "off") }),
         ]
         let registry = ModuleRegistry(
-            entries: entries, defaults: store.defaults, menuKeys: { [] }, keyCharacter: { [1: "s", 2: "d"][$0] })
+            entries: entries, context: .fake(), defaults: store.defaults, menuKeys: { [] },
+            keyCharacter: { [1: "s", 2: "d"][$0] })
         #expect(registry.isEnabled("on") && !registry.isEnabled("off"))
         #expect(
             registry.niftoMenuTaken == [
@@ -103,7 +99,8 @@ struct ModuleRegistryTests {
     @Test func appMenuKeysAreTaken() {
         let settings = MenuKey(",", modifiers: .command)
         let registry = ModuleRegistry(
-            entries: [], defaults: store.defaults, menuKeys: { [settings] }, keyCharacter: { [43: ",", 0: "a"][$0] })
+            entries: [], context: .fake(), defaults: store.defaults, menuKeys: { [settings] },
+            keyCharacter: { [43: ",", 0: "a"][$0] })
         #expect(registry.niftoMenuTaken == [KeyCombo(keyCode: 43, modifiers: .command)])
     }
 
@@ -115,7 +112,8 @@ struct ModuleRegistryTests {
         let quit = MenuKey("q", modifiers: .command)
         let keyboard = Keyboard()
         let registry = ModuleRegistry(
-            entries: [], defaults: store.defaults, menuKeys: { [quit] }, keyCharacter: { keyboard.characters[$0] })
+            entries: [], context: .fake(), defaults: store.defaults, menuKeys: { [quit] },
+            keyCharacter: { keyboard.characters[$0] })
         #expect(registry.niftoMenuTaken == [KeyCombo(keyCode: 12, modifiers: .command)])
         keyboard.characters = [12: "a", 0: "q"]
         #expect(registry.niftoMenuTaken == [KeyCombo(keyCode: 0, modifiers: .command)])
@@ -132,17 +130,40 @@ struct ModuleRegistryTests {
             })
         _ = ModuleRegistry(
             entries: [entry],
-            context: ModuleContext(
-                navigation: navigation, hotKeys: HotKeyCenter(registrar: FakeHotKeys()), keyNames: .fake(),
-                permissions: PermissionManager(readLive: { _ in nil })),
+            context: .fake(navigation: navigation),
             defaults: store.defaults)
         #expect(kept === navigation)
+    }
+
+    @Test func moduleReachesItsFolder() throws {
+        var folder: URL?
+        let entry = ModuleEntry(
+            descriptor: FakeModule.descriptor(id: "a"),
+            make: { context in
+                folder = try? context.storage.directory(for: "a")
+                return FakeModule(id: "a")
+            })
+        let storage = ModuleStorage(applicationSupport: store.directory, bundleID: "com.example.app")
+        _ = ModuleRegistry(entries: [entry], context: .fake(storage: storage), defaults: store.defaults)
+
+        let reached = try #require(folder)
+        #expect(reached.path == store.directory.appending(path: "com.example.app/a").path)
+        #expect(FileManager.default.fileExists(atPath: reached.path))
+    }
+
+    @Test func startingAModuleCreatesNoFolder() {
+        let support = store.directory.appending(path: "support")
+        let storage = ModuleStorage(applicationSupport: support, bundleID: "com.example.app")
+        let registry = ModuleRegistry(entries: entries, context: .fake(storage: storage), defaults: store.defaults)
+
+        #expect(registry.module("a") != nil)
+        #expect(!FileManager.default.fileExists(atPath: support.path))
     }
 
     @Test func registryStopRemovesKeys() {
         let hotKeys = FakeHotKeys()
         let center = HotKeyCenter(registrar: hotKeys)
-        let registry = ModuleRegistry(entries: entries, context: context(center), defaults: store.defaults)
+        let registry = ModuleRegistry(entries: entries, context: .fake(hotKeys: center), defaults: store.defaults)
         let owner = ShortcutOwner(moduleID: "a", actionID: "left", name: "Left")
         center.set(KeyCombo(keyCode: 123, modifiers: [.control, .option]), for: owner) {}
         #expect(hotKeys.registered.count == 1)
@@ -153,7 +174,7 @@ struct ModuleRegistryTests {
     }
 
     @Test func quittingAsksTheRunningModulesThenStopsThem() async throws {
-        let registry = ModuleRegistry(entries: entries, defaults: store.defaults)
+        let registry = ModuleRegistry(entries: entries, context: .fake(), defaults: store.defaults)
         let module = try #require(registry.module("a") as? FakeModule)
         #expect(registry.quitQuestion == nil)
 
@@ -167,7 +188,7 @@ struct ModuleRegistryTests {
     @Test func quittingRemovesShortcuts() async throws {
         let hotKeys = FakeHotKeys()
         let center = HotKeyCenter(registrar: hotKeys)
-        let registry = ModuleRegistry(entries: entries, context: context(center), defaults: store.defaults)
+        let registry = ModuleRegistry(entries: entries, context: .fake(hotKeys: center), defaults: store.defaults)
         let module = try #require(registry.module("a") as? FakeModule)
         center.set(
             KeyCombo(keyCode: 123, modifiers: [.control, .option]),
@@ -187,7 +208,7 @@ struct ModuleRegistryTests {
                 descriptor: FakeModule.descriptor(id: "off", enabledByDefault: false),
                 make: { _ in FakeModule(id: "off") }),
         ]
-        let registry = ModuleRegistry(entries: entries, defaults: store.defaults)
+        let registry = ModuleRegistry(entries: entries, context: .fake(), defaults: store.defaults)
         #expect(registry.isEnabled("on"))
         #expect(!registry.isEnabled("off"))
         #expect(registry.module("off") == nil)
@@ -196,7 +217,7 @@ struct ModuleRegistryTests {
     @Test func anUnavailableModuleIsNotCreatedButKeepsTheUsersChoice() throws {
         FakeModule.created = 0
         let registry = ModuleRegistry(
-            entries: [entry("a", requirement: Requirement(isMet: false))], defaults: store.defaults)
+            entries: [entry("a", requirement: Requirement(isMet: false))], context: .fake(), defaults: store.defaults)
         #expect(registry.isEnabled("a"))
         #expect(registry.unmetRequirement("a") != nil)
         #expect(registry.module("a") == nil)
@@ -206,14 +227,16 @@ struct ModuleRegistryTests {
     @Test func anUnavailableModuleCannotBeTurnedOn() throws {
         let defaults = store.defaults
         defaults.set([String](), forKey: "enabledModules")
-        let registry = ModuleRegistry(entries: [entry("a", requirement: Requirement(isMet: false))], defaults: defaults)
+        let registry = ModuleRegistry(
+            entries: [entry("a", requirement: Requirement(isMet: false))], context: .fake(), defaults: defaults)
         registry.setEnabled("a", true)
         #expect(!registry.isEnabled("a"))
     }
 
     @Test func aModuleStartsOnceItsRequirementIsMet() throws {
         let requirement = Requirement(isMet: false)
-        let registry = ModuleRegistry(entries: [entry("a", requirement: requirement)], defaults: store.defaults)
+        let registry = ModuleRegistry(
+            entries: [entry("a", requirement: requirement)], context: .fake(), defaults: store.defaults)
 
         requirement.isMet = true
         registry.refreshAvailability()
@@ -223,7 +246,8 @@ struct ModuleRegistryTests {
 
     @Test func aModuleStopsWhenItsRequirementGoesAway() throws {
         let requirement = Requirement(isMet: true)
-        let registry = ModuleRegistry(entries: [entry("a", requirement: requirement)], defaults: store.defaults)
+        let registry = ModuleRegistry(
+            entries: [entry("a", requirement: requirement)], context: .fake(), defaults: store.defaults)
         let module = registry.module("a") as? FakeModule
 
         requirement.isMet = false
@@ -234,14 +258,14 @@ struct ModuleRegistryTests {
     }
 
     @Test func firstLaunchTurnsOnAvailableModulesOnly() throws {
-        let registry = ModuleRegistry(entries: entries, defaults: store.defaults)
+        let registry = ModuleRegistry(entries: entries, context: .fake(), defaults: store.defaults)
         #expect(registry.isEnabled("a"))
         #expect(!registry.isEnabled("planned"))
         #expect((registry.module("a") as? FakeModule)?.isRunning == true)
     }
 
     @Test func turningOffStopsAndReleasesTheModule() throws {
-        let registry = ModuleRegistry(entries: entries, defaults: store.defaults)
+        let registry = ModuleRegistry(entries: entries, context: .fake(), defaults: store.defaults)
         let module = registry.module("a") as? FakeModule
         registry.setEnabled("a", false)
         #expect(module?.isRunning == false)
@@ -250,10 +274,10 @@ struct ModuleRegistryTests {
 
     @Test func choiceIsSavedBetweenLaunches() throws {
         let defaults = store.defaults
-        ModuleRegistry(entries: entries, defaults: defaults).setEnabled("a", false)
+        ModuleRegistry(entries: entries, context: .fake(), defaults: defaults).setEnabled("a", false)
 
         FakeModule.created = 0
-        let relaunched = ModuleRegistry(entries: entries, defaults: defaults)
+        let relaunched = ModuleRegistry(entries: entries, context: .fake(), defaults: defaults)
         #expect(!relaunched.isEnabled("a"))
         #expect(FakeModule.created == 0)  // a module that is off is never created
     }
@@ -261,7 +285,7 @@ struct ModuleRegistryTests {
     @Test func turningOffThenOnKeepsTheModuleSettings() throws {
         let defaults = store.defaults
         defaults.set(true, forKey: "a.someSetting")
-        let registry = ModuleRegistry(entries: entries, defaults: defaults)
+        let registry = ModuleRegistry(entries: entries, context: .fake(), defaults: defaults)
 
         registry.setEnabled("a", false)
         #expect(defaults.object(forKey: "a.someSetting") as? Bool == true)
@@ -272,7 +296,7 @@ struct ModuleRegistryTests {
     }
 
     @Test func plannedModulesCannotBeTurnedOn() throws {
-        let registry = ModuleRegistry(entries: entries, defaults: store.defaults)
+        let registry = ModuleRegistry(entries: entries, context: .fake(), defaults: store.defaults)
         registry.setEnabled("planned", true)
         #expect(!registry.isEnabled("planned"))
     }
@@ -282,14 +306,15 @@ struct ModuleRegistryTests {
     @Test func ignoresSavedIDsOfModulesThatAreNotBuilt() throws {
         let defaults = store.defaults
         defaults.set(["a", "planned", "removed"], forKey: "enabledModules")
-        let registry = ModuleRegistry(entries: entries, defaults: defaults)
+        let registry = ModuleRegistry(entries: entries, context: .fake(), defaults: defaults)
         #expect(registry.enabledIDs == ["a"])
         #expect(!registry.isEnabled("planned"))
     }
 
     @Test func canBeTurnedOnOnlyWhenTheRequirementIsMet() throws {
         let requirement = Requirement(isMet: false)
-        let registry = ModuleRegistry(entries: [entry("a", requirement: requirement)], defaults: store.defaults)
+        let registry = ModuleRegistry(
+            entries: [entry("a", requirement: requirement)], context: .fake(), defaults: store.defaults)
         #expect(!registry.canBeTurnedOn("a"))
 
         requirement.isMet = true
@@ -304,12 +329,12 @@ struct ModuleRegistryTests {
         let entries = ids.map { id in
             ModuleEntry(descriptor: FakeModule.descriptor(id: id), make: { _ in FakeModule(id: id) })
         }
-        let registry = ModuleRegistry(entries: entries, defaults: store.defaults)
+        let registry = ModuleRegistry(entries: entries, context: .fake(), defaults: store.defaults)
         #expect(registry.enabledModules.map(\.descriptor.id) == ids)
     }
 
     @Test func permissionIsNeededOnlyByModulesThatAreOn() throws {
-        let registry = ModuleRegistry(entries: entries, defaults: store.defaults)
+        let registry = ModuleRegistry(entries: entries, context: .fake(), defaults: store.defaults)
         #expect(registry.isPermissionNeeded(.accessibility))
         #expect(!registry.isPermissionNeeded(.screenRecording))
         registry.setEnabled("a", false)

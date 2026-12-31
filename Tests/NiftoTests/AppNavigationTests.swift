@@ -37,7 +37,7 @@ struct AppNavigationTests {
             ModuleEntry(
                 descriptor: FakeModule.descriptor(id: id, enabledByDefault: isOn), make: { _ in FakeModule(id: id) })
         }
-        return ModuleRegistry(entries: entries, defaults: store.defaults)
+        return ModuleRegistry(entries: entries, context: .fake(), defaults: store.defaults)
     }
 
     @Test func selectPicksARunningModule() {

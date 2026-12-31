@@ -8,6 +8,7 @@ struct ModuleContext {
     let hotKeys: HotKeyCenter
     let keyNames: KeyNames
     let permissions: PermissionManager
+    let storage: ModuleStorage
 }
 
 enum ModuleAvailability {
