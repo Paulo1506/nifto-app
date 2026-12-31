@@ -37,6 +37,7 @@ public struct BrewfileImportPlan: Sendable {
         case fileNotFullyRead
         case installedFrom(String)
         case notFound
+        case sourceNotTrusted(String)
         case disabled
         case sameName
         case sourceNotIncluded
@@ -55,12 +56,14 @@ public struct BrewfileImportPlan: Sendable {
     private let installedNames: [String]
     private let alwaysLeftOut: [LeftOut]
 
-    /// `installed` holds the hidden packages too. The names in `facts` and `notFound` are those of the file.
+    /// `installed` holds the hidden packages too. The names in `facts`, `notFound` and `refused` are
+    /// those of the file.
     public init(
         document: BrewfileDocument, installed: [BrewPackageRef], addedSources: [BrewTap],
-        facts: [BrewPackageRef: BrewInstallFacts], notFound: Set<BrewPackageRef>, appExists: (String) -> Bool
+        facts: [BrewPackageRef: BrewInstallFacts], notFound: Set<BrewPackageRef>,
+        refused: [BrewPackageRef: BrewTrustTarget], appExists: (String) -> Bool
     ) {
-        let names = BrewfileImportNames(facts: facts)
+        let names = BrewfileImportNames(facts: facts, refused: refused)
         let items = BrewfileImportItem.merged(document.entries, names: names)
         let rules = BrewfileImportRules(
             document: document, items: items, installed: installed, addedSources: addedSources, notFound: notFound,
@@ -89,7 +92,7 @@ public struct BrewfileImportPlan: Sendable {
             if rules.isInstalled(package) {
                 installedNames.append(item.name)
                 if item.pin { options.append(("pin", item.name)) }
-            } else if let reason = rules.reasonToLeaveOut(package) {
+            } else if let reason = rules.reasonToLeaveOut(package, untrustedSource: item.untrustedSource) {
                 leftOut.append(LeftOut(line: item.line, name: item.name, reason: reason))
             } else {
                 let facts = names.facts(of: package)

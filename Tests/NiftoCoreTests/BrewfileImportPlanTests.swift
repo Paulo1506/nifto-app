@@ -145,6 +145,16 @@ struct BrewfileImportPlanTests {
         #expect(plan.formulae.map(\.notes) == [[], [.unlinks(["postgresql@19"])]])
     }
 
+    @Test(arguments: ["postgres", "homebrew/core/postgres"])
+    func aConflictUnderAFormerNameIsFoundHoweverTheFileWritesIt(_ name: String) {
+        let plan = plan(
+            [brew(name), brew("x")],
+            facts: [
+                name: .init(fullName: "postgresql@19"), "x": .init(fullName: "x", conflictsWith: ["postgres"]),
+            ])
+        #expect(plan.formulae.map(\.notes) == [[], [.unlinks(["postgresql@19"])]])
+    }
+
     // MARK: What brew says
 
     @Test func whatBrewSaysHoldsUnderAnotherName() {
@@ -180,7 +190,8 @@ struct BrewfileImportPlanTests {
             ],
             skipped: [BrewfileSkippedLine(line: 3, text: "puts 1", reason: reason)])
         let plan = Plan(
-            document: document, installed: [], addedSources: [], facts: [:], notFound: [], appExists: { _ in false })
+            document: document, installed: [], addedSources: [], facts: [:], notFound: [], refused: [:],
+            appExists: { _ in false })
         #expect(plan.leftOut == [left(3, "puts 1", expected)])
         #expect(plan.formulae.map(\.name) == ["wget"])
     }
@@ -320,7 +331,7 @@ extension BrewfileImportPlanTests {
     func plan(
         _ lines: [Line], installed: [String] = [], installedCasks: [String] = [], added: [BrewTap] = [],
         facts: [String: BrewInstallFacts] = [:], caskFacts: [String: BrewInstallFacts] = [:],
-        notFound: [String] = [], apps: Set<String> = [], selected: Set<String> = [],
+        notFound: [String] = [], refused: [String: String] = [:], apps: Set<String> = [], selected: Set<String> = [],
         skipped: BrewfileSkippedLine.Reason? = nil
     ) -> Plan {
         let entries = lines.enumerated().map { index, line in
@@ -334,12 +345,16 @@ extension BrewfileImportPlanTests {
         var allFacts: [BrewPackageRef: BrewInstallFacts] = [:]
         for (name, value) in facts { allFacts[BrewPackageRef(name: name, kind: .formula)] = value }
         for (name, value) in caskFacts { allFacts[BrewPackageRef(name: name, kind: .cask)] = value }
+        var allRefused: [BrewPackageRef: BrewTrustTarget] = [:]
+        for (name, fullName) in refused {
+            allRefused[BrewPackageRef(name: name, kind: .formula)] = BrewTrustTarget(kind: .formula, name: fullName)
+        }
         var plan = Plan(
             document: BrewfileDocument(
                 entries: entries,
                 skipped: skipped.map { [BrewfileSkippedLine(line: 0, text: "skipped", reason: $0)] } ?? []),
             installed: refs(installed, .formula) + refs(installedCasks, .cask), addedSources: added,
-            facts: allFacts, notFound: Set(refs(notFound, .formula)), appExists: apps.contains)
+            facts: allFacts, notFound: Set(refs(notFound, .formula)), refused: allRefused, appExists: apps.contains)
         plan.selectedSources = selected
         return plan
     }

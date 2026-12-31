@@ -38,6 +38,19 @@ public enum BrewParser {
         return nonEmpty(reason)
     }
 
+    static func unknownPackage(_ kind: BrewPackageKind, from errorOutput: String) -> String? {
+        let (start, end) =
+            switch kind {
+            case .formula: ("No available formula with the name \"", "\"")
+            case .cask: ("Cask '", "' is unavailable")
+            }
+        guard let reason = errorReason(from: errorOutput), reason.hasPrefix(start) else { return nil }
+        let rest = reason.dropFirst(start.count)
+        guard let nameEnd = rest.range(of: end)?.lowerBound else { return nil }
+        let name = String(rest[..<nameEnd])
+        return BrewValidation.isValidPackageName(name) ? name : nil
+    }
+
     public static func cleanupPreview(from text: String) -> BrewCleanupPreview {
         var items: [BrewCleanupItem] = []
         var freed: String?

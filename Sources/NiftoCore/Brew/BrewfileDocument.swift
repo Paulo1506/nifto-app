@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import Foundation
+
 public struct BrewfileHost: Sendable {
     public enum Architecture: Sendable { case arm, intel }
 
     public let architecture: Architecture
+    public let macOSMajorVersion: Int
 
     public static var current: Self {
         #if arch(arm64)
-            Self(architecture: .arm)
+            let architecture = Architecture.arm
         #else
-            Self(architecture: .intel)
+            let architecture = Architecture.intel
         #endif
+        return Self(
+            architecture: architecture, macOSMajorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
     }
 }
 
