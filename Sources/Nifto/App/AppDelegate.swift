@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import AppKit
+import NiftoCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let navigation: AppNavigation
@@ -16,7 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registry = ModuleRegistry(
             entries: ModuleCatalog.all,
             context: ModuleContext(
-                navigation: navigation, hotKeys: HotKeyCenter(), keyNames: KeyNames(), permissions: permissions))
+                navigation: navigation, hotKeys: HotKeyCenter(), keyNames: KeyNames(), permissions: permissions,
+                storage: ModuleStorage(
+                    applicationSupport: .applicationSupportDirectory,
+                    bundleID: Bundle.main.bundleIdentifier ?? "io.github.paulo1506.nifto")))
         super.init()
     }
 

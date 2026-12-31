@@ -26,8 +26,8 @@ struct WindowLayoutShortcutsTests {
 
     init() throws {
         store = try TemporaryDefaults()
-        context = ModuleContext(
-            navigation: navigation, hotKeys: HotKeyCenter(registrar: hotKeys), keyNames: .fake(),
+        context = .fake(
+            navigation: navigation, hotKeys: HotKeyCenter(registrar: hotKeys),
             permissions: PermissionManager(
                 readLive: { _ in nil }, accessibility: accessibility, openURL: { _ in },
                 notifications: NotificationCenter(), defaults: store.defaults))
