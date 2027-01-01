@@ -29,7 +29,18 @@ func loadedModule(_ brew: FakeBrew) async -> HomebrewModule {
 /// The formula most tests act on, installed and outdated in `BrewScript.wgetOutdated`.
 let wget = BrewPackageRef(name: "wget", kind: .formula)
 
+func makeGate() throws -> URL {
+    let gate = FileManager.default.temporaryDirectory.appending(path: "nifto-gate-\(UUID().uuidString)")
+    try Data().write(to: gate)
+    return gate
+}
+
 enum BrewScript {
+    /// Ends by itself after 10 s, so that a failed test leaves no process behind.
+    static func wait(for gate: URL) -> String {
+        "i=0; while [ -f '\(gate.path)' ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done"
+    }
+
     /// Answers the read commands like a real brew with one outdated formula (wget).
     /// `extra` handles the other subcommands (`case` branches); `before` runs first, to
     /// answer some calls differently (it must `exit` when it answers).

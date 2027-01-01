@@ -15,9 +15,7 @@ extension HomebrewCheckTests {
 
     private func file(_ name: String) -> URL { cache.appending(path: name) }
 
-    private func hold(_ name: String) -> String {
-        "i=0; while [ -f '\(file(name).path)' ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done"
-    }
+    private func hold(_ name: String) -> String { BrewScript.wait(for: file(name)) }
 
     // MARK: Order
 
