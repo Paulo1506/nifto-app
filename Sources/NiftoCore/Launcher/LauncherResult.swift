@@ -16,7 +16,7 @@ public enum LauncherResult: Sendable {
     /// Saved in the settings: a changed id loses its count.
     public var countedID: String? {
         switch self {
-        case .app(let bundleID, let fileName): "app:\(bundleID ?? "")/\(fileName)"
+        case .app(let bundleID, let fileName): Self.appID(bundleID: bundleID, fileName: fileName)
         case .command(let id): "command:\(id)"
         case .link(let id): "link:\(id.uuidString)"
         case .settingsPane(let extensionID): "pane:\(extensionID)"
@@ -25,4 +25,6 @@ public enum LauncherResult: Sendable {
         case .file, .folder, .calculation, .conversion: nil
         }
     }
+
+    static func appID(bundleID: String?, fileName: String) -> String { "app:\(bundleID ?? "")/\(fileName)" }
 }
