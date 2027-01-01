@@ -25,6 +25,7 @@ final class HomebrewCheckTests {
     let oldDate = Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 - 3 * 86_400).rounded())
 
     var defaults: UserDefaults { temporary.defaults }
+    var settingsPath: String { temporary.directory.appending(path: "defaults").path }
     var record: AutomaticCheckRecord { AutomaticCheckRecord(defaults: defaults) }
 
     init() throws {
@@ -48,7 +49,7 @@ final class HomebrewCheckTests {
     func turnOnInTerminal() throws {
         let write = try Process.run(
             URL(filePath: "/usr/bin/defaults"),
-            arguments: ["write", temporary.directory.appending(path: "defaults").path, Self.enabledKey, "-bool", "YES"])
+            arguments: ["write", settingsPath, Self.enabledKey, "-bool", "YES"])
         write.waitUntilExit()
         try #require(write.terminationStatus == 0)
     }
@@ -67,9 +68,7 @@ final class HomebrewCheckTests {
         "touch '\(catalogue.path)'; echo '\(words)'"
     }
 
-    var waitForGate: String {
-        "i=0; while [ -f '\(gate.path)' ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done"
-    }
+    var waitForGate: String { BrewScript.wait(for: gate) }
 
     /// The Mac's own power mode and connection must not decide of a test.
     func makeCheckedModule(

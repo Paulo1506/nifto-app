@@ -277,6 +277,31 @@ extension HomebrewCheckTests {
         withExtendedLifetime(brew) {}
     }
 
+    private func failureReads() -> String {
+        func text(_ failure: BrewCheckFailure?) -> String {
+            failure.map { "\($0.reason) of \($0.date.timeIntervalSince1970)" } ?? "none"
+        }
+        let new = UserDefaults(suiteName: settingsPath).flatMap { AutomaticCheckRecord(defaults: $0).lastFailure }
+        return "same object: \(text(record.lastFailure)); new object: \(text(new)); file: \(failureInFile(text))"
+    }
+
+    private func failureInFile(_ text: (BrewCheckFailure) -> String) -> String {
+        guard let file = try? Data(contentsOf: URL(filePath: settingsPath + ".plist")),
+            let settings = try? PropertyListSerialization.propertyList(from: file, format: nil) as? [String: Any]
+        else { return "not read" }
+        guard let value = settings["homebrew.check.lastFailure"] else { return "none" }
+        let failure = (value as? Data).flatMap { try? JSONDecoder().decode(BrewCheckFailure.self, from: $0) }
+        return failure.map(text) ?? "not decoded"
+    }
+
+    /// The first read decides: the next ones only say whether the settings still hold the failure.
+    private func expectNoFailure() async throws {
+        guard let failure = record.lastFailure else { return }
+        let atOnce = failureReads()
+        try await Task.sleep(for: .seconds(1))
+        Issue.record("\(failure) is still recorded. At once: \(atOnce). After 1 s: \(failureReads())")
+    }
+
     /// The reload after the failed update has read the old list, and waits for the packages.
     @Test func aCheckThatSucceedsDuringTheReloadOfAFailedUpdateWins() async throws {
         let hasFailed = cache.appending(path: "failed")
@@ -299,7 +324,7 @@ extension HomebrewCheckTests {
         await module.waitUntilIdle()
 
         #expect(module.line == .upToDate(try #require(module.lastUpdate)))
-        #expect(record.lastFailure == nil)
+        try await expectNoFailure()
         #expect(module.outdated.map(\.name) == ["wget"])
         #expect(brew.calls.count { $0 == "update" } == 2)
         module.stop()
