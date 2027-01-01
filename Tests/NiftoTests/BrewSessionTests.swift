@@ -91,11 +91,14 @@ struct BrewSessionTests {
     }
 
     @Test func aSecondCommandIsRefusedWhileOneRuns() async throws {
-        let brew = try FakeBrew("sleep 1")
+        let gate = try makeGate()
+        defer { try? FileManager.default.removeItem(at: gate) }
+        let brew = try FakeBrew(BrewScript.wait(for: gate))
         let session = makeSession(brew)
 
         let first = try await start(.update, on: session, brew: brew)
         let second = await session.run(.doctor)
+        try FileManager.default.removeItem(at: gate)
 
         #expect(!second.didRun)
         #expect(session.errorMessage?.contains("Another Homebrew command") == true)
@@ -127,7 +130,10 @@ struct BrewSessionTests {
     }
 
     @Test func showsItIsStoppingUntilBrewHasStopped() async throws {
-        let brew = try FakeBrew("trap 'echo cleaning; sleep 0.5; exit 130' INT; echo ready; sleep 30")
+        let gate = try makeGate()
+        defer { try? FileManager.default.removeItem(at: gate) }
+        let brew = try FakeBrew(
+            "trap 'echo cleaning; \(BrewScript.wait(for: gate)); exit 130' INT; echo ready; sleep 30")
         let session = makeSession(brew)
 
         let caller = Task { await session.run(.update) }
@@ -140,6 +146,7 @@ struct BrewSessionTests {
         #expect(session.isStopping)
         #expect(session.isRunning)
 
+        try FileManager.default.removeItem(at: gate)
         #expect(await caller.value.cancelled)
         #expect(!session.isStopping)
         #expect(session.runningWrite == nil)
@@ -175,8 +182,11 @@ struct BrewSessionTests {
     }
 
     @Test func aNewSessionWaitsForTheBrewAnOldOneIsStopping() async throws {
+        let gate = try makeGate()
+        defer { try? FileManager.default.removeItem(at: gate) }
         let brew = try FakeBrew(
-            #"if [ "$1" = update ]; then trap 'echo cleaning; sleep 1; exit 130' INT; echo ready; sleep 30; fi"#)
+            "if [ \"$1\" = update ]; then trap 'echo cleaning; \(BrewScript.wait(for: gate)); exit 130' INT; "
+                + "echo ready; sleep 30; fi")
         let old = makeSession(brew)
         let caller = Task { await old.run(.update) }
         try #require(try await waitUntil { old.output.text.contains("ready") })
@@ -185,6 +195,7 @@ struct BrewSessionTests {
 
         let new = makeSession(brew)
         let whileStopping = await new.run(.doctor)
+        try FileManager.default.removeItem(at: gate)
 
         #expect(!whileStopping.didRun)
         #expect(new.errorMessage?.contains("Another Homebrew command") == true)

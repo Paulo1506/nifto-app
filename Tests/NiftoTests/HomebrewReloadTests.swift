@@ -113,12 +113,16 @@ struct HomebrewReloadTests {
     }
 
     @Test func aRefusedCommandReloadsNothing() async throws {
-        let brew = try FakeBrew(BrewScript.wgetOutdated("upgrade) sleep 1 ;;"))
+        let gate = try makeGate()
+        defer { try? FileManager.default.removeItem(at: gate) }
+        let brew = try FakeBrew(BrewScript.wgetOutdated("upgrade) \(BrewScript.wait(for: gate)) ;;"))
         let module = makeModule(brew)
 
         module.upgrade([wget])
-        for _ in 0..<10_000 where module.session.runningCommand == nil { await Task.yield() }
+        try #require(try await waitUntil { module.session.isRunning })
         module.install(BrewPackageRef(name: "jq", kind: .formula))
+        try #require(try await waitUntil { module.session.errorMessage != nil })
+        try FileManager.default.removeItem(at: gate)
         await module.waitUntilIdle()
 
         #expect(!brew.calls.contains("install --formula jq"))
