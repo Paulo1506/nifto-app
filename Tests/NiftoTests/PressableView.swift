@@ -20,6 +20,15 @@ struct PressableView {
 
     var buttonTitles: [String] { elements(.button).map(Self.title) }
 
+    var checkboxTitles: [String] { elements(.checkBox).map(Self.title) }
+
+    var texts: [String] {
+        elements(.staticText).compactMap { element in
+            let value: Any? = element.accessibilityValue?()
+            return value as? String
+        }
+    }
+
     func isEnabled(_ title: String) throws -> Bool {
         try element(.button, title).isAccessibilityEnabled?() == true
     }
@@ -27,6 +36,8 @@ struct PressableView {
     func press(_ title: String) throws { try press(.button, title) }
 
     func tick(_ title: String) throws { try press(.checkBox, title) }
+
+    func disclose(_ title: String) throws { try press(.disclosureTriangle, title) }
 
     private func press(_ role: NSAccessibility.Role, _ title: String) throws {
         let target = try element(role, title)

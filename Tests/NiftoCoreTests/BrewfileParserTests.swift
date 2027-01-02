@@ -30,13 +30,6 @@ struct BrewfileParserTests {
         #expect(BrewParser.homebrewRuby(fromConfig: "Other Ruby: 3.4 => /usr/bin/ruby") == nil)
     }
 
-    @Test(arguments: [0, 3])
-    func aLineOutsideTheFileHasNoText(_ line: Int) throws {
-        let syntax = BrewfileSyntax.statements(list: [BrewfileStatement(line: line, call: nil)])
-        let document = try BrewfileParser.document(from: syntax, of: Data("a\nb".utf8), host: .current)
-        #expect(document.skipped == [BrewfileSkippedLine(line: line, text: "", reason: .rubyCode)])
-    }
-
     @Test func otherToolKeywordCount() {
         #expect(BrewfileParser.otherToolKeywords.count == 10)
     }

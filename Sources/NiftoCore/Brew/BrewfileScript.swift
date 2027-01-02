@@ -92,7 +92,11 @@ enum BrewfileScript {
             before = index.positive? ? body[index - 1].location.end_line : 0
             after = body[index + 1]&.location&.start_line
             is_alone = before != node.location.start_line && after != node.location.end_line
-            { line: node.location.start_line, call: is_alone ? conditional_call(node) : nil }
+            {
+              line: node.location.start_line,
+              firstWord: source.byteslice(node.location.start_offset, node.location.length)[/\A[[:alnum:]_]+/],
+              call: is_alone ? conditional_call(node) : nil,
+            }
           end
           { statements: { list: list } }
         end
@@ -127,5 +131,6 @@ struct BrewfileStatement: Decodable {
     }
 
     let line: Int
+    let firstWord: String?
     let call: Call?
 }

@@ -105,7 +105,7 @@ extension BrewfileImportPlanTests {
         let plan = plan(
             [brew("acme/tap/old")], installed: ["acme/tap/new"],
             facts: ["acme/tap/old": .init(fullName: "acme/tap/new")])
-        #expect(plan.alreadyInstalled == ["acme/tap/new"])
+        #expect(plan.alreadyInstalled.map(\.name) == ["acme/tap/new"])
     }
 
     @Test func aRealNameThatCannotBeWrittenIsLeftOut() {
