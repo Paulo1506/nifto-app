@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import Dispatch
 import Synchronization
 
 public final class InstalledApps: Sendable {
@@ -28,8 +29,12 @@ public final class InstalledApps: Sendable {
     public func read() async -> [InstalledApp] {
         let reading = state.withLock { state in
             if let reading = state.reading { return reading }
-            // A task of its own: the reading goes on when its caller is cancelled.
-            let reading = Task { self.readNow() }
+            let reading = Task {
+                // The disk may be slow: the few threads that Swift tasks share are not kept waiting.
+                await withCheckedContinuation { done in
+                    DispatchQueue.global(qos: .userInitiated).async { done.resume(returning: self.readNow()) }
+                }
+            }
             state.reading = reading
             return reading
         }

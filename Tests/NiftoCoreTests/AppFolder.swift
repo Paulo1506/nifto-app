@@ -91,8 +91,7 @@ final class FakeAppDisk: AppDisk {
         state.withLock { $0.listed.append(folder.path) }
         if let gate {
             state.withLock { $0.readings += 1 }
-            if gate.wait(timeout: .now() + 5) == .timedOut { state.withLock { $0.gaveUp = true } }
-            if Task.isCancelled { return nil }
+            if gate.wait(timeout: .now() + 30) == .timedOut { state.withLock { $0.gaveUp = true } }
         }
         return disk.visibleNames(in: folder)
     }
