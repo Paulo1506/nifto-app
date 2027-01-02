@@ -276,4 +276,22 @@ struct InstalledAppsTests {
         #expect(await apps.count == 1)
         #expect(!disk.gaveUp)
     }
+
+    /// As many readings as there are threads for the Swift tasks: this test could not go on if they held them.
+    @Test func aSlowDiskLeavesTheSwiftTasksTheirThreads() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let disks = (0..<ProcessInfo.processInfo.activeProcessorCount).map { _ in FakeAppDisk(gate: gate) }
+        let readings = disks.map { disk in
+            Task { [places = folder.places()] in
+                await InstalledApps(places: places, disk: disk, workspace: FakeAppWorkspace()).read()
+            }
+        }
+
+        let allStarted = try await waitUntil { disks.allSatisfy { $0.readings == 1 } }
+        for _ in disks { gate.signal() }
+        for reading in readings { _ = await reading.value }
+
+        #expect(allStarted)
+        #expect(!disks.contains { $0.gaveUp })
+    }
 }
