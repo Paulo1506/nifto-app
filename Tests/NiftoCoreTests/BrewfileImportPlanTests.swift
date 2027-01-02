@@ -13,21 +13,22 @@ struct BrewfileImportPlanTests {
     @Test func onlyMissingPackagesAreInstalled() {
         let plan = plan([brew("jq"), brew("wget")], installed: ["jq"], facts: ["wget": .init(fullName: "wget")])
         #expect(plan.formulae == [Plan.Package(name: "wget", notes: [])])
-        #expect(plan.alreadyInstalled == ["jq"])
+        #expect(plan.alreadyInstalled.map(\.name) == ["jq"])
         #expect(plan.packageCount == 1)
         #expect(plan.leftOut.isEmpty)
     }
 
     @Test func aNameInCapitalsIsTheSamePackage() {
         let plan = plan([brew("JQ")], installed: ["jq"])
-        #expect(plan.alreadyInstalled == ["jq"])
+        #expect(plan.alreadyInstalled.map(\.name) == ["jq"])
         #expect(plan.packageCount == 0)
-        #expect(self.plan([brew("Acme/Tap/X")], installed: ["acme/tap/x"]).alreadyInstalled == ["acme/tap/x"])
+        #expect(
+            self.plan([brew("Acme/Tap/X")], installed: ["acme/tap/x"]).alreadyInstalled.map(\.name) == ["acme/tap/x"])
     }
 
     @Test func anInstalledPackageDoesNotNeedItsSource() {
         let plan = plan([brew("getsentry/tools/sentry-cli")], installed: ["getsentry/tools/sentry-cli"])
-        #expect(plan.alreadyInstalled == ["getsentry/tools/sentry-cli"])
+        #expect(plan.alreadyInstalled.map(\.name) == ["getsentry/tools/sentry-cli"])
         #expect(plan.leftOut.isEmpty)
         #expect(plan.sources.isEmpty)
     }
@@ -49,12 +50,23 @@ struct BrewfileImportPlanTests {
 
     @Test func aFormulaAndACaskAreTwoPackages() {
         let plan = plan([brew("docker"), cask("docker")], installed: ["docker"])
-        #expect(plan.alreadyInstalled == ["docker"])
+        #expect(plan.alreadyInstalled.map(\.name) == ["docker"])
         #expect(plan.casks.map(\.name) == ["docker"])
 
         let missing = self.plan([brew("foo"), cask("acme/tap/foo")], selected: ["acme/tap"])
         #expect(missing.formulae.map(\.name) == ["foo"])
         #expect(missing.casks.map(\.name) == ["acme/tap/foo"])
+    }
+
+    @Test func whatIsInstalledHasItsKind() {
+        let plan = plan(
+            [brew("docker"), cask("docker"), tap("acme/tap")], installed: ["docker"], installedCasks: ["docker"],
+            added: [added("acme/tap")])
+        #expect(
+            plan.alreadyInstalled == [
+                Plan.Installed(name: "docker", kind: .formula), Plan.Installed(name: "docker", kind: .cask),
+                Plan.Installed(name: "acme/tap", kind: .tap),
+            ])
     }
 
     // MARK: Notes
@@ -183,16 +195,16 @@ struct BrewfileImportPlanTests {
         (.invalidName, .invalidName),
         (.optionsOnly, .optionsOnly),
     ])
-    func aSkippedLineIsLeftOutWithItsText(_ reason: BrewfileSkippedLine.Reason, _ expected: Plan.Reason) {
+    func aSkippedLineIsLeftOutAsReadInTheFile(_ reason: BrewfileSkippedLine.Reason, _ expected: Plan.Reason) {
         let document = BrewfileDocument(
             entries: [
                 BrewfileEntry(kind: .formula, name: "wget", line: 4, remote: nil, pin: false, optionsLeftOut: [])
             ],
-            skipped: [BrewfileSkippedLine(line: 3, text: "puts 1", reason: reason)])
+            skipped: [BrewfileSkippedLine(line: 3, text: "puts", reason: reason)])
         let plan = Plan(
             document: document, installed: [], addedSources: [], facts: [:], notFound: [], refused: [:],
             appExists: { _ in false })
-        #expect(plan.leftOut == [left(3, "puts 1", expected)])
+        #expect(plan.leftOut == [Plan.LeftOut(line: 3, subject: .statement("puts"), reason: expected)])
         #expect(plan.formulae.map(\.name) == ["wget"])
     }
 
@@ -243,7 +255,8 @@ struct BrewfileImportPlanTests {
         let facts = ["postgres": postgres, "postgresql": postgres]
         let entries = [brew("postgres"), brew("postgresql")]
         #expect(plan(entries, facts: facts).formulae.map(\.name) == ["postgresql@19"])
-        #expect(plan(entries, installed: ["postgresql@19"], facts: facts).alreadyInstalled == ["postgresql@19"])
+        #expect(
+            plan(entries, installed: ["postgresql@19"], facts: facts).alreadyInstalled.map(\.name) == ["postgresql@19"])
     }
 
     @Test(arguments: [[], ["acme/tap"]] as [Set<String>])
@@ -261,6 +274,29 @@ struct BrewfileImportPlanTests {
         plan.selectedSources = ["acme/tap"]
         #expect(plan.formulae.map(\.name) == ["acme/tap/foo"])
         #expect(plan.leftOut == [left(2, "foo", .sameName)])
+    }
+
+    @Test func checkingASourceMovesItsPackages() {
+        let plan = plan([brew("jq"), brew("acme/tap/x"), cask("acme/tap/y")])
+        #expect(plan.formulae.map(\.name) == ["jq"])
+        #expect(plan.leftOut.map(\.reason) == [.sourceNotIncluded, .sourceNotIncluded])
+
+        var copy = plan
+        copy.selectedSources = ["acme/tap"]
+        #expect(copy.formulae.map(\.name) == ["jq", "acme/tap/x"])
+        #expect(copy.casks.map(\.name) == ["acme/tap/y"])
+        #expect(copy.leftOut.isEmpty)
+        #expect(plan.packageCount == 1)
+    }
+
+    @Test func onlyTheSourcesToAddAreCounted() {
+        let lines = [tap("acme/tap"), tap("acme/other"), brew("added/tap/x")]
+        let sources = [added("added/tap")]
+        #expect(plan(lines, added: sources).newSourceCount == 0)
+        #expect(plan(lines, added: sources, selected: ["acme/tap"]).newSourceCount == 1)
+        #expect(plan(lines, added: sources, selected: ["acme/tap", "acme/other"]).newSourceCount == 2)
+        #expect(plan(lines, added: sources, selected: ["added/tap"]).newSourceCount == 0)
+        #expect(plan(lines, added: sources, selected: ["not/offered"]).newSourceCount == 0)
     }
 
     // MARK: The file brew runs
@@ -325,7 +361,7 @@ extension BrewfileImportPlanTests {
     }
 
     func left(_ line: Int, _ name: String, _ reason: Plan.Reason) -> Plan.LeftOut {
-        Plan.LeftOut(line: line, name: name, reason: reason)
+        Plan.LeftOut(line: line, subject: .name(name), reason: reason)
     }
 
     func plan(

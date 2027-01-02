@@ -15,13 +15,15 @@ enum BrewfileParser {
         "cargo", "flatpak", "go", "krew", "mas", "npm", "uv", "vscode", "winget", "whalebrew",
     ]
 
+    private static let keywords = ["tap", "brew", "cask", "cask_args"] + otherToolKeywords
+
     static func check(_ data: Data) throws(BrewfileRefusal) {
         guard data.count <= maxBytes else { throw .tooLarge }
         guard String(validating: data, as: UTF8.self) != nil else { throw .notUTF8 }
     }
 
     static func document(
-        from syntax: BrewfileSyntax, of data: Data, host: BrewfileHost
+        from syntax: BrewfileSyntax, host: BrewfileHost
     ) throws(BrewfileRefusal) -> BrewfileDocument {
         let statements: [BrewfileStatement]
         switch syntax {
@@ -32,7 +34,6 @@ enum BrewfileParser {
         }
         guard statements.count <= maxStatements else { throw .tooManyEntries }
 
-        let lines = data.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false)
         var entries: [BrewfileEntry] = []
         var skipped: [BrewfileSkippedLine] = []
         for statement in statements {
@@ -40,17 +41,33 @@ enum BrewfileParser {
             case .entry(let entry):
                 entries.append(entry)
             case .skipped(let reason):
-                let index = statement.line - 1
-                let text = lines.indices.contains(index) ? shortened(String(decoding: lines[index], as: UTF8.self)) : ""
-                skipped.append(BrewfileSkippedLine(line: statement.line, text: text, reason: reason))
+                skipped.append(
+                    BrewfileSkippedLine(line: statement.line, text: shareableText(of: statement), reason: reason))
             }
         }
         return BrewfileDocument(entries: entries, skipped: skipped)
     }
 
-    private static func shortened(_ line: String) -> String {
-        let text = line.trimmingCharacters(in: .whitespacesAndNewlines.union(["\u{FEFF}"]))
-        return text.count > maxTextLength ? text.prefix(maxTextLength - 1) + "…" : text
+    // MARK: What is shown of a line left out
+
+    /// Never the line itself: a token can be anywhere in it.
+    private static func shareableText(of statement: BrewfileStatement) -> String {
+        guard let call = statement.call, keywords.contains(call.name) else {
+            return shortened(statement.firstWord ?? "")
+        }
+        guard let text = call.texts.first, isName(text) else { return call.name }
+        return shortened("\(call.name) \"\(text)\"")
+    }
+
+    /// Only the form recognised here is shown: a list of what a secret looks like always misses one.
+    private static func isName(_ text: String) -> Bool {
+        let name =
+            #/@?[\p{L}\p{N}][\p{L}\p{N}._+\-]*([ \/][\p{L}\p{N}][\p{L}\p{N}._+\-]*)*(@(latest|[0-9]+(\.[0-9]+){0,2}))?/#
+        return text.wholeMatch(of: name) != nil
+    }
+
+    private static func shortened(_ text: String) -> String {
+        text.count > maxTextLength ? text.prefix(maxTextLength - 1) + "…" : text
     }
 
     // MARK: Statements

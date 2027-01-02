@@ -32,7 +32,7 @@ extension BrewfileImportPlanTests {
         let missing = plan([brew("homebrew/core/wget")])
         #expect(missing.formulae == [Plan.Package(name: "wget", notes: [])])
         #expect(missing.sources.isEmpty)
-        #expect(plan([brew("homebrew/core/wget")], installed: ["wget"]).alreadyInstalled == ["wget"])
+        #expect(plan([brew("homebrew/core/wget")], installed: ["wget"]).alreadyInstalled.map(\.name) == ["wget"])
     }
 
     @Test(arguments: [true, false])
@@ -125,11 +125,11 @@ extension BrewfileImportPlanTests {
         let withLine = plan(entries, installed: ["acme/tap/x"], added: [added("acme/tap")])
         #expect(withLine.sources.isEmpty)
         #expect(withLine.leftOut.isEmpty)
-        #expect(withLine.alreadyInstalled == ["acme/tap/x", "acme/tap"])
+        #expect(withLine.alreadyInstalled.map(\.name) == ["acme/tap/x", "acme/tap"])
 
         let withoutLine = plan([brew("acme/tap/x")], installed: ["acme/tap/x"])
         #expect(withoutLine.sources.isEmpty)
-        #expect(withoutLine.alreadyInstalled == ["acme/tap/x"])
+        #expect(withoutLine.alreadyInstalled.map(\.name) == ["acme/tap/x"])
 
         let missing = plan(entries, added: [added("acme/tap")])
         #expect(missing.sources == [Plan.Source(name: "acme/tap", packageCount: 1)])

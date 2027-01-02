@@ -151,7 +151,7 @@ private struct CleanupDetails: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         if !preview.items.isEmpty {
-            blockTitle(filesTitle, detail: preview.freedSpace.map { Text("about \($0)") })
+            BlockTitle(title: filesTitle, detail: preview.freedSpace.map { Text("about \($0)") })
             PackageBox {
                 ForEach(preview.oldVersions, id: \.path) { item in
                     if let old = item.oldVersion {
@@ -168,8 +168,9 @@ private struct CleanupDetails: View {
             }
         }
         if !choice.unusedNames.isEmpty {
-            blockTitle(
-                Text("Unused dependencies"), detail: Text("^[\(choice.unusedNames.count) package](inflect: true)"))
+            BlockTitle(
+                title: Text("Unused dependencies"),
+                detail: Text("^[\(choice.unusedNames.count) package](inflect: true)"))
             PackageBox {
                 ForEach(choice.unusedNames, id: \.self) { name in
                     PackageLine(name: name) {
@@ -211,18 +212,6 @@ private struct CleanupDetails: View {
         case .allDownloads: Text("All downloaded files in the cache will be deleted.")
         case .unusedDependencies: Text("Unused dependencies will be uninstalled.")
         }
-    }
-
-    private func blockTitle(_ title: Text, detail: Text?) -> some View {
-        HStack(spacing: 4) {
-            title.fontWeight(.semibold)
-            if let detail {
-                Text(verbatim: "·").foregroundStyle(.secondary)
-                detail.foregroundStyle(.secondary)
-            }
-        }
-        .font(.callout)
-        .padding(.top, 4)
     }
 }
 
@@ -394,6 +383,23 @@ struct ServiceStopNote: View {
     }
 }
 
+struct BlockTitle: View {
+    let title: Text
+    var detail: Text?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            title.fontWeight(.semibold)
+            if let detail {
+                Text(verbatim: "·").foregroundStyle(.secondary)
+                detail.foregroundStyle(.secondary)
+            }
+        }
+        .font(.callout)
+        .padding(.top, 4)
+    }
+}
+
 struct PackageBox<Content: View>: View {
     @ViewBuilder let content: Content
 
@@ -402,12 +408,21 @@ struct PackageBox<Content: View>: View {
             VStack(alignment: .leading, spacing: 6) {
                 content
             }
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .packageBoxPadding()
         }
         .frame(maxHeight: 180)
         .fixedSize(horizontal: false, vertical: true)
-        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))
+        .packageBoxBackground()
+    }
+}
+
+extension View {
+    func packageBoxPadding() -> some View {
+        padding(10).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    func packageBoxBackground() -> some View {
+        background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))
     }
 }
 

@@ -45,6 +45,6 @@ struct BrewfileReader {
         guard result.succeeded,
             let syntax = try? JSONDecoder().decode(BrewfileSyntax.self, from: Data(result.standardOutput.utf8))
         else { throw BrewfileReadError.noHomebrewRuby }
-        return try BrewfileParser.document(from: syntax, of: data, host: host)
+        return try BrewfileParser.document(from: syntax, host: host)
     }
 }

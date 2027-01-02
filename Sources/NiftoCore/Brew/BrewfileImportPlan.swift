@@ -19,9 +19,19 @@ public struct BrewfileImportPlan: Sendable {
         public let packageCount: Int
     }
 
-    public struct LeftOut: Sendable, Equatable {
-        public let line: Int
+    public struct Installed: Sendable, Equatable {
         public let name: String
+        public let kind: BrewfileEntry.Kind
+    }
+
+    public struct LeftOut: Sendable, Equatable {
+        public enum Subject: Sendable, Equatable {
+            case name(String)
+            case statement(String)
+        }
+
+        public let line: Int
+        public let subject: Subject
         public let reason: Reason
     }
 
@@ -41,6 +51,9 @@ public struct BrewfileImportPlan: Sendable {
         case disabled
         case sameName
         case sourceNotIncluded
+        case appNotConfirmed(String)
+        case appAtAnotherVersion(String)
+        case sourceToAddFirst
     }
 
     public struct OptionLeftOut: Sendable, Equatable {
@@ -50,10 +63,11 @@ public struct BrewfileImportPlan: Sendable {
 
     public var selectedSources: Set<String> = []
     public let optionsLeftOut: [OptionLeftOut]
+    public let lineCount: Int
 
     private let candidates: [Candidate]
     private let sourceLines: [SourceLine]
-    private let installedNames: [String]
+    private let installedPackages: [Installed]
     private let alwaysLeftOut: [LeftOut]
 
     /// `installed` holds the hidden packages too. The names in `facts`, `notFound` and `refused` are
@@ -70,19 +84,21 @@ public struct BrewfileImportPlan: Sendable {
             names: names)
         var candidates: [Candidate] = []
         var sourceLines: [SourceLine] = []
-        var installedNames: [String] = []
-        var leftOut = document.skipped.map { LeftOut(line: $0.line, name: $0.text, reason: Reason($0.reason)) }
+        var installedPackages: [Installed] = []
+        var leftOut = document.skipped.map {
+            LeftOut(line: $0.line, subject: .statement($0.text), reason: Reason($0.reason))
+        }
         var options: [(option: String, name: String)] = []
 
         for item in items {
             options += item.options.map { ($0, item.name) }
             if let refusal = item.refusal {
-                leftOut.append(LeftOut(line: item.line, name: item.name, reason: refusal))
+                leftOut.append(LeftOut(line: item.line, subject: .name(item.name), reason: refusal))
                 continue
             }
             guard let package = item.package else {
                 if let reason = rules.reasonToLeaveOut(source: item.name) {
-                    leftOut.append(LeftOut(line: item.line, name: item.name, reason: reason))
+                    leftOut.append(LeftOut(line: item.line, subject: .name(item.name), reason: reason))
                 } else {
                     sourceLines.append(
                         SourceLine(name: item.name, line: item.line, isAdded: rules.isAdded(source: item.name)))
@@ -90,10 +106,10 @@ public struct BrewfileImportPlan: Sendable {
                 continue
             }
             if rules.isInstalled(package) {
-                installedNames.append(item.name)
+                installedPackages.append(Installed(name: item.name, kind: package.kind == .formula ? .formula : .cask))
                 if item.pin { options.append(("pin", item.name)) }
             } else if let reason = rules.reasonToLeaveOut(package, untrustedSource: item.untrustedSource) {
-                leftOut.append(LeftOut(line: item.line, name: item.name, reason: reason))
+                leftOut.append(LeftOut(line: item.line, subject: .name(item.name), reason: reason))
             } else {
                 let facts = names.facts(of: package)
                 let conflicts = names.conflicts(of: package)
@@ -112,9 +128,10 @@ public struct BrewfileImportPlan: Sendable {
         }
         self.candidates = candidates
         self.sourceLines = sourceLines
-        self.installedNames = installedNames
+        self.installedPackages = installedPackages
         self.alwaysLeftOut = leftOut
         self.optionsLeftOut = Self.grouped(options)
+        self.lineCount = document.entries.count + document.skipped.count
     }
 
     private static func grouped(_ options: [(option: String, name: String)]) -> [OptionLeftOut] {
@@ -154,6 +171,12 @@ public struct BrewfileImportPlan: Sendable {
 
     public var sources: [Source] { offeredSources.map(\.source) }
 
+    public var newSourceCount: Int { newSources.count }
+
+    private var newSources: [Source] {
+        offeredSources.filter { !$0.line.isAdded && selectedSources.contains($0.source.name) }.map(\.source)
+    }
+
     private var offeredSources: [(source: Source, line: SourceLine)] {
         let outcome = outcome
         let counts = Dictionary(grouping: outcome.planned + outcome.waitingForSource, by: \.source).mapValues(\.count)
@@ -164,21 +187,25 @@ public struct BrewfileImportPlan: Sendable {
         }
     }
 
-    public var alreadyInstalled: [String] {
+    public var alreadyInstalled: [Installed] {
         let offered = Set(sources.map(\.name))
-        return installedNames + sourceLines.filter { $0.line != nil && !offered.contains($0.name) }.map(\.name)
+        return installedPackages
+            + sourceLines.filter { $0.line != nil && !offered.contains($0.name) }
+            .map { Installed(name: $0.name, kind: .tap) }
     }
 
     public var leftOut: [LeftOut] {
         let outcome = outcome
         let sources = offeredSources.compactMap { offered -> LeftOut? in
             guard let line = offered.line.line, !selectedSources.contains(offered.line.name) else { return nil }
-            return LeftOut(line: line, name: offered.line.name, reason: .sourceNotIncluded)
+            return LeftOut(line: line, subject: .name(offered.line.name), reason: .sourceNotIncluded)
         }
         let waiting = outcome.waitingForSource.map {
-            LeftOut(line: $0.line, name: $0.package.name, reason: .sourceNotIncluded)
+            LeftOut(line: $0.line, subject: .name($0.package.name), reason: .sourceNotIncluded)
         }
-        let sameName = outcome.sameName.map { LeftOut(line: $0.line, name: $0.package.name, reason: .sameName) }
+        let sameName = outcome.sameName.map {
+            LeftOut(line: $0.line, subject: .name($0.package.name), reason: .sameName)
+        }
         return (alwaysLeftOut + sources + waiting + sameName).sorted { $0.line < $1.line }
     }
 
@@ -201,10 +228,9 @@ public struct BrewfileImportPlan: Sendable {
     // MARK: The file brew runs
 
     public func brewfileText() throws -> String {
-        let newSources = offeredSources.filter { !$0.line.isAdded && selectedSources.contains($0.source.name) }
-        let taps = try newSources.map { offered in
-            guard BrewTapName.isValid(offered.source.name) else { throw BrewError.invalidInput(offered.source.name) }
-            return "tap \"\(offered.source.name)\"\n"
+        let taps = try newSources.map { source in
+            guard BrewTapName.isValid(source.name) else { throw BrewError.invalidInput(source.name) }
+            return "tap \"\(source.name)\"\n"
         }
         let packages = try outcome.planned.map(\.package).byKind([.formula, .cask]).flatMap { kind, names in
             try names.map { name in
